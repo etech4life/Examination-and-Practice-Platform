@@ -57,28 +57,12 @@ export default function LoginPage() {
         setErrorMessage(serverMessage);
       } else {
         setErrorMessage(
-          'Unable to reach backend API. If the server is offline, you can continue in demo mode.'
+          'Unable to reach examination servers. Please check your network connection and try again.'
         );
       }
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // Demo bypass allowing developer to test without an active backend server
-  const handleDemoLogin = () => {
-    const mockStudent = {
-      id: 'demo-student-1',
-      registrationNumber: registrationNumber.trim() || '221000123',
-      firstName: 'UR',
-      lastName: 'Student',
-      email: 'student@ur.ac.rw',
-      college: 'College of Science and Technology (CST)',
-      department: 'Computer Science',
-      academicYear: 2,
-    };
-    authService.saveSession('demo-jwt-token-12345', mockStudent);
-    navigate('/');
   };
 
   return (
@@ -170,23 +154,14 @@ export default function LoginPage() {
             </h1>
           </div>
 
-          {/* Error message alert */}
+          {/* Error message alert in red */}
           {errorMessage && (
-            <div className="p-2.5 rounded-lg bg-slate-100 border-l-4 border-[#004D70] text-xs text-black space-y-1">
-              <div className="flex items-center gap-2 font-bold text-[#004D70]">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>Notice</span>
+            <div className="p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
+              <div className="flex items-center gap-1.5 font-bold text-red-700">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                <span>Error</span>
               </div>
-              <p className="leading-relaxed">{errorMessage}</p>
-              {errorMessage.includes('offline') && (
-                <button
-                  type="button"
-                  onClick={handleDemoLogin}
-                  className="text-xs font-bold text-[#00618B] underline cursor-pointer hover:text-[#004D70] block"
-                >
-                  Click here to sign in with demo student account
-                </button>
-              )}
+              <p className="leading-relaxed text-red-700">{errorMessage}</p>
             </div>
           )}
 
