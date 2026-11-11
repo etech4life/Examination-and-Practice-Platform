@@ -225,7 +225,7 @@ export default function GuidelinesPage() {
                 </div>
 
                 <h2 className="text-base sm:text-lg font-bold text-black">
-                  Submitting & Step-by-Step Answers
+                  Submitting & Step by Step Answers
                 </h2>
 
                 <p className="text-xs sm:text-sm text-black leading-relaxed">
@@ -250,7 +250,7 @@ export default function GuidelinesPage() {
                   <li className="flex items-start gap-2">
                     <span className="text-[#00618B] font-bold select-none">-</span>
                     <span>
-                      <strong>Step-by-Step Solutions:</strong> Read clear explanations for each question so
+                      <strong>Step by Step Solutions:</strong> Read clear explanations for each question so
                       you understand how the correct answer was calculated or derived.
                     </span>
                   </li>

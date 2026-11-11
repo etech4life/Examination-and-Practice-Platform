@@ -52,7 +52,7 @@ export default function LandingFooter() {
             <p className="text-xs text-white/85 leading-relaxed">
               This is the official online exam practice platform for University of Rwanda students.
               It allows students to practice with real past exam papers, timed test sessions, and
-              step-by-step answers before their final university exams.
+              step by step answers before their final university exams.
             </p>
             <p className="text-xs text-white/70 leading-relaxed">
               Official university portal managed under University of Rwanda academic regulations.

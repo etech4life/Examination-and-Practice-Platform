@@ -745,7 +745,7 @@ export default function StudentDashboard() {
             <div className="p-5 border-b border-slate-200">
               <h2 className="text-lg font-extrabold text-black">Done Exams & Performance History</h2>
               <p className="text-xs text-black/60">
-                Review scores, completion dates, and step-by-step worked answers for submitted tests.
+                Review scores, completion dates, and step by step worked answers for submitted tests.
               </p>
             </div>
 

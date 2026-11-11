@@ -35,10 +35,10 @@ const STEPS: StepItem[] = [
     step: '03',
     title: 'See Your Score & Clear Answers',
     description:
-      'Submit your practice exam to see your score immediately, along with simple step-by-step explanations for each question.',
+      'Submit your practice exam to see your score immediately, along with simple step by step explanations for each question.',
     details: [
       'Instant score as soon as you submit',
-      'Step-by-step explanations for every question',
+      'Step by step explanations for every question',
       'See which topics you need to review more',
     ],
   },

@@ -48,11 +48,11 @@ const TRACKS: TrackItem[] = [
   {
     id: 'solutions',
     tag: 'Answers & Review',
-    title: 'Step-by-Step Answers & Review',
+    title: 'Step by Step Answers & Review',
     description:
-      'Learn how each question is solved with clear step-by-step explanations, helpful revision notes, and instant score results.',
+      'Learn how each question is solved with clear step by step explanations, helpful revision notes, and instant score results.',
     modules: [
-      'Step-by-step answers for every problem',
+      'Step by step answers for every problem',
       'Helpful tips to avoid common mistakes',
       'Instant score breakdown when you finish',
       'Shows which topics you need to review more',

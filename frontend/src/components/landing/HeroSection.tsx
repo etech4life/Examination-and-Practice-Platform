@@ -65,7 +65,7 @@ export default function HeroSection() {
 
             <p className="text-xs sm:text-sm md:text-base text-white font-normal leading-relaxed max-w-2xl mx-auto lg:mx-0">
               The official exam practice platform for University of Rwanda students. Access real past papers
-              from your college, practice with a live countdown timer, and check step-by-step solutions.
+              from your college, practice with a live countdown timer, and check step by step solutions.
             </p>
 
             {/* Action buttons (kept side-by-side on mobile and desktop) */}
@@ -89,7 +89,7 @@ export default function HeroSection() {
             <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-4 lg:gap-x-6 gap-y-1.5 text-[11px] sm:text-xs font-semibold text-white">
               <span>6 UR Colleges</span>
               <span>Real Exam Timer</span>
-              <span>Step-by-Step Answers</span>
+              <span>Step by Step Answers</span>
               <span>Works Offline</span>
             </div>
           </div>

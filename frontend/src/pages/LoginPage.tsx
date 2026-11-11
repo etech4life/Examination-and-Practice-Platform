@@ -105,7 +105,7 @@ export default function LoginPage() {
           </h2>
           <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
             Sign in with your student registration number to access authentic past examination papers,
-            timed practice tests, and step-by-step worked solutions for your modules.
+            timed practice tests, and step by step worked solutions for your modules.
           </p>
 
           <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-white/90">
