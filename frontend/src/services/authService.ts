@@ -38,6 +38,58 @@ export const authService = {
     return resData?.student || resData?.data || resData;
   },
 
+  // Request a 6-character password reset OTP sent to the student's university email
+  async requestPasswordResetOtp(email: string): Promise<{ message?: string }> {
+    const response = await apiClient.post('/auth/forgot-password', {
+      email: email.trim(),
+    });
+    return response.data;
+  },
+
+  // Verify the 6-character OTP before setting a new password
+  async verifyPasswordResetOtp(
+    email: string,
+    otp: string
+  ): Promise<{ resetToken?: string; message?: string }> {
+    const response = await apiClient.post('/auth/verify-otp', {
+      email: email.trim(),
+      otp: otp.trim(),
+    });
+    const resData = response.data;
+    return {
+      resetToken: resData?.resetToken || resData?.data?.resetToken,
+      message: resData?.message,
+    };
+  },
+
+  // Reset account password using verified email, 6-character OTP, and new password
+  async resetPasswordWithOtp(payload: {
+    email: string;
+    otp: string;
+    newPassword: string;
+    resetToken?: string;
+  }): Promise<{ message?: string }> {
+    const response = await apiClient.post('/auth/reset-password', {
+      email: payload.email.trim(),
+      otp: payload.otp.trim(),
+      newPassword: payload.newPassword,
+      ...(payload.resetToken ? { resetToken: payload.resetToken } : {}),
+    });
+    return response.data;
+  },
+
+  // Change password for an authenticated student inside Profile settings
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ message?: string }> {
+    const response = await apiClient.post('/auth/change-password', {
+      currentPassword: payload.currentPassword,
+      newPassword: payload.newPassword,
+    });
+    return response.data;
+  },
+
   // Update cached profile picture URL across header and dashboard
   updateProfilePicture(profilePictureUrl: string): void {
     const existing = this.getStoredStudent();

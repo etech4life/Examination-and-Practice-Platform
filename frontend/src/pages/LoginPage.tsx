@@ -202,7 +202,7 @@ export default function LoginPage() {
                   Password
                 </label>
                 <Link
-                  to="/guidelines"
+                  to="/forgot-password"
                   className="text-xs lg:text-[11px] font-semibold text-[#00618B] hover:underline"
                 >
                   Forgot password?

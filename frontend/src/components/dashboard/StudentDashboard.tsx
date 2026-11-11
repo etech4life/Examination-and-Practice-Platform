@@ -16,9 +16,14 @@ import {
   X,
   Camera,
   FileText,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
+import PasswordChecklist from '@/components/auth/PasswordChecklist';
+import { getPasswordValidationError } from '@/utils/passwordValidation';
 import {
   studentService,
   type PendingExamItem,
@@ -54,6 +59,16 @@ export default function StudentDashboard() {
     null
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordUpdating, setPasswordUpdating] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: 'error' | 'success';
+    text: string;
+  } | null>(null);
 
   // Sync local profile updates (such as profile picture changes) live across navbar and dashboard
   useEffect(() => {
@@ -343,6 +358,56 @@ export default function StudentDashboard() {
     } finally {
       setPhotoUploading(false);
       e.target.value = '';
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordFeedback(null);
+
+    if (!currentPassword) {
+      setPasswordFeedback({ type: 'error', text: 'Please enter your current password.' });
+      return;
+    }
+
+    const validationError = getPasswordValidationError(newPassword, confirmNewPassword);
+    if (validationError) {
+      setPasswordFeedback({ type: 'error', text: validationError });
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setPasswordFeedback({
+        type: 'error',
+        text: 'New password must be different from your current password.',
+      });
+      return;
+    }
+
+    setPasswordUpdating(true);
+    try {
+      const result = await authService.changePassword({
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordFeedback({
+        type: 'success',
+        text: result.message || 'Your password has been updated successfully.',
+      });
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      const serverMessage = errorObj?.response?.data?.message;
+      setPasswordFeedback({
+        type: 'error',
+        text:
+          serverMessage ||
+          'Unable to update password. Please verify your current password and try again.',
+      });
+    } finally {
+      setPasswordUpdating(false);
     }
   };
 
@@ -918,124 +983,238 @@ export default function StudentDashboard() {
 
         {/* MY PROFILE TAB */}
         {activeTab === 'profile' && (
-          <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-            <div className="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                <div className="relative shrink-0">
-                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[#004D70] text-white font-extrabold text-lg flex items-center justify-center overflow-hidden border-2 border-slate-200">
-                    {student?.profilePicture ? (
-                      <img
-                        src={student.profilePicture}
-                        alt={displayName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      displayName.slice(0, 2).toUpperCase()
-                    )}
+          <div className="space-y-6">
+            <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+              <div className="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="relative shrink-0">
+                    <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[#004D70] text-white font-extrabold text-lg flex items-center justify-center overflow-hidden border-2 border-slate-200">
+                      {student?.profilePicture ? (
+                        <img
+                          src={student.profilePicture}
+                          alt={displayName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        displayName.slice(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={photoUploading}
+                      title="Upload Profile Picture"
+                      className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white border-2 border-white flex items-center justify-center shadow-xs cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleProfilePictureUpload}
+                      className="hidden"
+                    />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={photoUploading}
-                    title="Upload Profile Picture"
-                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white border-2 border-white flex items-center justify-center shadow-xs cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={handleProfilePictureUpload}
-                    className="hidden"
-                  />
-                </div>
 
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-base sm:text-lg font-extrabold text-black break-words">{displayName}</h2>
-                  <p className="text-xs text-[#00618B] font-semibold tabular-nums break-all">
-                    Student ID: {student?.registrationNumber || 'N/A'}
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="text-base sm:text-lg font-extrabold text-black break-words">{displayName}</h2>
+                    <p className="text-xs text-[#00618B] font-semibold tabular-nums break-all">
+                      Student ID: {student?.registrationNumber || 'N/A'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={photoUploading}
+                      className="text-[11px] font-bold text-[#00618B] hover:underline cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <Camera className="w-3 h-3" />
+                      <span>{photoUploading ? 'Uploading photo...' : 'Change Profile Photo'}</span>
+                    </button>
+                  </div>
+                </div>
+                <span
+                  className={`px-3 py-1 border text-xs font-bold rounded-[2px] shrink-0 ${
+                    isActiveStudent
+                      ? 'bg-slate-100 border-slate-200 text-[#004D70]'
+                      : 'bg-red-50 border-red-200 text-red-700'
+                  }`}
+                >
+                  {isActiveStudent ? `Active Student - Year ${activeYear}` : 'Inactive Student'}
+                </span>
+              </div>
+
+              {photoMessage && (
+                <div
+                  className={`px-4 sm:px-6 py-2.5 text-xs font-semibold border-b ${
+                    photoMessage.type === 'error'
+                      ? 'bg-red-50 border-red-200 text-red-700'
+                      : 'bg-slate-50 border-slate-200 text-[#00618B]'
+                  }`}
+                >
+                  {photoMessage.text}
+                </div>
+              )}
+
+              <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
+                    <Hash className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                    Registration Number
+                  </span>
+                  <p className="font-bold text-black tabular-nums text-sm break-all">
+                    {student?.registrationNumber || 'Not available'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={photoUploading}
-                    className="text-[11px] font-bold text-[#00618B] hover:underline cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <Camera className="w-3 h-3" />
-                    <span>{photoUploading ? 'Uploading photo...' : 'Change Profile Photo'}</span>
-                  </button>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
+                    <Mail className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                    University Email
+                  </span>
+                  <p className="font-bold text-black text-sm break-all">{student?.email || 'Not available'}</p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
+                    <Building2 className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                    College & Department
+                  </span>
+                  <p className="font-bold text-black text-sm break-words">
+                    {student?.college || student?.program || 'University of Rwanda'}
+                    {student?.department ? ` — ${student.department}` : ''}
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
+                    <Calendar className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                    Year of Study & Level
+                  </span>
+                  <p className="font-bold text-black text-sm">
+                    Year {activeYear} ({student?.level || `Level ${activeYear}`})
+                  </p>
                 </div>
               </div>
-              <span
-                className={`px-3 py-1 border text-xs font-bold rounded-[2px] shrink-0 ${
-                  isActiveStudent
-                    ? 'bg-slate-100 border-slate-200 text-[#004D70]'
-                    : 'bg-red-50 border-red-200 text-red-700'
-                }`}
-              >
-                {isActiveStudent ? `Active Student - Year ${activeYear}` : 'Inactive Student'}
-              </span>
-            </div>
 
-            {photoMessage && (
-              <div
-                className={`px-4 sm:px-6 py-2.5 text-xs font-semibold border-b ${
-                  photoMessage.type === 'error'
-                    ? 'bg-red-50 border-red-200 text-red-700'
-                    : 'bg-slate-50 border-slate-200 text-[#00618B]'
-                }`}
-              >
-                {photoMessage.text}
-              </div>
-            )}
-
-            <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
-                  <Hash className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                  Registration Number
+              <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-black/60">
+                <span className="inline-flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                  Only Past Paper Exams matching Year {activeYear} are shown on your workspace.
                 </span>
-                <p className="font-bold text-black tabular-nums text-sm break-all">
-                  {student?.registrationNumber || 'Not available'}
-                </p>
-              </div>
-
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
-                  <Mail className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                  University Email
-                </span>
-                <p className="font-bold text-black text-sm break-all">{student?.email || 'Not available'}</p>
-              </div>
-
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
-                  <Building2 className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                  College & Department
-                </span>
-                <p className="font-bold text-black text-sm break-words">
-                  {student?.college || student?.program || 'University of Rwanda'}
-                  {student?.department ? ` — ${student.department}` : ''}
-                </p>
-              </div>
-
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
-                  <Calendar className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                  Year of Study & Level
-                </span>
-                <p className="font-bold text-black text-sm">
-                  Year {activeYear} ({student?.level || `Level ${activeYear}`})
-                </p>
               </div>
             </div>
 
-            <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-black/60">
-              <span className="inline-flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                Only Past Paper Exams matching Year {activeYear} are shown on your workspace.
-              </span>
+            {/* Change Password Card */}
+            <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+              <div className="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-[2px] bg-[#004D70] text-white flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-black">Change Password</h3>
+                    <p className="text-xs text-black/60">
+                      Update your account password anytime to keep your student portal secure.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <form onSubmit={handleChangePassword} className="p-4 sm:p-6 space-y-4">
+                {passwordFeedback && (
+                  <div
+                    className={`p-3 rounded-[2px] border-l-4 text-xs font-semibold ${
+                      passwordFeedback.type === 'error'
+                        ? 'bg-red-50 border-red-600 text-red-700'
+                        : 'bg-slate-50 border-[#00618B] text-[#004D70]'
+                    }`}
+                  >
+                    {passwordFeedback.text}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="currentPassword"
+                    className="block text-xs sm:text-[11px] font-bold text-black uppercase tracking-wider"
+                  >
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="currentPassword"
+                      type={showPasswords ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter your current password"
+                      required
+                      className="w-full px-3.5 py-3 sm:py-2 pr-10 rounded-[2px] border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords(!showPasswords)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
+                      aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
+                    >
+                      {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="profileNewPassword"
+                      className="block text-xs sm:text-[11px] font-bold text-black uppercase tracking-wider"
+                    >
+                      New Password
+                    </label>
+                    <input
+                      id="profileNewPassword"
+                      type={showPasswords ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                      required
+                      className="w-full px-3.5 py-3 sm:py-2 rounded-[2px] border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="profileConfirmPassword"
+                      className="block text-xs sm:text-[11px] font-bold text-black uppercase tracking-wider"
+                    >
+                      Confirm New Password
+                    </label>
+                    <input
+                      id="profileConfirmPassword"
+                      type={showPasswords ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Repeat new password"
+                      required
+                      className="w-full px-3.5 py-3 sm:py-2 rounded-[2px] border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+
+                <PasswordChecklist password={newPassword} />
+
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={passwordUpdating}
+                    className="w-full sm:w-auto px-6 py-3 sm:py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm sm:text-xs rounded-[2px] transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  >
+                    {passwordUpdating ? 'Updating Password...' : 'Update Password'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

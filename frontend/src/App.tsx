@@ -1,6 +1,14 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { IndexPage, DashboardPage, ExamPage, GuidelinesPage, LoginPage, RegisterPage } from '@/pages';
+import {
+  IndexPage,
+  DashboardPage,
+  ExamPage,
+  GuidelinesPage,
+  LoginPage,
+  RegisterPage,
+  ForgotPasswordPage,
+} from '@/pages';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -28,6 +36,7 @@ export default function App() {
         <Route path="/guidelines" element={<GuidelinesPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

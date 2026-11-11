@@ -32,7 +32,13 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       const requestUrl = error.config?.url || '';
       const token = localStorage.getItem('auth_token');
-      const isAuthEndpoint = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
+      const isAuthEndpoint =
+        requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/register') ||
+        requestUrl.includes('/auth/forgot-password') ||
+        requestUrl.includes('/auth/verify-otp') ||
+        requestUrl.includes('/auth/reset-password') ||
+        requestUrl.includes('/auth/change-password');
 
       if (!isAuthEndpoint && token !== 'local-workspace-session') {
         localStorage.removeItem('auth_token');
