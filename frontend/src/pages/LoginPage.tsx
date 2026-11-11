@@ -131,12 +131,12 @@ export default function LoginPage() {
       </div>
 
       {/* Right side: Focused login form panel (reduced to 40% on desktop, fits screen without scroll) */}
-      <div className="lg:w-2/5 h-full px-6 py-4 sm:px-8 sm:py-6 lg:px-8 lg:py-5 flex flex-col justify-between overflow-hidden bg-white">
+      <div className="lg:w-2/5 h-full px-5 py-6 sm:px-8 sm:py-6 lg:px-8 lg:py-5 flex flex-col justify-between overflow-hidden bg-white">
         {/* Top return link */}
-        <div className="flex items-center justify-between pb-1.5 shrink-0">
+        <div className="flex items-center justify-between pb-2 lg:pb-1.5 shrink-0">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00618B] hover:text-[#004D70] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold text-[#00618B] hover:text-[#004D70] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Home</span>
@@ -146,17 +146,17 @@ export default function LoginPage() {
           </span>
         </div>
 
-        {/* Form container (compact spacing so no scroll is required) */}
-        <div className="max-w-sm w-full mx-auto space-y-3 my-auto">
+        {/* Form container (comfortable on mobile, compact on desktop so no scroll is required) */}
+        <div className="max-w-md lg:max-w-sm w-full mx-auto space-y-4 lg:space-y-3 my-auto">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight">
+            <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
               Sign In to Your Account
             </h1>
           </div>
 
           {/* Error message alert in red */}
           {errorMessage && (
-            <div className="p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
+            <div className="p-3 lg:p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
               <div className="flex items-center gap-1.5 font-bold text-red-700">
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
                 <span>Error</span>
@@ -166,17 +166,17 @@ export default function LoginPage() {
           )}
 
           {/* Login form with well-designed input fields */}
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-4 lg:space-y-3">
             {/* Student Registration Number with icon */}
-            <div className="space-y-0.5">
+            <div className="space-y-1.5 lg:space-y-0.5">
               <label
                 htmlFor="regNumber"
-                className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
               >
                 Student Registration Number
               </label>
               <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                   <User className="w-4 h-4" />
                 </div>
                 <input
@@ -187,29 +187,29 @@ export default function LoginPage() {
                   onChange={(e) => setRegistrationNumber(e.target.value)}
                   placeholder="e.g. 221000123"
                   required
-                  className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                  className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                 />
               </div>
             </div>
 
             {/* Password with icon and visibility toggle */}
-            <div className="space-y-0.5">
+            <div className="space-y-1.5 lg:space-y-0.5">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                  className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
                 >
                   Password
                 </label>
                 <Link
                   to="/guidelines"
-                  className="text-[11px] font-semibold text-[#00618B] hover:underline"
+                  className="text-xs lg:text-[11px] font-semibold text-[#00618B] hover:underline"
                 >
                   Forgot password?
                 </Link>
               </div>
               <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -220,12 +220,12 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  className="w-full pl-9 pr-10 py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                  className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-slate-400" />}
@@ -237,7 +237,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-1 py-2 sm:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+              className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>

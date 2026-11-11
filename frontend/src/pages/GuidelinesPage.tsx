@@ -46,7 +46,7 @@ export default function GuidelinesPage() {
             </p>
 
             {/* Trust feature points */}
-            <div className="pt-2 flex flex-nowrap items-center gap-x-2 sm:gap-x-4 lg:gap-x-5 text-[10px] sm:text-xs font-semibold text-white/90 overflow-x-auto whitespace-nowrap">
+            <div className="pt-2 flex flex-wrap items-center gap-x-2.5 sm:gap-x-4 lg:gap-x-5 gap-y-1 text-[11px] sm:text-xs font-semibold text-white/90">
               <span>6 UR Colleges</span>
               <span>-</span>
               <span>Real Server Timers</span>

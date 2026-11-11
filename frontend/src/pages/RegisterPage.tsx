@@ -220,12 +220,12 @@ export default function RegisterPage() {
       </div>
 
       {/* Right side: Focused registration form panel (40% width, fits screen without scroll) */}
-      <div className="lg:w-2/5 h-full px-6 py-3 sm:px-8 sm:py-4 lg:px-8 lg:py-4 flex flex-col justify-between overflow-hidden bg-white">
+      <div className="lg:w-2/5 h-full px-5 py-6 sm:px-8 sm:py-6 lg:px-8 lg:py-4 flex flex-col justify-between overflow-hidden bg-white">
         {/* Top return link */}
-        <div className="flex items-center justify-between pb-1 shrink-0">
+        <div className="flex items-center justify-between pb-2 lg:pb-1 shrink-0">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00618B] hover:text-[#004D70] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold text-[#00618B] hover:text-[#004D70] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Home</span>
@@ -233,16 +233,16 @@ export default function RegisterPage() {
         </div>
 
         {/* Form container */}
-        <div className="max-w-sm w-full mx-auto space-y-2.5 my-auto">
+        <div className="max-w-md lg:max-w-sm w-full mx-auto space-y-4 lg:space-y-2.5 my-auto">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight">
+            <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
               Create Student Account
             </h1>
           </div>
 
           {/* Error message alert in red */}
           {errorMessage && (
-            <div className="p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
+            <div className="p-3 lg:p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
               <div className="flex items-center gap-1.5 font-bold text-red-700">
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
                 <span>Error</span>
@@ -251,18 +251,18 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Registration form with clean inputs and reduced placeholder font size */}
-          <form onSubmit={handleSubmit} className="space-y-2 sm:space-y-2.5">
+          {/* Registration form with touch-friendly mobile inputs */}
+          <form onSubmit={handleSubmit} className="space-y-4 lg:space-y-2.5">
             {/* Student Registration Number with icon */}
-            <div className="space-y-0.5">
+            <div className="space-y-1.5 lg:space-y-0.5">
               <label
                 htmlFor="regNumber"
-                className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
               >
                 Student Registration Number
               </label>
               <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                   <User className="w-4 h-4" />
                 </div>
                 <input
@@ -273,21 +273,21 @@ export default function RegisterPage() {
                   onChange={(e) => setRegistrationNumber(e.target.value)}
                   placeholder="e.g. 221000123"
                   required
-                  className="w-full pl-9 pr-3.5 py-1.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                  className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                 />
               </div>
             </div>
 
             {/* Email Address */}
-            <div className="space-y-0.5">
+            <div className="space-y-1.5 lg:space-y-0.5">
               <label
                 htmlFor="email"
-                className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
               >
                 Student Email Address
               </label>
               <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -298,18 +298,18 @@ export default function RegisterPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. student@ur.ac.rw"
                   required
-                  className="w-full pl-9 pr-3.5 py-1.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                  className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                 />
               </div>
             </div>
 
-            {/* Passwords (Side by Side in 2 columns) */}
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="space-y-0.5">
+            {/* Passwords (Stacked cleanly on mobile, side by side on tablet/desktop) */}
+            <div className="space-y-2 lg:space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-2">
+                <div className="space-y-1.5 lg:space-y-0.5">
                   <label
                     htmlFor="password"
-                    className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                    className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
                   >
                     Password
                   </label>
@@ -322,23 +322,27 @@ export default function RegisterPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Min 6 characters"
                       required
-                      className="w-full px-3 py-1.5 sm:py-2 pr-8 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                      className="w-full px-3.5 lg:px-3 py-3 sm:py-2.5 lg:py-2 pr-10 lg:pr-8 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black cursor-pointer"
+                      className="absolute right-3 lg:right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                      ) : (
+                        <Eye className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-slate-400" />
+                      )}
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-0.5">
+                <div className="space-y-1.5 lg:space-y-0.5">
                   <label
                     htmlFor="confirmPassword"
-                    className="block text-[11px] font-bold text-black uppercase tracking-wider"
+                    className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
                   >
                     Confirm Password
                   </label>
@@ -350,14 +354,14 @@ export default function RegisterPage() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat password"
                     required
-                    className="w-full px-3 py-1.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-xs sm:text-sm text-black placeholder:text-[11px] placeholder:text-slate-400 transition-all"
+                    className="w-full px-3.5 lg:px-3 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                   />
                 </div>
               </div>
 
               {/* Password strength indicator bar and requirements */}
               <div className="space-y-1 pt-0.5">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs lg:text-[11px]">
                   <span className="text-black/70">Password Strength:</span>
                   <span className={`font-bold transition-colors ${strengthConfig.textColor}`}>
                     {strengthConfig.label}
@@ -378,7 +382,7 @@ export default function RegisterPage() {
                 </div>
 
                 {/* Requirement checklist */}
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-black/60 pt-0.5">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] lg:text-[10px] text-black/60 pt-0.5">
                   <span
                     className={`inline-flex items-center gap-1 transition-colors ${
                       hasMinLength ? 'text-green-600 font-bold' : 'text-slate-500'
@@ -451,7 +455,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-1 py-2 sm:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+              className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
