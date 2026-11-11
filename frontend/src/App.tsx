@@ -18,7 +18,12 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<IndexPage />} />
+        <Route path="/remaining" element={<DashboardPage />} />
+        <Route path="/done" element={<DashboardPage />} />
+        <Route path="/certificates" element={<DashboardPage />} />
+        <Route path="/profile" element={<DashboardPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/dashboard/:tab" element={<DashboardPage />} />
         <Route path="/exam/:examId" element={<ExamPage />} />
         <Route path="/guidelines" element={<GuidelinesPage />} />
         <Route path="/login" element={<LoginPage />} />

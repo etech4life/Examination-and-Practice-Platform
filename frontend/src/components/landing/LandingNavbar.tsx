@@ -82,10 +82,24 @@ export default function LandingNavbar() {
   };
 
   // Helper to check active workspace tab
-  const searchParams = new URLSearchParams(location.search);
-  const isWorkspacePath = location.pathname === '/' || location.pathname === '/dashboard';
-  const currentTab = isWorkspacePath ? searchParams.get('tab') || 'overview' : '';
-  const tabBase = location.pathname === '/dashboard' ? '/dashboard' : '/';
+  const pathSegment = location.pathname.replace(/\/+$/, '').split('/').pop() || '';
+  const tabRoutes = ['remaining', 'done', 'certificates', 'profile'];
+  const isWorkspacePath =
+    location.pathname === '/' ||
+    location.pathname === '/dashboard' ||
+    location.pathname.startsWith('/dashboard/') ||
+    tabRoutes.includes(pathSegment);
+  const queryTab = new URLSearchParams(location.search).get('tab');
+  const currentTab = isWorkspacePath
+    ? tabRoutes.includes(pathSegment)
+      ? pathSegment
+      : queryTab || 'overview'
+    : '';
+  const useDashboardPrefix = location.pathname.startsWith('/dashboard');
+  const tabPath = (tab: string) => {
+    if (tab === 'overview') return useDashboardPrefix ? '/dashboard' : '/';
+    return useDashboardPrefix ? `/dashboard/${tab}` : `/${tab}`;
+  };
 
   const displayName = authService.getStudentDisplayName(student);
   const initials = displayName
@@ -96,10 +110,10 @@ export default function LandingNavbar() {
     .join('') || 'UR';
 
   const studentNavItems = [
-    { id: 'overview', label: 'Dashboard', to: tabBase, icon: LayoutDashboard },
-    { id: 'remaining', label: 'Past Paper Exams', to: `${tabBase}?tab=remaining`, icon: FileText },
-    { id: 'done', label: 'Done Exams', to: `${tabBase}?tab=done`, icon: CheckCircle2 },
-    { id: 'certificates', label: 'Certificates', to: `${tabBase}?tab=certificates`, icon: Award },
+    { id: 'overview', label: 'Dashboard', to: tabPath('overview'), icon: LayoutDashboard },
+    { id: 'remaining', label: 'Past Paper Exams', to: tabPath('remaining'), icon: FileText },
+    { id: 'done', label: 'Done Exams', to: tabPath('done'), icon: CheckCircle2 },
+    { id: 'certificates', label: 'Certificates', to: tabPath('certificates'), icon: Award },
   ];
 
   return (
@@ -239,7 +253,7 @@ export default function LandingNavbar() {
 
                     <div className="py-1">
                       <Link
-                        to={`${tabBase}?tab=profile`}
+                        to={tabPath('profile')}
                         onClick={() => setIsProfileOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-black hover:bg-slate-50 transition-colors"
                       >
@@ -370,7 +384,7 @@ export default function LandingNavbar() {
                 })}
 
                 <Link
-                  to={`${tabBase}?tab=profile`}
+                  to={tabPath('profile')}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`flex items-center justify-between p-2.5 rounded-[2px] text-xs font-semibold transition-colors ${
                     currentTab === 'profile' ? 'bg-[#00618B] text-white' : 'text-white/90 hover:bg-white/10'

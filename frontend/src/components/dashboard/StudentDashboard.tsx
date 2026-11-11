@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type ChangeEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Award,
@@ -29,8 +29,16 @@ import {
 import type { Student } from '@/types';
 
 export default function StudentDashboard() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'overview';
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const tabRoutes = ['remaining', 'done', 'certificates', 'profile'] as const;
+  const pathSegment = location.pathname.replace(/\/+$/, '').split('/').pop() || '';
+  const queryTab = searchParams.get('tab');
+  const activeTab = tabRoutes.includes(pathSegment as (typeof tabRoutes)[number])
+    ? pathSegment
+    : queryTab || 'overview';
 
   const [student, setStudent] = useState<Student | null>(() => authService.getStoredStudent());
   const [pendingExams, setPendingExams] = useState<PendingExamItem[]>([]);
@@ -356,11 +364,13 @@ export default function StudentDashboard() {
     );
   });
 
+  const useDashboardPrefix = location.pathname.startsWith('/dashboard');
+
   const switchTab = (tab: string) => {
     if (tab === 'overview') {
-      setSearchParams({});
+      navigate(useDashboardPrefix ? '/dashboard' : '/');
     } else {
-      setSearchParams({ tab });
+      navigate(useDashboardPrefix ? `/dashboard/${tab}` : `/${tab}`);
     }
   };
 
