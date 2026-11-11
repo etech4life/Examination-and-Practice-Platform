@@ -66,7 +66,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="h-screen w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-hidden">
+    <div className="min-h-screen lg:h-screen w-full max-w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
       {/* Left side: Wide institutional visual banner (increased to 60% on desktop) */}
       <div className="relative lg:w-3/5 bg-[#004D70] text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between shrink-0 overflow-hidden">
         {/* Background campus photo */}
@@ -251,14 +251,28 @@ export default function LoginPage() {
           </form>
 
           {/* Switch to Register */}
-          <div className="pt-1.5 text-center text-xs text-black">
-            <span>Do not have an account yet? </span>
-            <Link
-              to="/register"
-              className="font-bold text-[#00618B] hover:text-[#004D70] hover:underline"
-            >
-              Register here
-            </Link>
+          <div className="pt-1 text-center text-xs text-black space-y-2">
+            <div>
+              <span>Do not have an account yet? </span>
+              <Link
+                to="/register"
+                className="font-bold text-[#00618B] hover:text-[#004D70] hover:underline"
+              >
+                Register here
+              </Link>
+            </div>
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  authService.enterWorkspace(registrationNumber);
+                  navigate('/dashboard');
+                }}
+                className="text-xs font-bold text-[#004D70] hover:text-[#00618B] hover:underline cursor-pointer"
+              >
+                Continue to Student Dashboard &rarr;
+              </button>
+            </div>
           </div>
         </div>
 

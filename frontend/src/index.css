@@ -12,6 +12,9 @@
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: var(--font-sans);
   color: #000000;
   background-color: #ffffff;
@@ -39,4 +42,19 @@ input::-ms-clear {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+/* Prevent text selection & print capture during active examinations */
+.exam-protected {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media print {
+  body.exam-active * {
+    display: none !important;
+  }
 }

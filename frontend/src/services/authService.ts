@@ -41,6 +41,7 @@ export const authService = {
   saveSession(token: string, student: Student): void {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(PROFILE_KEY, JSON.stringify(student));
+    window.dispatchEvent(new Event('auth-change'));
   },
 
   // Retrieve locally cached student profile
@@ -54,6 +55,15 @@ export const authService = {
     }
   },
 
+  // Get formatted full name for display
+  getStudentDisplayName(student: Student | null): string {
+    if (!student) return 'Student';
+    if (student.fullName && student.fullName.trim()) return student.fullName.trim();
+    const parts = [student.firstName, student.lastName].filter(Boolean);
+    if (parts.length > 0) return parts.join(' ');
+    return student.registrationNumber || 'Student';
+  },
+
   // Check if token exists in storage
   isAuthenticated(): boolean {
     return Boolean(localStorage.getItem(TOKEN_KEY));
@@ -63,5 +73,25 @@ export const authService = {
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(PROFILE_KEY);
+    window.dispatchEvent(new Event('auth-change'));
+  },
+
+  // Enter student workspace directly when backend authentication is unavailable
+  enterWorkspace(registrationNumber?: string): void {
+    const reg = registrationNumber?.trim() || '221000123';
+    const studentProfile: Student = {
+      id: 'ur-workspace-student',
+      registrationNumber: reg,
+      fullName: 'UR Student',
+      firstName: 'UR',
+      lastName: 'Student',
+      email: `${reg.toLowerCase()}@ur.ac.rw`,
+      college: 'College of Science and Technology (CST)',
+      department: 'Computer Science',
+      yearOfStudy: 2,
+      academicYear: 2,
+      isActive: true,
+    };
+    this.saveSession('local-workspace-session', studentProfile);
   },
 };

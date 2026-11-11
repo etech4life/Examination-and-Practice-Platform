@@ -155,7 +155,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="h-screen w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-hidden">
+    <div className="min-h-screen lg:h-screen w-full max-w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
       {/* Left side: Wide institutional visual banner (60% width on desktop) */}
       <div className="relative lg:w-3/5 bg-[#004D70] text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between shrink-0 overflow-hidden">
         {/* Background campus photo */}
