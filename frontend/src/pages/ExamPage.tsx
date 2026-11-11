@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
+import { examService } from '@/services/examService';
 import type { PendingExamItem } from '@/services/studentService';
 import { getExamDataForId } from '@/data/examQuestionBank';
 import { useExamSession } from '@/hooks/useExamSession';
 import { useExamTimer } from '@/hooks/useExamTimer';
+import type { QuestionWithAnswer } from '@/types';
 
 const MAX_VIOLATIONS = 3;
 
@@ -45,11 +47,13 @@ export default function ExamPage() {
   const totalDurationSeconds = examConfig.durationMinutes * 60;
   const perQuestionSeconds = examConfig.perQuestionSeconds;
 
-  const [sessionId] = useState(() => `ur-${examId}-${Date.now()}`);
+  const [sessionId, setSessionId] = useState(() => `ur-${examId}-${Date.now()}`);
+  const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<QuestionWithAnswer[]>(examConfig.questions);
   const [questionTimers, setQuestionTimers] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
     for (const q of examConfig.questions) {
-      initial[q.id] = perQuestionSeconds;
+      initial[q.id] = q.perQuestionSeconds || perQuestionSeconds;
     }
     return initial;
   });
@@ -63,6 +67,40 @@ export default function ExamPage() {
   const [showAnswerReview, setShowAnswerReview] = useState(false);
 
   const lastViolationAtRef = useRef<number>(0);
+
+  // Initialize live backend exam session when authenticated with a real token
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    if (!token || token === 'local-workspace-session') return;
+
+    let mounted = true;
+    async function initServerSession() {
+      try {
+        const liveSession = await examService.startExamSession(examId);
+        if (!mounted || !liveSession?.id) return;
+
+        setBackendSessionId(liveSession.id);
+        setSessionId(liveSession.id);
+
+        const serverQuestions = await examService.getExamQuestions(liveSession.id);
+        if (mounted && Array.isArray(serverQuestions) && serverQuestions.length > 0) {
+          setQuestions(serverQuestions);
+          const timers: Record<string, number> = {};
+          for (const q of serverQuestions) {
+            timers[q.id] = q.perQuestionSeconds || perQuestionSeconds;
+          }
+          setQuestionTimers(timers);
+        }
+      } catch {
+        // Keep local exam configuration when backend exam endpoint is not ready
+      }
+    }
+
+    initServerSession();
+    return () => {
+      mounted = false;
+    };
+  }, [examId, perQuestionSeconds]);
 
   const {
     currentIndex,
@@ -85,9 +123,19 @@ export default function ExamPage() {
     sessionId,
     examType: 'past-paper',
     title: `${examConfig.courseCode} — ${examConfig.title}`,
-    questions: examConfig.questions,
+    questions,
     totalDurationSeconds,
   });
+
+  const handleSelectOption = useCallback(
+    (questionId: string, optionId: string) => {
+      selectAnswer(questionId, optionId);
+      if (backendSessionId) {
+        examService.submitAnswer(backendSessionId, questionId, optionId).catch(() => {});
+      }
+    },
+    [backendSessionId, selectAnswer]
+  );
 
   const {
     remainingSeconds: totalRemainingSeconds,
@@ -106,15 +154,26 @@ export default function ExamPage() {
   });
 
   const finishExam = useCallback(
-    (reason?: string) => {
+    async (reason?: string) => {
       if (isSubmitted) return;
       if (reason) setSubmissionReason(reason);
       const elapsed = Math.max(1, totalDurationSeconds - totalRemainingSeconds);
       setShowSubmitModal(false);
       setTabWarningOpen(false);
+
+      if (backendSessionId) {
+        try {
+          const serverResult = await examService.submitExam(backendSessionId);
+          submitExam(elapsed, serverResult);
+          return;
+        } catch {
+          // Fall back to client grading summary if submit API fails
+        }
+      }
+
       submitExam(elapsed);
     },
-    [isSubmitted, submitExam, totalDurationSeconds, totalRemainingSeconds]
+    [backendSessionId, isSubmitted, submitExam, totalDurationSeconds, totalRemainingSeconds]
   );
 
   const recordViolation = useCallback(
@@ -125,6 +184,12 @@ export default function ExamPage() {
       lastViolationAtRef.current = now;
 
       setSecurityBanner(message);
+      if (backendSessionId) {
+        examService
+          .reportIntegrityViolation(backendSessionId, 'exam_security_alert', message)
+          .catch(() => {});
+      }
+
       setViolationCount((prev) => {
         const next = prev + 1;
         if (next >= MAX_VIOLATIONS) {
@@ -137,7 +202,7 @@ export default function ExamPage() {
         return next;
       });
     },
-    [finishExam, isSubmitted]
+    [backendSessionId, finishExam, isSubmitted]
   );
 
   // Toggle body class for print protection while exam is live
@@ -256,10 +321,10 @@ export default function ExamPage() {
             if (prevExpired.includes(currentQId)) return prevExpired;
             const nextExpired = [...prevExpired, currentQId];
 
-            const nextAvailableIndex = examConfig.questions.findIndex(
+            const nextAvailableIndex = questions.findIndex(
               (q, idx) => idx > currentIndex && !nextExpired.includes(q.id)
             );
-            const fallbackAvailableIndex = examConfig.questions.findIndex(
+            const fallbackAvailableIndex = questions.findIndex(
               (q) => !nextExpired.includes(q.id)
             );
 
@@ -286,10 +351,10 @@ export default function ExamPage() {
   }, [
     currentIndex,
     currentQuestion,
-    examConfig.questions,
     finishExam,
     isSubmitted,
     jumpToQuestion,
+    questions,
     tabWarningOpen,
   ]);
 
@@ -366,7 +431,7 @@ export default function ExamPage() {
               </div>
               <div className="p-4">
                 <p className="text-[11px] font-bold uppercase text-black/60">Time Used</p>
-                <p className="text-lg font-extrabold text-black mt-0.5 font-mono">
+                <p className="text-lg font-extrabold text-black mt-0.5 tabular-nums">
                   {minsTaken}m {secsTaken.toString().padStart(2, '0')}s
                 </p>
               </div>
@@ -465,7 +530,7 @@ export default function ExamPage() {
               <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/80">
                 <span>{examConfig.courseCode}</span>
                 <span>·</span>
-                <span className="font-mono">ID: {studentRegNo}</span>
+                <span className="tabular-nums">ID: {studentRegNo}</span>
               </div>
               <h1 className="text-sm sm:text-base font-extrabold truncate">{examConfig.title}</h1>
             </div>
@@ -488,7 +553,7 @@ export default function ExamPage() {
 
             {/* Overall Exam Countdown */}
             <div
-              className={`px-3 py-1.5 rounded-[2px] border font-mono text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-[2px] border tabular-nums text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 ${
                 totalIsCritical
                   ? 'bg-red-600 border-red-300 text-white animate-pulse'
                   : totalIsUrgent
@@ -520,7 +585,7 @@ export default function ExamPage() {
             <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             Secured Exam Mode: Copying, right-clicking, screenshots, and tab switching are prohibited.
           </span>
-          <span className="font-mono text-white/70">Candidate: {studentRegNo}</span>
+          <span className="tabular-nums text-white/70">Candidate: {studentRegNo}</span>
         </div>
       </div>
 
@@ -559,7 +624,7 @@ export default function ExamPage() {
                 className="pointer-events-none select-none absolute inset-0 overflow-hidden opacity-[0.035] flex flex-wrap items-center justify-around gap-12 -rotate-12"
               >
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <span key={i} className="font-mono font-extrabold text-lg text-black whitespace-nowrap">
+                  <span key={i} className="tabular-nums font-extrabold text-lg text-black whitespace-nowrap">
                     UR-EXAM · {studentRegNo}
                   </span>
                 ))}
@@ -585,7 +650,7 @@ export default function ExamPage() {
                   {/* Per-Question Countdown Clock */}
                   <div className="flex items-center gap-2">
                     <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs font-mono font-extrabold ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs tabular-nums font-extrabold ${
                         currentQuestionSeconds <= 15
                           ? 'bg-red-50 border-red-300 text-red-700 animate-pulse'
                           : currentQuestionSeconds <= 30
@@ -647,7 +712,7 @@ export default function ExamPage() {
                         key={option.id}
                         type="button"
                         disabled={isCurrentQuestionExpired}
-                        onClick={() => selectAnswer(currentQuestion.id, option.id)}
+                        onClick={() => handleSelectOption(currentQuestion.id, option.id)}
                         className={`w-full text-left flex items-start gap-3 p-3.5 rounded-[2px] border transition-colors ${
                           isCurrentQuestionExpired ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
                         } ${
@@ -753,7 +818,7 @@ export default function ExamPage() {
             </div>
 
             <div className="grid grid-cols-5 gap-2">
-              {examConfig.questions.map((q, index) => {
+              {questions.map((q, index) => {
                 const isCurrent = index === currentIndex;
                 const isAnswered = Boolean(answers[q.id]);
                 const isExpired = expiredIds.includes(q.id);

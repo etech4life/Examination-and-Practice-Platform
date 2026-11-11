@@ -43,15 +43,18 @@ The platform allows undergraduate and postgraduate students to practice with aut
 - **Base Endpoint**: `https://ur-examtest.onrender.com/api`
 - **Core Endpoints**:
   - `POST /api/auth/login` - Student authentication
+  - `POST /api/auth/register` - Student account registration
   - `GET /api/auth/me` - Authenticated student profile
-  - `GET /api/courses` - Enrolled modules
-  - `GET /api/past-papers` - Past examination papers library
+  - `POST /api/students/profile-picture` - Student profile photo upload
+  - `GET /api/courses` - Modules filtered by student study year and department
+  - `GET /api/past-papers` - Past examination papers filtered by study year and level
   - `POST /api/exams/start` - Initialize CBT examination session
-  - `GET /api/exams/{id}/clock` - Server time synchronization
-  - `PATCH /api/exams/{id}` - Answer autosave
-  - `POST /api/exams/{id}/integrity` - Proctoring and tab-switch logging
-  - `POST /api/exams/{id}/submit` - Automated grading and solution review
-  - `GET /api/analytics` - Student readiness diagnostics
+  - `GET /api/exams/:id/questions` - Fetch questions for an active exam session
+  - `POST /api/exams/:id/answer` - Autosave student answer selections
+  - `POST /api/exams/:id/integrity` - Tab-switch and exam security event logging
+  - `POST /api/exams/:id/submit` - Submit and grade exam session
+  - `GET /api/analytics` - Student readiness metrics
+  - `GET /api/credentials/eligibility` - Readiness certificate eligibility
 
 ---
 
@@ -63,18 +66,13 @@ ur-exam-platform/
 │   ├── public/
 │   ├── src/
 │   │   ├── assets/              # Institutional logos and campus photography
-│   │   ├── components/          # Reusable UI components and sections
-│   │   │   ├── HeroSection.tsx
-│   │   │   ├── HowItWorksSection.tsx
-│   │   │   ├── LandingFooter.tsx
-│   │   │   ├── LandingNavbar.tsx
-│   │   │   └── ReadinessPillarsSection.tsx
-│   │   ├── pages/               # Application views
-│   │   │   ├── GuidelinesPage.tsx
-│   │   │   ├── LandingPage.tsx
-│   │   │   ├── LoginPage.tsx
-│   │   │   └── RegisterPage.tsx
-│   │   ├── services/            # Axios API client and auth service
+│   │   ├── components/
+│   │   │   ├── dashboard/       # StudentDashboard workspace tabs and modals
+│   │   │   └── landing/         # Hero, workflow, pillars, navbar, footer
+│   │   ├── data/                # Past paper fallback banks for local preview
+│   │   ├── hooks/               # Exam session and countdown timer hooks
+│   │   ├── pages/               # Index, Dashboard, Exam, Guidelines, Login, Register
+│   │   ├── services/            # Axios client, auth, student, and exam APIs
 │   │   ├── types/               # TypeScript domain interfaces
 │   │   ├── App.tsx
 │   │   ├── index.css

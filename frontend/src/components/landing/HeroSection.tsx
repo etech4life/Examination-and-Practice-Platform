@@ -29,7 +29,7 @@ export default function HeroSection() {
   ];
 
   return (
-    <section className="relative overflow-hidden w-full h-[calc(100vh-86px)] min-h-[580px] flex items-center text-white px-4 sm:px-6 lg:px-8">
+    <section className="relative overflow-hidden w-full min-h-[calc(100vh-99px)] lg:h-[calc(100vh-104px)] lg:min-h-[580px] flex items-center text-white px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-0">
       {/* Background image slider */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {BACKGROUND_SLIDES.map((slide, index) => (
@@ -42,13 +42,13 @@ export default function HeroSection() {
             <img
               src={slide}
               alt="University of Rwanda Campus"
-              className="w-full h-full object-cover object-center animate-kenburns"
+              className="w-full h-full object-cover object-[center_20%] sm:object-center lg:animate-kenburns"
             />
           </div>
         ))}
 
-        {/* Navy blue overlay for text readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#002738]/82 via-[#004D70]/78 to-[#0A2540]/82" />
+        {/* Navy blue overlay keeping campus photography visible on mobile and desktop */}
+        <div className="absolute inset-0 bg-gradient-to-b lg:bg-gradient-to-r from-[#002738]/76 via-[#004D70]/64 to-[#0A2540]/78" />
       </div>
 
       {/* Main hero layout */}
@@ -85,8 +85,8 @@ export default function HeroSection() {
               </Link>
             </div>
 
-            {/* Quick feature points (single row on all screen sizes) */}
-            <div className="pt-3 border-t border-white/15 flex flex-nowrap items-center justify-center lg:justify-start gap-x-2 sm:gap-x-4 lg:gap-x-6 text-[10px] sm:text-xs font-semibold text-white whitespace-nowrap overflow-x-auto">
+            {/* Quick feature points */}
+            <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-4 lg:gap-x-6 gap-y-1.5 text-[11px] sm:text-xs font-semibold text-white">
               <span>6 UR Colleges</span>
               <span>Real Exam Timer</span>
               <span>Step-by-Step Answers</span>
@@ -107,7 +107,7 @@ export default function HeroSection() {
                     CST2201 · Data Structures & Algorithms
                   </h2>
                 </div>
-                <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[11px] font-mono font-bold">
+                <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[11px] tabular-nums font-bold">
                   <Clock className="w-3 h-3 text-white" />
                   <span>01:45:00</span>
                 </div>

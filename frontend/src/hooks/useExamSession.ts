@@ -20,7 +20,7 @@ export function useExamSession({
 }: UseExamSessionOptions) {
   const storageKey = `exam_session_${sessionId}`;
 
-  // Initial state from localStorage if available (offline-first resilience!)
+  // Restore saved progress from localStorage if available
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     try {
       const saved = localStorage.getItem(storageKey);
@@ -100,68 +100,82 @@ export function useExamSession({
     }
   }, [questions.length]);
 
-  // Complete and grade the exam
-  const submitExam = useCallback((timeTakenSeconds: number = totalDurationSeconds) => {
-    let earnedMarks = 0;
-    let totalMarks = 0;
+  // Complete and grade the exam (supports server-returned ExamResult or local grading)
+  const submitExam = useCallback(
+    (timeTakenSeconds: number = totalDurationSeconds, serverResult?: ExamResult | null) => {
+      if (serverResult) {
+        try {
+          localStorage.removeItem(storageKey);
+        } catch {
+          // ignore storage cleanup failure
+        }
+        setResult(serverResult);
+        setIsSubmitted(true);
+        if (onFinish) onFinish(serverResult);
+        return;
+      }
 
-    const answerResults: AnswerResult[] = questions.map((q) => {
-      totalMarks += q.marks;
-      const selectedOptionId = answers[q.id] || null;
-      const selectedOption = q.options.find((opt) => opt.id === selectedOptionId);
-      const correctOption = q.options.find((opt) => opt.id === q.correctOptionId);
-      const isCorrect = selectedOptionId === q.correctOptionId;
+      let earnedMarks = 0;
+      let totalMarks = 0;
 
-      const marksAwarded = isCorrect ? q.marks : 0;
-      earnedMarks += marksAwarded;
+      const answerResults: AnswerResult[] = questions.map((q) => {
+        totalMarks += q.marks;
+        const selectedOptionId = answers[q.id] || null;
+        const selectedOption = q.options.find((opt) => opt.id === selectedOptionId);
+        const correctOption = q.options.find((opt) => opt.id === q.correctOptionId);
+        const isCorrect = Boolean(q.correctOptionId && selectedOptionId === q.correctOptionId);
 
-      return {
-        questionId: q.id,
-        questionNumber: q.number,
-        questionText: q.text,
-        selectedOptionId,
-        selectedOptionText: selectedOption ? `${selectedOption.label}. ${selectedOption.text}` : null,
-        correctOptionId: q.correctOptionId,
-        correctOptionText: correctOption ? `${correctOption.label}. ${correctOption.text}` : '',
-        isCorrect,
-        marks: q.marks,
-        marksAwarded,
-        explanation: q.explanation,
+        const marksAwarded = isCorrect ? q.marks : 0;
+        earnedMarks += marksAwarded;
+
+        return {
+          questionId: q.id,
+          questionNumber: q.number,
+          questionText: q.text,
+          selectedOptionId,
+          selectedOptionText: selectedOption ? `${selectedOption.label}. ${selectedOption.text}` : null,
+          correctOptionId: q.correctOptionId || '',
+          correctOptionText: correctOption ? `${correctOption.label}. ${correctOption.text}` : '',
+          isCorrect,
+          marks: q.marks,
+          marksAwarded,
+          explanation: q.explanation || '',
+        };
+      });
+
+      const percentage = totalMarks > 0 ? Math.round((earnedMarks / totalMarks) * 100) : 0;
+
+      const calculatedResult: ExamResult = {
+        id: `res-${Date.now()}`,
+        sessionId,
+        examType,
+        paperTitle: title,
+        score: earnedMarks,
+        totalMarks,
+        percentage,
+        timeTaken: timeTakenSeconds,
+        completedAt: new Date().toISOString(),
+        answers: answerResults,
       };
-    });
 
-    const percentage = totalMarks > 0 ? Math.round((earnedMarks / totalMarks) * 100) : 0;
+      try {
+        const historyStr = localStorage.getItem('ur_exam_results_history');
+        const history: ExamResult[] = historyStr ? JSON.parse(historyStr) : [];
+        localStorage.setItem('ur_exam_results_history', JSON.stringify([calculatedResult, ...history]));
+        localStorage.removeItem(storageKey);
+      } catch {
+        // ignore storage error
+      }
 
-    const calculatedResult: ExamResult = {
-      id: `res-${Date.now()}`,
-      sessionId,
-      examType,
-      paperTitle: title,
-      score: earnedMarks,
-      totalMarks,
-      percentage,
-      timeTaken: timeTakenSeconds,
-      completedAt: new Date().toISOString(),
-      answers: answerResults,
-    };
+      setResult(calculatedResult);
+      setIsSubmitted(true);
 
-    // Store in historical results array in localStorage
-    try {
-      const historyStr = localStorage.getItem('ur_exam_results_history');
-      const history: ExamResult[] = historyStr ? JSON.parse(historyStr) : [];
-      localStorage.setItem('ur_exam_results_history', JSON.stringify([calculatedResult, ...history]));
-      localStorage.removeItem(storageKey);
-    } catch {
-      // storage error fallback
-    }
-
-    setResult(calculatedResult);
-    setIsSubmitted(true);
-
-    if (onFinish) {
-      onFinish(calculatedResult);
-    }
-  }, [answers, examType, onFinish, questions, sessionId, storageKey, title, totalDurationSeconds]);
+      if (onFinish) {
+        onFinish(calculatedResult);
+      }
+    },
+    [answers, examType, onFinish, questions, sessionId, storageKey, title, totalDurationSeconds]
+  );
 
   const answeredCount = Object.keys(answers).length;
   const totalCount = questions.length;

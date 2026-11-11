@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Clock,
   CheckCircle2,
   Award,
   BookOpen,
@@ -15,6 +14,8 @@ import {
   Mail,
   Hash,
   X,
+  Camera,
+  FileText,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
@@ -40,24 +41,76 @@ export default function StudentDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedExamBrief, setSelectedExamBrief] = useState<PendingExamItem | null>(null);
   const [selectedReviewExam, setSelectedReviewExam] = useState<CompletedExamItem | null>(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(
+    null
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync local profile updates (such as profile picture changes) live across navbar and dashboard
+  useEffect(() => {
+    const syncStudent = () => {
+      setStudent(authService.getStoredStudent());
+    };
+    window.addEventListener('auth-change', syncStudent);
+    window.addEventListener('storage', syncStudent);
+    return () => {
+      window.removeEventListener('auth-change', syncStudent);
+      window.removeEventListener('storage', syncStudent);
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
+    const filterByActiveStudentLevel = (
+      items: PendingExamItem[],
+      studentYear: number,
+      isStudentActive: boolean
+    ): PendingExamItem[] => {
+      if (!isStudentActive) return [];
+      return items.filter((item) => {
+        if (item.yearOfStudy !== undefined && item.yearOfStudy !== null) {
+          return Number(item.yearOfStudy) === studentYear;
+        }
+        return true;
+      });
+    };
+
     async function loadDashboardData() {
       setIsLoading(true);
       const token = localStorage.getItem('auth_token');
+      const cachedStudent = authService.getStoredStudent();
+      const fallbackYear = Number(cachedStudent?.yearOfStudy || cachedStudent?.academicYear || 2);
+      const fallbackActive = cachedStudent?.isActive !== false;
 
       if (!token || token === 'local-workspace-session') {
-        // Workspace preview data when backend authentication service is unavailable
-        setPendingExams([
+        // Multi-level workspace past paper bank filtered strictly by active student's year of study
+        const allPastPapers: PendingExamItem[] = [
+          {
+            id: 'cst-1101',
+            courseCode: 'CST 1101',
+            courseTitle: 'Computer Science',
+            examTitle: 'Introduction to Programming (C/Python) - Past Paper (2024)',
+            durationMinutes: 90,
+            questionCount: 40,
+            yearOfStudy: 1,
+            level: 'Year 1',
+            paperYear: 2024,
+            department: 'Computer Science',
+            status: 'remaining',
+          },
           {
             id: 'cst-2201',
             courseCode: 'CST 2201',
             courseTitle: 'Computer Science',
-            examTitle: 'Data Structures & Algorithms - Mock Exam',
+            examTitle: 'Data Structures & Algorithms - Past Paper Exam (2024)',
             durationMinutes: 60,
             questionCount: 40,
+            yearOfStudy: 2,
+            level: 'Year 2',
+            paperYear: 2024,
+            department: 'Computer Science',
             status: 'remaining',
           },
           {
@@ -67,23 +120,52 @@ export default function StudentDashboard() {
             examTitle: 'Database Management Systems - Past Paper (2024)',
             durationMinutes: 90,
             questionCount: 50,
+            yearOfStudy: 2,
+            level: 'Year 2',
+            paperYear: 2024,
+            department: 'Computer Science',
             status: 'remaining',
           },
           {
             id: 'mat-1102',
-            courseCode: 'MAT 1102',
-            courseTitle: 'Mathematics',
-            examTitle: 'Discrete Mathematics & Logic - Practice Set',
+            courseCode: 'MAT 2102',
+            courseTitle: 'Computer Science',
+            examTitle: 'Discrete Mathematics & Logic - Past Paper Practice',
             durationMinutes: 45,
             questionCount: 30,
+            yearOfStudy: 2,
+            level: 'Year 2',
+            paperYear: 2023,
+            department: 'Computer Science',
             status: 'remaining',
           },
-        ]);
+          {
+            id: 'cst-3102',
+            courseCode: 'CST 3102',
+            courseTitle: 'Computer Science',
+            examTitle: 'Operating Systems & Architecture - Past Paper (2024)',
+            durationMinutes: 90,
+            questionCount: 45,
+            yearOfStudy: 3,
+            level: 'Year 3',
+            paperYear: 2024,
+            department: 'Computer Science',
+            status: 'remaining',
+          },
+        ];
+
+        const studentLevelPapers = filterByActiveStudentLevel(
+          allPastPapers,
+          fallbackYear,
+          fallbackActive
+        );
+
+        setPendingExams(studentLevelPapers);
         setCompletedExams([
           {
             id: 'cst-2101-done',
             courseCode: 'CST 2101',
-            examTitle: 'Object-Oriented Programming - Practice Test',
+            examTitle: 'Object-Oriented Programming - Past Paper',
             score: 34,
             totalMarks: 40,
             percentage: 85,
@@ -93,7 +175,7 @@ export default function StudentDashboard() {
         ]);
         setAnalytics({
           totalCompleted: 1,
-          totalRemaining: 3,
+          totalRemaining: studentLevelPapers.length,
           averageScore: 85,
           readinessLevel: 'On Track',
           weakTopics: [],
@@ -103,21 +185,45 @@ export default function StudentDashboard() {
       }
 
       try {
-        const [profileRes, coursesRes, papersRes, analyticsRes, certRes] = await Promise.allSettled([
-          authService.getProfile(),
-          studentService.getCourses(),
-          studentService.getPastPapers(),
+        // Resolve active student and year/level first so API queries request only matching year past papers
+        let activeStudent = cachedStudent;
+        try {
+          const liveProfile = await authService.getProfile();
+          if (liveProfile && isMounted) {
+            activeStudent = liveProfile;
+            setStudent(liveProfile);
+          }
+        } catch {
+          // Keep cached student profile if /auth/me fails gracefully
+        }
+
+        const studentYear = Number(activeStudent?.yearOfStudy || activeStudent?.academicYear || 2);
+        const isStudentActive = activeStudent?.isActive !== false;
+        const filterParams = {
+          yearOfStudy: studentYear,
+          level: activeStudent?.level || `Year ${studentYear}`,
+          department: activeStudent?.department,
+        };
+
+        if (!isStudentActive) {
+          if (isMounted) {
+            setPendingExams([]);
+            setCompletedExams([]);
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        const [coursesRes, papersRes, analyticsRes, certRes] = await Promise.allSettled([
+          studentService.getCourses(filterParams),
+          studentService.getPastPapers(filterParams),
           studentService.getAnalytics(),
           studentService.getCertificateEligibility(),
         ]);
 
         if (!isMounted) return;
 
-        if (profileRes.status === 'fulfilled' && profileRes.value) {
-          setStudent(profileRes.value);
-        }
-
-        // Map live courses and past papers into pending exams list
+        // Map live courses and past papers filtered strictly by student's active academic year
         const loadedExams: PendingExamItem[] = [];
         if (papersRes.status === 'fulfilled' && Array.isArray(papersRes.value)) {
           papersRes.value.forEach((p, idx) => {
@@ -128,6 +234,10 @@ export default function StudentDashboard() {
               examTitle: p.examTitle || 'Past Paper Practice',
               durationMinutes: p.durationMinutes || 60,
               questionCount: p.questionCount || 40,
+              yearOfStudy: p.yearOfStudy,
+              level: p.level,
+              department: p.department,
+              paperYear: p.paperYear,
               status: p.status || 'remaining',
               slug: p.slug,
             });
@@ -140,15 +250,18 @@ export default function StudentDashboard() {
               id: c._id || c.id || `course-${idx}`,
               courseCode: c.code || 'MODULE',
               courseTitle: c.title,
-              examTitle: `${c.code} Module Assessment`,
+              examTitle: `${c.code} Past Paper Practice`,
               durationMinutes: 60,
               questionCount: 40,
+              yearOfStudy: c.yearOfStudy,
+              level: c.level,
+              department: c.department,
               status: 'remaining',
             });
           });
         }
 
-        setPendingExams(loadedExams);
+        setPendingExams(filterByActiveStudentLevel(loadedExams, studentYear, isStudentActive));
 
         if (analyticsRes.status === 'fulfilled' && analyticsRes.value) {
           setAnalytics(analyticsRes.value);
@@ -172,8 +285,63 @@ export default function StudentDashboard() {
     };
   }, []);
 
+  const handleProfilePictureUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setPhotoMessage({ type: 'error', text: 'Please select a valid image file (JPG, PNG, or WebP).' });
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setPhotoMessage({ type: 'error', text: 'Profile picture must be smaller than 2 MB.' });
+      return;
+    }
+
+    setPhotoUploading(true);
+    setPhotoMessage(null);
+    const token = localStorage.getItem('auth_token');
+
+    try {
+      if (token && token !== 'local-workspace-session') {
+        const res = await studentService.uploadProfilePicture(file);
+        if (res.profilePicture) {
+          authService.updateProfilePicture(res.profilePicture);
+          setPhotoMessage({ type: 'success', text: 'Profile picture updated successfully.' });
+          return;
+        }
+      }
+
+      // Convert locally for instant preview and workspace persistence
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          authService.updateProfilePicture(reader.result);
+          setPhotoMessage({ type: 'success', text: 'Profile picture updated.' });
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      // Fallback to local image preview if upload endpoint is not live yet
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          authService.updateProfilePicture(reader.result);
+          setPhotoMessage({ type: 'success', text: 'Profile picture saved locally.' });
+        }
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = '';
+    }
+  };
+
   const displayName = authService.getStudentDisplayName(student);
-  const remainingCount = analytics?.totalRemaining ?? pendingExams.length;
+  const activeYear = Number(student?.yearOfStudy || student?.academicYear || 2);
+  const isActiveStudent = student?.isActive !== false;
+  const pastPaperCount = pendingExams.length || (analytics?.totalRemaining ?? 0);
   const doneCount = analytics?.totalCompleted ?? completedExams.length;
   const averageScore = analytics?.averageScore ?? 0;
   const isCertEligible = certificate?.isEligible ?? false;
@@ -201,23 +369,29 @@ export default function StudentDashboard() {
       {/* Top Institutional Welcome Strip */}
       <section className="bg-white border-b border-slate-200 px-4 sm:px-8 py-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold uppercase tracking-wider text-[#00618B]">
-              <span>Student Exam Workspace</span>
-              <span>·</span>
-              <span>Academic Session Active</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight break-words">
-              Welcome back, {displayName}
-            </h1>
-            <p className="text-xs sm:text-sm text-black/70 break-words">
-              Reg No: <span className="font-semibold text-black font-mono">{student?.registrationNumber || 'N/A'}</span>
-              {student?.college && <> · {student.college}</>}
-              {student?.department && <> · {student.department}</>}
-              {(student?.yearOfStudy || student?.academicYear) && (
-                <> · Year {student.yearOfStudy || student.academicYear}</>
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-full bg-[#004D70] text-white font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-slate-200">
+              {student?.profilePicture ? (
+                <img
+                  src={student.profilePicture}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                displayName.slice(0, 2).toUpperCase()
               )}
-            </p>
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight break-words">
+                Welcome back, {displayName}
+              </h1>
+              <p className="text-xs sm:text-sm text-black/70 break-words">
+                Reg No:{' '}
+                <span className="font-semibold text-black tabular-nums">
+                  {student?.registrationNumber || 'N/A'}
+                </span>
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -226,7 +400,7 @@ export default function StudentDashboard() {
               onClick={() => switchTab('remaining')}
               className="px-4 py-2 text-xs font-bold bg-[#00618B] hover:bg-[#004D70] text-white rounded-[2px] transition-colors cursor-pointer inline-flex items-center gap-2"
             >
-              <span>Browse Remaining Exams</span>
+              <span>Browse Past Paper Exams</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -242,11 +416,17 @@ export default function StudentDashboard() {
 
       {/* Main Content Container */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-6 min-w-0">
+        {!isActiveStudent && (
+          <div className="p-4 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-[2px]">
+            Your student enrollment status is currently inactive. Past paper exams are only accessible to active UR students in their registered study year.
+          </div>
+        )}
+
         {/* Mobile/Quick Sub-Navigation Strip */}
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-slate-200 lg:hidden">
           {[
             { id: 'overview', label: 'Dashboard' },
-            { id: 'remaining', label: `Remaining (${remainingCount})` },
+            { id: 'remaining', label: `Past Papers (${pastPaperCount})` },
             { id: 'done', label: `Done (${doneCount})` },
             { id: 'certificates', label: 'Certificates' },
             { id: 'profile', label: 'Profile' },
@@ -273,13 +453,13 @@ export default function StudentDashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
-                  <span>Remaining Exams</span>
-                  <Clock className="w-3.5 h-3.5 text-[#00618B]" />
+                  <span>Past Paper Exams</span>
+                  <FileText className="w-3.5 h-3.5 text-[#00618B]" />
                 </div>
                 <p className="text-xl font-extrabold text-black leading-tight">
-                  {isLoading ? '...' : remainingCount}
+                  {isLoading ? '...' : pastPaperCount}
                 </p>
-                <p className="text-[11px] text-black/60">Un-taken module assessments</p>
+                <p className="text-[11px] text-black/60">Year {activeYear} timed CBT practice</p>
               </div>
 
               <div className="bg-white border border-slate-200 border-l-4 border-l-[#004D70] px-4 py-3 rounded-[2px] space-y-0.5">
@@ -290,7 +470,7 @@ export default function StudentDashboard() {
                 <p className="text-xl font-extrabold text-black leading-tight">
                   {isLoading ? '...' : doneCount}
                 </p>
-                <p className="text-[11px] text-black/60">Completed practice tests</p>
+                <p className="text-[11px] text-black/60">Completed past paper tests</p>
               </div>
 
               <div className="bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5">
@@ -325,21 +505,21 @@ export default function StudentDashboard() {
 
             {/* Two-Column Overview Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left 7 Columns: Remaining / Un-taken Exams */}
+              {/* Left 7 Columns: Past Paper Exams filtered by active student year */}
               <div className="lg:col-span-7 bg-white border border-slate-200 rounded-[2px] flex flex-col">
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-extrabold text-black">
-                      Exams Remaining to Take
+                      Past Paper Exams — Year {activeYear}
                     </h2>
                     <p className="text-xs text-black/60">
-                      Available module exams and past examination papers
+                      Timed computer-based past examination papers for your study level
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => switchTab('remaining')}
-                    className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer"
+                    className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
                   >
                     View all
                   </button>
@@ -348,7 +528,7 @@ export default function StudentDashboard() {
                 <div className="p-5 flex-1">
                   {isLoading ? (
                     <div className="py-10 text-center text-xs text-black/60">
-                      Loading your scheduled module exams...
+                      Loading past paper exams for Year {activeYear}...
                     </div>
                   ) : pendingExams.length > 0 ? (
                     <div className="divide-y divide-slate-200">
@@ -358,17 +538,17 @@ export default function StudentDashboard() {
                           className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div className="space-y-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
                                 {exam.courseCode}
                               </span>
                               <span className="text-xs font-semibold text-black/60">
-                                {exam.courseTitle}
+                                {exam.courseTitle} - Year {exam.yearOfStudy || activeYear}
                               </span>
                             </div>
                             <h3 className="text-sm font-bold text-black">{exam.examTitle}</h3>
                             <p className="text-xs text-black/60">
-                              {exam.questionCount} Questions · {exam.durationMinutes} Minutes
+                              {exam.questionCount} Questions · {exam.durationMinutes} Minutes Countdown
                             </p>
                           </div>
 
@@ -384,10 +564,12 @@ export default function StudentDashboard() {
                     </div>
                   ) : (
                     <div className="py-10 text-center space-y-2">
-                      <Clock className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-sm font-bold text-black">No Remaining Exams Found</p>
+                      <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-sm font-bold text-black">
+                        No Past Paper Exams Found for Year {activeYear}
+                      </p>
                       <p className="text-xs text-black/60 max-w-sm mx-auto">
-                        Module assessments and past papers assigned to your registration number will appear here once published by your college.
+                        Past paper exams assigned to your registered study year and department will appear here once published.
                       </p>
                     </div>
                   )}
@@ -476,14 +658,16 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* REMAINING EXAMS TAB */}
+        {/* PAST PAPER EXAMS TAB */}
         {activeTab === 'remaining' && (
           <div className="bg-white border border-slate-200 rounded-[2px]">
             <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-extrabold text-black">Remaining Exams & Past Papers</h2>
+                <h2 className="text-lg font-extrabold text-black">
+                  Past Paper Exams — Year {activeYear}
+                </h2>
                 <p className="text-xs text-black/60">
-                  Select any un-taken assessment below to begin your timed CBT session.
+                  Timed past papers assigned to your level ({student?.department || 'Computer Science'} - Year {activeYear}).
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
@@ -500,7 +684,9 @@ export default function StudentDashboard() {
 
             <div className="p-5">
               {isLoading ? (
-                <div className="py-12 text-center text-xs text-black/60">Loading remaining exams...</div>
+                <div className="py-12 text-center text-xs text-black/60">
+                  Loading Year {activeYear} past paper exams...
+                </div>
               ) : filteredRemaining.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredRemaining.map((exam) => (
@@ -514,7 +700,7 @@ export default function StudentDashboard() {
                             {exam.courseCode}
                           </span>
                           <span className="text-[11px] font-semibold text-[#00618B]">
-                            Pending Practice
+                            Year {exam.yearOfStudy || activeYear} Past Paper
                           </span>
                         </div>
                         <h3 className="text-sm font-bold text-black leading-snug">{exam.examTitle}</h3>
@@ -530,7 +716,7 @@ export default function StudentDashboard() {
                         onClick={() => setSelectedExamBrief(exam)}
                         className="w-full py-2.5 px-4 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
                       >
-                        <span>Start Practice Exam</span>
+                        <span>Start Exam</span>
                         <span>&gt;</span>
                       </button>
                     </div>
@@ -538,12 +724,14 @@ export default function StudentDashboard() {
                 </div>
               ) : (
                 <div className="py-14 text-center space-y-2">
-                  <Clock className="w-9 h-9 text-slate-300 mx-auto" />
-                  <p className="text-sm font-bold text-black">No Matching Remaining Exams</p>
+                  <FileText className="w-9 h-9 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-black">
+                    No Matching Past Paper Exams for Year {activeYear}
+                  </p>
                   <p className="text-xs text-black/60 max-w-md mx-auto">
                     {searchQuery
-                      ? 'No modules matched your search filter. Try clearing the search box.'
-                      : 'There are currently no pending assessments published for your registered department.'}
+                      ? 'No past papers matched your search filter. Try clearing the search box.'
+                      : `No past papers are currently available for Year ${activeYear} in your department.`}
                   </p>
                 </div>
               )}
@@ -609,7 +797,7 @@ export default function StudentDashboard() {
                     onClick={() => switchTab('remaining')}
                     className="mt-2 px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] cursor-pointer"
                   >
-                    Go to Remaining Exams
+                    Go to Past Paper Exams
                   </button>
                 </div>
               )}
@@ -673,7 +861,7 @@ export default function StudentDashboard() {
                   onClick={() => switchTab('remaining')}
                   className="w-full py-2.5 bg-[#004D70] hover:bg-[#00618B] text-white text-xs font-bold rounded-[2px] cursor-pointer"
                 >
-                  Complete Remaining Exams to Unlock
+                  Complete Past Paper Exams to Unlock
                 </button>
               )}
             </div>
@@ -697,7 +885,7 @@ export default function StudentDashboard() {
               <div className="space-y-2 py-4 border-y border-slate-200">
                 <p className="text-xs text-black/60 uppercase tracking-wider">Awarded To</p>
                 <p className="text-lg sm:text-xl font-extrabold text-black">{displayName}</p>
-                <p className="text-xs font-mono text-[#004D70] font-semibold">
+                <p className="text-xs tabular-nums text-[#004D70] font-semibold">
                   Registration Number: {student?.registrationNumber || 'Pending Verification'}
                 </p>
                 {student?.department && (
@@ -708,7 +896,7 @@ export default function StudentDashboard() {
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-black/60">
                 <span>
                   Verification Code:{' '}
-                  <strong className="text-black font-mono">
+                  <strong className="text-black tabular-nums">
                     {certificate?.verificationCode || 'PENDING-COMPLETION'}
                   </strong>
                 </span>
@@ -721,22 +909,76 @@ export default function StudentDashboard() {
         {/* MY PROFILE TAB */}
         {activeTab === 'profile' && (
           <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-            <div className="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#004D70] text-white font-extrabold text-base sm:text-lg flex items-center justify-center shrink-0">
-                  {displayName.slice(0, 2).toUpperCase()}
+            <div className="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="relative shrink-0">
+                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[#004D70] text-white font-extrabold text-lg flex items-center justify-center overflow-hidden border-2 border-slate-200">
+                    {student?.profilePicture ? (
+                      <img
+                        src={student.profilePicture}
+                        alt={displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      displayName.slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={photoUploading}
+                    title="Upload Profile Picture"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white border-2 border-white flex items-center justify-center shadow-xs cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleProfilePictureUpload}
+                    className="hidden"
+                  />
                 </div>
-                <div className="min-w-0">
+
+                <div className="min-w-0 space-y-1">
                   <h2 className="text-base sm:text-lg font-extrabold text-black break-words">{displayName}</h2>
-                  <p className="text-xs text-[#00618B] font-semibold font-mono break-all">
+                  <p className="text-xs text-[#00618B] font-semibold tabular-nums break-all">
                     Student ID: {student?.registrationNumber || 'N/A'}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={photoUploading}
+                    className="text-[11px] font-bold text-[#00618B] hover:underline cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <Camera className="w-3 h-3" />
+                    <span>{photoUploading ? 'Uploading photo...' : 'Change Profile Photo'}</span>
+                  </button>
                 </div>
               </div>
-              <span className="px-3 py-1 bg-slate-100 border border-slate-200 text-xs font-bold text-[#004D70] rounded-[2px] shrink-0">
-                Active Student
+              <span
+                className={`px-3 py-1 border text-xs font-bold rounded-[2px] shrink-0 ${
+                  isActiveStudent
+                    ? 'bg-slate-100 border-slate-200 text-[#004D70]'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {isActiveStudent ? `Active Student - Year ${activeYear}` : 'Inactive Student'}
               </span>
             </div>
+
+            {photoMessage && (
+              <div
+                className={`px-4 sm:px-6 py-2.5 text-xs font-semibold border-b ${
+                  photoMessage.type === 'error'
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : 'bg-slate-50 border-slate-200 text-[#00618B]'
+                }`}
+              >
+                {photoMessage.text}
+              </div>
+            )}
 
             <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
@@ -744,7 +986,7 @@ export default function StudentDashboard() {
                   <Hash className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
                   Registration Number
                 </span>
-                <p className="font-bold text-black font-mono text-sm break-all">
+                <p className="font-bold text-black tabular-nums text-sm break-all">
                   {student?.registrationNumber || 'Not available'}
                 </p>
               </div>
@@ -771,10 +1013,10 @@ export default function StudentDashboard() {
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
                 <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-black/60">
                   <Calendar className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                  Year of Study
+                  Year of Study & Level
                 </span>
                 <p className="font-bold text-black text-sm">
-                  Year {student?.yearOfStudy || student?.academicYear || 1}
+                  Year {activeYear} ({student?.level || `Level ${activeYear}`})
                 </p>
               </div>
             </div>
@@ -782,7 +1024,7 @@ export default function StudentDashboard() {
             <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-black/60">
               <span className="inline-flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                Student data synchronized with official UR academic records.
+                Only Past Paper Exams matching Year {activeYear} are shown on your workspace.
               </span>
             </div>
           </div>
@@ -792,8 +1034,11 @@ export default function StudentDashboard() {
       {/* Exam Launch Briefing Modal */}
       {selectedExamBrief && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full rounded-[2px] border border-slate-200 shadow-xl overflow-hidden">
-            <div className="bg-[#004D70] text-white px-5 py-4 flex items-center justify-between">
+          <div
+            className="bg-white max-w-md w-full border-0 rounded-[2px] shadow-2xl overflow-hidden"
+            style={{ borderRadius: '2px' }}
+          >
+            <div className="bg-[#004D70] text-white px-5 py-4 flex items-center justify-between rounded-t-[2px]">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">
                   {selectedExamBrief.courseCode}
@@ -859,8 +1104,11 @@ export default function StudentDashboard() {
       {/* Completed Exam Review Modal */}
       {selectedReviewExam && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full rounded-[2px] border border-slate-200 shadow-xl overflow-hidden">
-            <div className="bg-[#00618B] text-white px-5 py-4 flex items-center justify-between">
+          <div
+            className="bg-white max-w-md w-full border-0 rounded-[2px] shadow-2xl overflow-hidden"
+            style={{ borderRadius: '2px' }}
+          >
+            <div className="bg-[#00618B] text-white px-5 py-4 flex items-center justify-between rounded-t-[2px]">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">
                   {selectedReviewExam.courseCode}

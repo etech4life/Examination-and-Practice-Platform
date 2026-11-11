@@ -7,7 +7,6 @@ import {
   Mail,
   FileText,
   LayoutDashboard,
-  Clock,
   CheckCircle2,
   Award,
   User,
@@ -98,7 +97,7 @@ export default function LandingNavbar() {
 
   const studentNavItems = [
     { id: 'overview', label: 'Dashboard', to: tabBase, icon: LayoutDashboard },
-    { id: 'remaining', label: 'Remaining Exams', to: `${tabBase}?tab=remaining`, icon: Clock },
+    { id: 'remaining', label: 'Past Paper Exams', to: `${tabBase}?tab=remaining`, icon: FileText },
     { id: 'done', label: 'Done Exams', to: `${tabBase}?tab=done`, icon: CheckCircle2 },
     { id: 'certificates', label: 'Certificates', to: `${tabBase}?tab=certificates`, icon: Award },
   ];
@@ -198,14 +197,22 @@ export default function LandingNavbar() {
                   onClick={() => setIsProfileOpen(!isProfileOpen)}
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-[2px] hover:bg-white/10 transition-colors cursor-pointer text-left"
                 >
-                  <div className="w-8 h-8 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0">
-                    {initials}
+                  <div className="w-8 h-8 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                    {student?.profilePicture ? (
+                      <img
+                        src={student.profilePicture}
+                        alt={displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      initials
+                    )}
                   </div>
                   <div className="flex flex-col">
                     <span className="text-xs font-bold text-white leading-tight max-w-[140px] truncate">
                       {displayName}
                     </span>
-                    <span className="text-[10px] text-white/80 font-mono">
+                    <span className="text-[10px] text-white/80 tabular-nums">
                       {student?.registrationNumber || 'Student'}
                     </span>
                   </div>
@@ -321,12 +328,20 @@ export default function LandingNavbar() {
             /* Authenticated Mobile Drawer */
             <>
               <div className="p-3 bg-white/10 rounded-[2px] flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0">
-                  {initials}
+                <div className="w-9 h-9 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                  {student?.profilePicture ? (
+                    <img
+                      src={student.profilePicture}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white truncate">{displayName}</p>
-                  <p className="text-[11px] text-white/80 font-mono">
+                  <p className="text-[11px] text-white/80 tabular-nums">
                     ID: {student?.registrationNumber}
                   </p>
                 </div>
@@ -395,28 +410,6 @@ export default function LandingNavbar() {
                   </span>
                   <span className="text-white/60 font-sans text-sm leading-none">&gt;</span>
                 </Link>
-
-                <a
-                  href="tel:+250796194401"
-                  className="flex items-center justify-between p-2.5 rounded-lg text-xs font-semibold text-white hover:bg-white/10 transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-white shrink-0" />
-                    <span>Helpdesk: +250 796 194 401</span>
-                  </span>
-                  <span className="text-white/60 font-sans text-sm leading-none">&gt;</span>
-                </a>
-
-                <a
-                  href="mailto:exams.support@ur.ac.rw"
-                  className="flex items-center justify-between p-2.5 rounded-lg text-xs font-semibold text-white hover:bg-white/10 transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-white shrink-0" />
-                    <span>exams.support@ur.ac.rw</span>
-                  </span>
-                  <span className="text-white/60 font-sans text-sm leading-none">&gt;</span>
-                </a>
               </div>
 
               <div className="pt-2 border-t border-white/15 grid grid-cols-2 gap-2">

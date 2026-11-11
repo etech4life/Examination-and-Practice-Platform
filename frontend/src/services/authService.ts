@@ -34,7 +34,17 @@ export const authService = {
   // Retrieve current student profile from backend using the Bearer token
   async getProfile(): Promise<Student> {
     const response = await apiClient.get('/auth/me');
-    return response.data;
+    const resData = response.data;
+    return resData?.student || resData?.data || resData;
+  },
+
+  // Update cached profile picture URL across header and dashboard
+  updateProfilePicture(profilePictureUrl: string): void {
+    const existing = this.getStoredStudent();
+    if (!existing) return;
+    const updated: Student = { ...existing, profilePicture: profilePictureUrl };
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event('auth-change'));
   },
 
   // Store authentication token and profile in localStorage

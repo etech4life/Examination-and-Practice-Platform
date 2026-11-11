@@ -16,6 +16,7 @@ export interface Student {
   program?: string;
   yearOfStudy?: number;
   academicYear?: number;
+  level?: string;
   isActive?: boolean;
   profilePicture?: string;
 }
@@ -80,17 +81,17 @@ export interface Question {
   marks: number;
   section?: string;
   imageUrl?: string;
+  perQuestionSeconds?: number;
 }
 
 export interface QuestionWithAnswer extends Question {
-  correctOptionId: string;
-  explanation: string;
+  correctOptionId?: string;
+  explanation?: string;
 }
 
 // ---------- Exam Session ----------
-export type ExamType = 'past-paper' | 'mifotra-simulation';
+export type ExamType = 'past-paper' | 'mock-exam';
 export type ExamStatus = 'not-started' | 'in-progress' | 'submitted' | 'timed-out';
-export type MifotraLanguage = 'en' | 'fr' | 'rw';
 
 export interface ExamSession {
   id: string;
@@ -103,25 +104,6 @@ export interface ExamSession {
   remainingTime: number; // in seconds
   currentQuestionIndex: number;
   answers: Record<string, string>; // questionId -> selectedOptionId
-}
-
-// ---------- MIFOTRA Simulator ----------
-export interface MifotraSection {
-  part: 1 | 2 | 3;
-  name: string;
-  description: string;
-  questionRange: [number, number]; // e.g. [1, 30]
-  marksPerQuestion: number;
-  duration: number; // in minutes
-  questionCount: number;
-}
-
-export interface MifotraExamConfig {
-  language: MifotraLanguage;
-  sections: MifotraSection[];
-  totalQuestions: number;
-  totalMarks: number;
-  totalDuration: number; // in minutes
 }
 
 // ---------- Results ----------

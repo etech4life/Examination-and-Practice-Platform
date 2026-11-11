@@ -22,10 +22,10 @@ export default function GuidelinesPage() {
           <img
             src={heroImage}
             alt="University of Rwanda Campus"
-            className="absolute inset-0 w-full h-full object-cover object-center"
+            className="absolute inset-0 w-full h-full object-cover object-[center_25%] sm:object-center"
           />
           {/* Institutional navy shield overlay */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#002738]/92 via-[#004D70]/88 to-[#0A2540]/92" />
+          <div className="absolute inset-0 bg-gradient-to-b sm:bg-gradient-to-r from-[#002738]/80 via-[#004D70]/72 to-[#0A2540]/80" />
 
           <div className="relative max-w-7xl mx-auto space-y-3">
             {/* Breadcrumb navigation */}
