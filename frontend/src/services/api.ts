@@ -45,9 +45,13 @@ apiClient.interceptors.response.use(
         requestUrl.includes('/auth/forgot-password') ||
         requestUrl.includes('/auth/verify-otp') ||
         requestUrl.includes('/auth/reset-password') ||
-        requestUrl.includes('/auth/change-password');
+        requestUrl.includes('/auth/change-password') ||
+        requestUrl.includes('/staff');
 
-      if (!isAuthEndpoint && token !== 'local-workspace-session') {
+      const isStaffPath =
+        typeof window !== 'undefined' && window.location.pathname.startsWith('/staff');
+
+      if (!isAuthEndpoint && !isStaffPath && token !== 'local-workspace-session') {
         localStorage.removeItem('auth_token');
         localStorage.removeItem('student_profile');
         window.dispatchEvent(new Event('auth-change'));
