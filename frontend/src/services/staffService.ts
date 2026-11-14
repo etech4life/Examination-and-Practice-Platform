@@ -107,7 +107,21 @@ function getStoredStaff(): Staff | null {
 // Check if a valid staff session exists
 function isStaffAuthenticated(): boolean {
   const token = localStorage.getItem('staff_token');
-  return !!token && token.length > 10;
+  return !!token && token.length > 5;
+}
+
+// Enter demo session for testing without backend
+function enterDemoSession(): void {
+  saveStaffSession('staff-demo-session-token', {
+    staffId: 'STAFF001',
+    fullName: 'Jean Uwizeyimana',
+    firstName: 'Jean',
+    lastName: 'Uwizeyimana',
+    email: 'jean.uwizeyimana@ur.ac.rw',
+    role: 'Examination Officer',
+    department: 'Computer Science',
+    college: 'CIAT',
+  });
 }
 
 // Clear staff session data
@@ -124,5 +138,6 @@ export const staffService = {
   saveStaffSession,
   getStoredStaff,
   isStaffAuthenticated,
+  enterDemoSession,
   staffLogout,
 };

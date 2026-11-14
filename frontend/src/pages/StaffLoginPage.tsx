@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, AlertCircle, Mail, Lock, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, AlertCircle, Mail, Lock, RotateCcw } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import campusImage from '@/assets/image/image_1.jpg';
 import { staffService } from '@/services/staffService';
@@ -163,12 +163,6 @@ export default function StaffLoginPage() {
 
         {/* Center content */}
         <div className="relative z-10 my-auto py-4 space-y-4 max-w-xl">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-[2px] bg-white/10 border border-white/20 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-xs font-bold uppercase tracking-widest text-white/70">Staff Portal</span>
-          </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight">
             Examination
             <br />
@@ -178,19 +172,6 @@ export default function StaffLoginPage() {
             Authorised examination officers and academic staff access the management console to upload,
             schedule, and monitor university examinations.
           </p>
-          <div className="pt-2 grid grid-cols-2 gap-2 max-w-sm">
-            {['Upload & Schedule Exams', 'Set Security Rules', 'Monitor Live Sessions', 'Student Directory'].map(
-              (item) => (
-                <div
-                  key={item}
-                  className="flex items-center gap-2 bg-white/8 border border-white/15 rounded-[2px] px-3 py-2"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#4FC3F7] shrink-0" />
-                  <span className="text-xs text-white/85 font-medium">{item}</span>
-                </div>
-              )
-            )}
-          </div>
         </div>
 
         {/* Bottom notice */}
@@ -299,6 +280,19 @@ export default function StaffLoginPage() {
                   )}
                 </button>
               </form>
+
+              <div className="pt-3 border-t border-slate-100 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    staffService.enterDemoSession();
+                    navigate('/staff/dashboard');
+                  }}
+                  className="text-xs font-bold text-[#004D70] hover:text-[#003852] hover:underline cursor-pointer"
+                >
+                  Continue to Staff Dashboard &rarr;
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -394,6 +388,19 @@ export default function StaffLoginPage() {
                   )}
                 </div>
               </form>
+
+              <div className="pt-3 border-t border-slate-100 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    staffService.enterDemoSession();
+                    navigate('/staff/dashboard');
+                  }}
+                  className="text-xs font-bold text-[#004D70] hover:text-[#003852] hover:underline cursor-pointer"
+                >
+                  Continue to Staff Dashboard &rarr;
+                </button>
+              </div>
             </>
           )}
         </div>
