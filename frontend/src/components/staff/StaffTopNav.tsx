@@ -1,11 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronDown, LogOut, User, Bell } from 'lucide-react';
+import { Search, ChevronDown, LogOut, User, Bell, Menu } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { staffService } from '@/services/staffService';
 import type { Staff } from '@/types';
 
-export default function StaffTopNav() {
+interface StaffTopNavProps {
+  onMenuToggle?: () => void;
+}
+
+export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,7 +44,17 @@ export default function StaffTopNav() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-[#004D70] border-b border-[#003852] flex items-center px-3 sm:px-5 gap-3 sm:gap-4">
+    <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-[#004D70] border-b border-[#003852] flex items-center px-3 sm:px-5 gap-2.5 sm:gap-4">
+      {/* Mobile Menu Button - opens the sidebar drawer on mobile */}
+      <button
+        type="button"
+        onClick={onMenuToggle}
+        className="p-1.5 -ml-1 text-white/90 hover:text-white hover:bg-white/10 rounded-md transition-colors lg:hidden cursor-pointer"
+        aria-label="Open navigation menu"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
+
       {/* UR Brand */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <img src={urLogo} alt="UR" className="h-7 w-7 object-contain" />

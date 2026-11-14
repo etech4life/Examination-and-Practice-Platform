@@ -1458,16 +1458,7 @@ const TAB_LABELS: Record<TabId, string> = {
 
 export default function StaffDashboard() {
   const { tab } = useParams<{ tab?: string }>();
-  const navigate = useNavigate();
   const activeTab: TabId = (tab as TabId) || 'overview';
-
-  const handleTabChange = (t: TabId) => {
-    if (t === 'overview') {
-      navigate('/staff/dashboard');
-    } else {
-      navigate(`/staff/dashboard/${t}`);
-    }
-  };
 
   return (
     <div className="space-y-4 w-full">
@@ -1481,24 +1472,6 @@ export default function StaffDashboard() {
             University of Rwanda · Examination Management System
           </p>
         </div>
-      </div>
-
-      {/* Mobile tab bar */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden py-1">
-        {(Object.keys(TAB_LABELS) as TabId[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => handleTabChange(t)}
-            className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              activeTab === t
-                ? 'bg-[#004D70] text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {TAB_LABELS[t]}
-          </button>
-        ))}
       </div>
 
       {/* Panel content */}
