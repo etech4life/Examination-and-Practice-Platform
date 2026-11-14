@@ -3,7 +3,13 @@
 // ==========================================
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const isLocal =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname.startsWith('192.168.'));
+
+const API_BASE_URL = isLocal ? '/api' : (import.meta.env.VITE_API_URL || '/api');
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -34,6 +40,7 @@ apiClient.interceptors.response.use(
       const token = localStorage.getItem('auth_token');
       const isAuthEndpoint =
         requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/verify') ||
         requestUrl.includes('/auth/register') ||
         requestUrl.includes('/auth/forgot-password') ||
         requestUrl.includes('/auth/verify-otp') ||

@@ -7,6 +7,7 @@ export interface Student {
   id?: string;
   _id?: string;
   registrationNumber: string;
+  studentId?: string;
   fullName?: string;
   firstName?: string;
   lastName?: string;
@@ -14,8 +15,11 @@ export interface Student {
   college?: string;
   department?: string;
   program?: string;
+  campus?: string;
   yearOfStudy?: number;
-  academicYear?: number;
+  academicYear?: string | number;
+  enrollmentStatus?: string;
+  role?: string;
   level?: string;
   isActive?: boolean;
   profilePicture?: string;

@@ -412,8 +412,8 @@ export default function StudentDashboard() {
   };
 
   const displayName = authService.getStudentDisplayName(student);
-  const activeYear = Number(student?.yearOfStudy || student?.academicYear || 2);
-  const isActiveStudent = student?.isActive !== false;
+  const activeYear = Number(student?.yearOfStudy || (typeof student?.academicYear === 'number' ? student.academicYear : 2));
+  const isActiveStudent = student?.isActive !== false && student?.enrollmentStatus !== 'inactive';
   const pastPaperCount = pendingExams.length || (analytics?.totalRemaining ?? 0);
   const doneCount = analytics?.totalCompleted ?? completedExams.length;
   const averageScore = analytics?.averageScore ?? 0;

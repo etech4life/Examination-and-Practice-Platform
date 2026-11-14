@@ -8,13 +8,38 @@ const PROFILE_KEY = 'student_profile';
 export const authService = {
   // Call backend API to authenticate student credentials
   async login(credentials: LoginCredentials): Promise<{ token: string; student: Student }> {
-    const response = await apiClient.post('/auth/login', {
-      registrationNumber: credentials.registrationNumber.trim(),
+    const cleanReg = credentials.registrationNumber.trim();
+    const payload = {
+      registrationNumber: cleanReg,
       password: credentials.password,
-    });
+    };
+
+    // The backend uses /auth/verify for student authentication, with /auth/login as fallback
+    let response;
+    try {
+      response = await apiClient.post('/auth/verify', payload);
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
+        response = await apiClient.post('/auth/login', payload);
+      } else {
+        throw err;
+      }
+    }
+
     const resData = response.data;
     const token = resData.token || resData.data?.token;
-    const student = resData.student || resData.data?.student;
+    const rawStudent = resData.student || resData.data?.student;
+    const student: Student = rawStudent
+      ? {
+          ...rawStudent,
+          isActive:
+            rawStudent.enrollmentStatus !== undefined
+              ? rawStudent.enrollmentStatus === 'active'
+              : rawStudent.isActive !== false,
+        }
+      : rawStudent;
+
     return { token, student };
   },
 
