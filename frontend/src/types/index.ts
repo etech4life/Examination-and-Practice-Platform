@@ -3,6 +3,17 @@
 // ==========================================
 
 // ---------- Authentication ----------
+export interface Staff {
+  staffId?: string;
+  fullName?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  role?: string;
+  department?: string;
+  college?: string;
+}
+
 export interface Student {
   id?: string;
   _id?: string;

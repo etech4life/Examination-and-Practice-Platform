@@ -8,6 +8,8 @@ import {
   LoginPage,
   RegisterPage,
   ForgotPasswordPage,
+  StaffLoginPage,
+  StaffDashboardPage,
 } from '@/pages';
 
 function ScrollToTop() {
@@ -37,6 +39,9 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/staff/login" element={<StaffLoginPage />} />
+        <Route path="/staff/dashboard" element={<StaffDashboardPage />} />
+        <Route path="/staff/dashboard/:tab" element={<StaffDashboardPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

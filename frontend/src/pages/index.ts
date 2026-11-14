@@ -5,3 +5,5 @@ export { default as GuidelinesPage } from './GuidelinesPage';
 export { default as LoginPage } from './LoginPage';
 export { default as RegisterPage } from './RegisterPage';
 export { default as ForgotPasswordPage } from './ForgotPasswordPage';
+export { default as StaffLoginPage } from './StaffLoginPage';
+export { default as StaffDashboardPage } from './StaffDashboardPage';
