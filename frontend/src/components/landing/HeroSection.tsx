@@ -45,7 +45,7 @@ export default function HeroSection() {
       <div className="relative max-w-7xl mx-auto w-full py-2">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
           {/* Left column: main title, intro text, and action buttons */}
-          <div className="lg:col-span-7 space-y-4 sm:space-y-5 text-center lg:text-left">
+          <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
             <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
               Practice University of Rwanda Past Exams{' '}
               <span className="text-amber-300 underline decoration-white/40 underline-offset-4 sm:underline-offset-8">
@@ -76,7 +76,7 @@ export default function HeroSection() {
             </div>
 
             {/* Quick feature points */}
-            <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-4 lg:gap-x-6 gap-y-1.5 text-[11px] sm:text-xs font-semibold text-white">
+            <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-4 lg:gap-x-6 gap-y-2 sm:gap-y-1.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-white">
               <span>6 UR Colleges</span>
               <span>Real Exam Timer</span>
               <span>Step by Step Answers</span>
@@ -84,7 +84,7 @@ export default function HeroSection() {
             </div>
           </div>
 
-          <div aria-hidden="true" className="lg:col-span-5 min-h-[318px] w-full" />
+          <div aria-hidden="true" className="lg:col-span-5 min-h-[96px] sm:min-h-[128px] lg:min-h-[318px] w-full" />
         </div>
       </div>
     </section>
