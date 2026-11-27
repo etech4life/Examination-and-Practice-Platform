@@ -5,6 +5,16 @@ import type { Student, LoginCredentials, RegisterCredentials } from '@/types';
 const TOKEN_KEY = 'auth_token';
 const PROFILE_KEY = 'student_profile';
 
+function normalizeStudent(student: Student): Student {
+  return {
+    ...student,
+    isActive:
+      student.enrollmentStatus !== undefined
+        ? student.enrollmentStatus === 'active'
+        : student.isActive !== false,
+  };
+}
+
 export const authService = {
   // Call backend API to authenticate student credentials
   async login(credentials: LoginCredentials): Promise<{ token: string; student: Student }> {
@@ -19,17 +29,11 @@ export const authService = {
     const resData = response.data;
     const token = resData.token || resData.data?.token;
     const rawStudent = resData.student || resData.data?.student;
-    const student: Student = rawStudent
-      ? {
-          ...rawStudent,
-          isActive:
-            rawStudent.enrollmentStatus !== undefined
-              ? rawStudent.enrollmentStatus === 'active'
-              : rawStudent.isActive !== false,
-        }
-      : rawStudent;
+    if (typeof token !== 'string' || !rawStudent) {
+      throw new Error('The authentication API returned an invalid login response.');
+    }
 
-    return { token, student };
+    return { token, student: normalizeStudent(rawStudent) };
   },
 
   // Call backend API to register a new student account (UR API verifies student profile)
@@ -49,7 +53,11 @@ export const authService = {
   async getProfile(): Promise<Student> {
     const response = await apiClient.get('/auth/me');
     const resData = response.data;
-    return resData?.student || resData?.data || resData;
+    const rawStudent = resData?.student || resData?.data?.student || resData?.data || resData;
+    if (!rawStudent || typeof rawStudent !== 'object') {
+      throw new Error('The authentication API returned an invalid profile response.');
+    }
+    return normalizeStudent(rawStudent);
   },
 
   // Request a 6-character password reset OTP sent to the student's university email
