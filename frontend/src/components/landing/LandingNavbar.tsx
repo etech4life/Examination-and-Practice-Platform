@@ -302,12 +302,6 @@ export default function LandingNavbar() {
                 >
                   Sign In
                 </Link>
-                <Link
-                  to="/register"
-                  className="px-5 py-2 text-sm font-semibold text-[#004D70] bg-white hover:bg-slate-100 rounded-full shadow-xs transition-colors"
-                >
-                  Register
-                </Link>
               </div>
             </div>
           )}
@@ -426,20 +420,13 @@ export default function LandingNavbar() {
                 </Link>
               </div>
 
-              <div className="pt-2 border-t border-white/15 grid grid-cols-2 gap-2">
+              <div className="pt-2 border-t border-white/15">
                 <Link
                   to="/login"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="py-2.5 px-3 text-center text-xs font-bold text-white border border-white/30 rounded-full hover:bg-white/10 transition-colors"
+                  className="block py-2.5 px-3 text-center text-xs font-bold text-white border border-white/30 rounded-full hover:bg-white/10 transition-colors"
                 >
                   Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="py-2.5 px-3 text-center text-xs font-bold bg-white text-[#004D70] rounded-full hover:bg-slate-100 transition-colors shadow-xs"
-                >
-                  Register
                 </Link>
               </div>
             </>

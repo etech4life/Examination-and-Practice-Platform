@@ -71,7 +71,7 @@ export default function HeroSection() {
             {/* Action buttons (kept side-by-side on mobile and desktop) */}
             <div className="flex flex-row items-center justify-center lg:justify-start gap-2 sm:gap-3 pt-1 w-full max-w-md mx-auto lg:mx-0">
               <Link
-                to="/register"
+                to="/login"
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center px-3 sm:px-6 py-2.5 rounded-full bg-white text-[#004D70] font-bold text-xs sm:text-sm shadow-md hover:bg-slate-100 transition-all cursor-pointer whitespace-nowrap text-center"
               >
                 <span>Start Practice Exam</span>

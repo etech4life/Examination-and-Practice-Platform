@@ -101,7 +101,7 @@ export default function GuidelinesPage() {
 
                   <div className="pt-3 border-t border-slate-200">
                     <Link
-                      to="/register"
+                      to="/login"
                       className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white font-bold text-xs shadow-xs transition-colors"
                     >
                       <span>Start Practice Exam</span>

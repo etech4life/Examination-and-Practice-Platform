@@ -250,29 +250,17 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Switch to Register */}
-          <div className="pt-1 text-center text-xs text-black space-y-2">
-            <div>
-              <span>Do not have an account yet? </span>
-              <Link
-                to="/register"
-                className="font-bold text-[#00618B] hover:text-[#004D70] hover:underline"
-              >
-                Register here
-              </Link>
-            </div>
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => {
-                  authService.enterWorkspace(registrationNumber);
-                  navigate('/dashboard');
-                }}
-                className="text-xs font-bold text-[#004D70] hover:text-[#00618B] hover:underline cursor-pointer"
-              >
-                Continue to Student Dashboard &rarr;
-              </button>
-            </div>
+          <div className="pt-2 border-t border-slate-100 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                authService.enterWorkspace(registrationNumber);
+                navigate('/dashboard');
+              }}
+              className="text-xs font-bold text-[#004D70] hover:text-[#00618B] hover:underline cursor-pointer"
+            >
+              Continue to Student Dashboard &rarr;
+            </button>
           </div>
         </div>
 

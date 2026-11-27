@@ -6,7 +6,6 @@ import {
   ExamPage,
   GuidelinesPage,
   LoginPage,
-  RegisterPage,
   ForgotPasswordPage,
   StaffLoginPage,
   StaffDashboardPage,
@@ -37,7 +36,6 @@ export default function App() {
         <Route path="/exam/:examId" element={<ExamPage />} />
         <Route path="/guidelines" element={<GuidelinesPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/staff/login" element={<StaffLoginPage />} />
         <Route path="/staff/dashboard" element={<StaffDashboardPage />} />

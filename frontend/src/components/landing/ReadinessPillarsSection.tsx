@@ -27,7 +27,7 @@ const TRACKS: TrackItem[] = [
       'Available for all six UR colleges',
     ],
     ctaText: 'Explore Past Papers',
-    ctaLink: '/register',
+    ctaLink: '/login',
   },
   {
     id: 'simulation',
@@ -43,7 +43,7 @@ const TRACKS: TrackItem[] = [
       'Simple layout with zero distractions',
     ],
     ctaText: 'Try a Practice Exam',
-    ctaLink: '/register',
+    ctaLink: '/login',
   },
   {
     id: 'solutions',

@@ -104,7 +104,7 @@ export default function HowItWorksSection() {
         {/* Call to action button */}
         <div className="mt-6 sm:mt-8 text-center">
           <Link
-            to="/register"
+            to="/login"
             className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white font-bold text-xs sm:text-sm shadow-md transition-colors"
           >
             Start Practicing Today
