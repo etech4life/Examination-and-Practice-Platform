@@ -93,6 +93,7 @@ export interface Question {
   number: number;
   text: string;
   options: QuestionOption[];
+  answerType?: 'choice' | 'numeric' | 'text';
   marks: number;
   section?: string;
   imageUrl?: string;
@@ -133,6 +134,8 @@ export interface ExamResult {
   timeTaken: number; // in seconds
   completedAt: string;
   answers: AnswerResult[];
+  questionCount?: number;
+  correctCount?: number;
 }
 
 export interface AnswerResult {

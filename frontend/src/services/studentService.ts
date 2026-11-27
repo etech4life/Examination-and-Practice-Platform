@@ -28,10 +28,18 @@ export interface PendingExamItem {
   slug?: string;
 }
 
-export interface StudentFilterParams {
+export interface PastPaperRecord {
+  id: string;
+  slug: string;
+  moduleCode?: string;
+  moduleTitle?: string;
   yearOfStudy?: number;
-  level?: string;
   department?: string;
+  academicYear?: string;
+  examSession?: string;
+  semester?: string;
+  durationMinutes?: number;
+  questionCount?: number;
 }
 
 export interface CompletedExamItem {
@@ -46,11 +54,17 @@ export interface CompletedExamItem {
 }
 
 export interface StudentAnalytics {
-  totalCompleted: number;
-  totalRemaining: number;
-  averageScore: number;
-  readinessLevel: string;
-  weakTopics: string[];
+  totalCompleted?: number;
+  totalRemaining?: number;
+  averageScore?: number;
+  readinessLevel?: string;
+  weakTopics?: unknown[];
+  stats?: {
+    totalCompleted?: number;
+    totalRemaining?: number;
+    averageScore?: number;
+    readinessLevel?: string;
+  };
 }
 
 export interface CertificateEligibility {
@@ -63,18 +77,47 @@ export interface CertificateEligibility {
 }
 
 export const studentService = {
-  async getCourses(params?: StudentFilterParams): Promise<CourseItem[]> {
-    const response = await apiClient.get('/courses', { params });
+  async getCourses(): Promise<CourseItem[]> {
+    const response = await apiClient.get('/courses');
     return Array.isArray(response.data) ? response.data : response.data?.courses || response.data?.data || [];
   },
 
-  async getPastPapers(params?: StudentFilterParams): Promise<PendingExamItem[]> {
-    const response = await apiClient.get('/past-papers', { params });
-    return Array.isArray(response.data) ? response.data : response.data?.pastPapers || response.data?.data || [];
+  async getPastPapers(): Promise<PendingExamItem[]> {
+    const response = await apiClient.get('/past-papers');
+    const papers: PastPaperRecord[] = Array.isArray(response.data)
+      ? response.data
+      : response.data?.pastPapers || response.data?.data;
+
+    if (!Array.isArray(papers)) {
+      throw new Error('The exam API returned an invalid past-paper list.');
+    }
+
+    return papers.map((paper) => {
+      if (!paper.slug) {
+        throw new Error('A past-paper record is missing its required slug.');
+      }
+
+      const sessionLabel = [paper.examSession, paper.semester && `Semester ${paper.semester}`]
+        .filter(Boolean)
+        .join(' · ');
+
+      return {
+        id: paper.slug,
+        slug: paper.slug,
+        courseCode: paper.moduleCode || 'UR MODULE',
+        courseTitle: paper.moduleTitle || 'University Module',
+        examTitle: sessionLabel || 'Past Paper Practice',
+        durationMinutes: paper.durationMinutes || 60,
+        questionCount: paper.questionCount || 0,
+        yearOfStudy: paper.yearOfStudy,
+        department: paper.department,
+        status: 'remaining',
+      };
+    });
   },
 
   async getAnalytics(): Promise<StudentAnalytics | null> {
-    const response = await apiClient.get('/analytics');
+    const response = await apiClient.get('/analytics/overview');
     return response.data?.data || response.data || null;
   },
 

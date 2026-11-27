@@ -9,7 +9,9 @@ const isLocal =
     window.location.hostname === '127.0.0.1' ||
     window.location.hostname.startsWith('192.168.'));
 
-const API_BASE_URL = isLocal ? '/api' : (import.meta.env.VITE_API_URL || '/api');
+const API_BASE_URL = isLocal
+  ? '/api'
+  : import.meta.env.VITE_API_URL || 'https://ur-examtest.onrender.com/api';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

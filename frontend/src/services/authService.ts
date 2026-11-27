@@ -14,18 +14,7 @@ export const authService = {
       password: credentials.password,
     };
 
-    // The backend uses /auth/verify for student authentication, with /auth/login as fallback
-    let response;
-    try {
-      response = await apiClient.post('/auth/verify', payload);
-    } catch (err: unknown) {
-      const status = (err as { response?: { status?: number } })?.response?.status;
-      if (status === 404) {
-        response = await apiClient.post('/auth/login', payload);
-      } else {
-        throw err;
-      }
-    }
+    const response = await apiClient.post('/auth/verify', payload);
 
     const resData = response.data;
     const token = resData.token || resData.data?.token;

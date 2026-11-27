@@ -23,25 +23,10 @@ import {
   Check,
 } from 'lucide-react';
 import { staffService } from '@/services/staffService';
+import type { StaffOverviewData } from '@/services/staffService';
 import type { Staff } from '@/types';
 
 // ---- Types ----
-
-interface OverviewData {
-  totalExams?: number;
-  activeStudents?: number;
-  scheduledSessions?: number;
-  integrityAlerts?: number;
-  recentActivity?: ActivityItem[];
-}
-
-interface ActivityItem {
-  id: string;
-  type: string;
-  description: string;
-  timestamp: string;
-  actor?: string;
-}
 
 interface StudentRecord {
   id?: string;
@@ -105,7 +90,7 @@ function KpiCard({
 // ---- Overview Panel ----
 
 function OverviewPanel() {
-  const [data, setData] = useState<OverviewData | null>(null);
+  const [data, setData] = useState<StaffOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,35 +101,8 @@ function OverviewPanel() {
       const result = await staffService.getOverview();
       setData(result);
     } catch {
-      setData({
-        totalExams: 18,
-        activeStudents: 1420,
-        scheduledSessions: 12,
-        integrityAlerts: 1,
-        recentActivity: [
-          {
-            id: '1',
-            type: 'upload',
-            description: 'New exam paper uploaded for CSC3101: Data Structures',
-            timestamp: new Date().toISOString(),
-            actor: 'Jean Uwizeyimana',
-          },
-          {
-            id: '2',
-            type: 'security',
-            description: 'Security rule updated: tab switch limit set to 3',
-            timestamp: new Date(Date.now() - 3600000).toISOString(),
-            actor: 'Grace Mukeshimana',
-          },
-          {
-            id: '3',
-            type: 'session',
-            description: 'Live monitoring session initiated for CST Midterm',
-            timestamp: new Date(Date.now() - 7200000).toISOString(),
-            actor: 'Jean Uwizeyimana',
-          },
-        ],
-      });
+      setData(null);
+      setError('Could not load overview from the staff API. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -184,74 +142,44 @@ function OverviewPanel() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <KpiCard
           icon={BookOpen}
-          label="Total Exams"
-          value={data?.totalExams ?? 0}
+          label="Courses"
+          value={data?.cohort.courses ?? 0}
           iconColor="text-[#004D70]"
-          sub="Across all colleges"
+          sub={data?.cohort.scope || 'In your assigned cohort'}
         />
         <KpiCard
           icon={Users}
           label="Active Students"
-          value={data?.activeStudents ?? 0}
+          value={data?.cohort.activeStudents ?? 0}
           iconColor="text-emerald-600"
           sub="Currently enrolled"
         />
         <KpiCard
           icon={CalendarClock}
-          label="Scheduled Sessions"
-          value={data?.scheduledSessions ?? 0}
+          label="Graded Attempts"
+          value={data?.cohort.gradedAttempts ?? 0}
           iconColor="text-violet-600"
-          sub="Upcoming exams"
+          sub="Completed assessments"
         />
         <KpiCard
           icon={ShieldAlert}
-          label="Integrity Alerts"
-          value={data?.integrityAlerts ?? 0}
-          iconColor={
-            (data?.integrityAlerts ?? 0) > 0
-              ? 'text-red-600'
-              : 'text-slate-400'
-          }
-          sub="Flagged sessions"
+          label="Pass Rate"
+          value={`${data?.cohort.passRate ?? 0}%`}
+          iconColor="text-[#00618B]"
+          sub={`Average score ${data?.cohort.averageScore ?? 0}%`}
         />
       </div>
 
-      {/* Recent Activity */}
+      {/* Cohort summary */}
       <div className="bg-white border border-slate-200/90 rounded-md shadow-xs">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-            Recent Activity
+            Cohort Summary
           </h3>
           <TrendingUp className="w-4 h-4 text-slate-400" />
         </div>
-        <div className="divide-y divide-slate-50">
-          {data?.recentActivity && data.recentActivity.length > 0 ? (
-            data.recentActivity.map((item) => (
-              <div key={item.id} className="px-4 py-3 flex items-start gap-3">
-                <span className="mt-1 w-1.5 h-1.5 rounded-full bg-[#004D70] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-slate-700 leading-snug">
-                    {item.description}
-                  </p>
-                  {item.actor && (
-                    <p className="text-[10px] text-slate-400 mt-0.5">
-                      {item.actor}
-                    </p>
-                  )}
-                </div>
-                <span className="text-[10px] text-slate-400 shrink-0 whitespace-nowrap">
-                  {new Date(item.timestamp).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </div>
-            ))
-          ) : (
-            <div className="px-4 py-6 text-center text-xs text-slate-400">
-              No recent activity recorded.
-            </div>
-          )}
+        <div className="px-4 py-6 text-xs text-slate-500">
+          {data?.cohort.students ?? 0} students in this cohort; the API does not expose a recent-activity feed.
         </div>
       </div>
     </div>
@@ -979,62 +907,6 @@ function LiveMonitorPanel() {
 
 // ---- Students Panel ----
 
-const DEMO_STUDENTS: StudentRecord[] = [
-  {
-    registrationNumber: '223452022',
-    fullName: 'Alice Mukamana',
-    program: 'Computer Science',
-    college: 'CIAT',
-    yearOfStudy: 3,
-    enrollmentStatus: 'active',
-    lastLogin: new Date().toISOString(),
-  },
-  {
-    registrationNumber: '233462023',
-    fullName: 'Jean Ntwari',
-    program: 'Civil Engineering',
-    college: 'CST',
-    yearOfStudy: 2,
-    enrollmentStatus: 'active',
-    lastLogin: new Date(Date.now() - 86400000).toISOString(),
-  },
-  {
-    registrationNumber: '243472024',
-    fullName: 'Marie Uwase',
-    program: 'Information Technology',
-    college: 'CIAT',
-    yearOfStudy: 2,
-    enrollmentStatus: 'active',
-    lastLogin: new Date(Date.now() - 172800000).toISOString(),
-  },
-  {
-    registrationNumber: '253482025',
-    fullName: 'Patrick Habimana',
-    program: 'Electrical Engineering',
-    college: 'CST',
-    yearOfStudy: 1,
-    enrollmentStatus: 'active',
-    lastLogin: new Date(Date.now() - 259200000).toISOString(),
-  },
-  {
-    registrationNumber: '253492025',
-    fullName: 'Diane Ingabire',
-    program: 'Business Information Tech',
-    college: 'CBE',
-    yearOfStudy: 1,
-    enrollmentStatus: 'active',
-    lastLogin: new Date(Date.now() - 345600000).toISOString(),
-  },
-  {
-    registrationNumber: '990012020',
-    fullName: 'Eric Mugisha',
-    program: 'Applied Mathematics',
-    college: 'CST',
-    yearOfStudy: 4,
-    enrollmentStatus: 'inactive',
-  },
-];
-
 function StudentsPanel() {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1046,9 +918,10 @@ function StudentsPanel() {
     setError(null);
     try {
       const data = await staffService.getStudents();
-      setStudents(data && data.length > 0 ? data : DEMO_STUDENTS);
+      setStudents(data);
     } catch {
-      setStudents(DEMO_STUDENTS);
+      setStudents([]);
+      setError('Could not load the student roster from the staff API. Please try again.');
     } finally {
       setLoading(false);
     }

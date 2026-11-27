@@ -100,6 +100,14 @@ export function useExamSession({
     }
   }, [questions.length]);
 
+  const restoreProgress = useCallback(
+    (savedAnswers: Record<string, string>, savedIndex: number) => {
+      setAnswers(savedAnswers);
+      setCurrentIndex(Math.max(0, Math.min(savedIndex, questions.length - 1)));
+    },
+    [questions.length]
+  );
+
   // Complete and grade the exam (supports server-returned ExamResult or local grading)
   const submitExam = useCallback(
     (timeTakenSeconds: number = totalDurationSeconds, serverResult?: ExamResult | null) => {
@@ -197,6 +205,7 @@ export function useExamSession({
     goToNext,
     goToPrev,
     jumpToQuestion,
+    restoreProgress,
     submitExam,
   };
 }

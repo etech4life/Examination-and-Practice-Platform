@@ -42,19 +42,19 @@ The platform allows undergraduate and postgraduate students to practice with aut
 - **Architecture**: RESTful API with JSON Web Token (JWT) Bearer authentication
 - **Base Endpoint**: `https://ur-examtest.onrender.com/api`
 - **Core Endpoints**:
-  - `POST /api/auth/login` - Student authentication
-  - `POST /api/auth/register` - Student account registration
+  - `POST /api/auth/verify` - Student authentication
+  - `POST /api/auth/staff/login` and `POST /api/auth/staff/otp/verify` - Staff authentication
   - `GET /api/auth/me` - Authenticated student profile
-  - `POST /api/students/profile-picture` - Student profile photo upload
-  - `GET /api/courses` - Modules filtered by student study year and department
-  - `GET /api/past-papers` - Past examination papers filtered by study year and level
-  - `POST /api/exams/start` - Initialize CBT examination session
-  - `GET /api/exams/:id/questions` - Fetch questions for an active exam session
-  - `POST /api/exams/:id/answer` - Autosave student answer selections
-  - `POST /api/exams/:id/integrity` - Tab-switch and exam security event logging
-  - `POST /api/exams/:id/submit` - Submit and grade exam session
-  - `GET /api/analytics` - Student readiness metrics
+  - `GET /api/courses` - Courses and assessment history for the authenticated student
+  - `GET /api/past-papers` and `GET /api/past-papers/:slug` - Verified past papers
+  - `POST /api/past-papers/:slug/start` - Start or resume timed practice
+  - `POST /api/exams/:sessionId/begin` and `GET /api/exams/:sessionId` - Begin and load a session
+  - `PATCH /api/exams/:sessionId/answer` - Save an answer
+  - `POST /api/exams/:sessionId/integrity` - Report an exam integrity event
+  - `POST /api/exams/:sessionId/submit` - Submit and grade an exam session
+  - `GET /api/analytics/overview` - Student performance overview
   - `GET /api/credentials/eligibility` - Readiness certificate eligibility
+  - `GET /api/staff/overview` and `GET /api/staff/students` - Staff dashboard data
 
 ---
 

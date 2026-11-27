@@ -51,6 +51,7 @@ export default function StudentDashboard() {
   const [analytics, setAnalytics] = useState<StudentAnalytics | null>(null);
   const [certificate, setCertificate] = useState<CertificateEligibility | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedExamBrief, setSelectedExamBrief] = useState<PendingExamItem | null>(null);
   const [selectedReviewExam, setSelectedReviewExam] = useState<CompletedExamItem | null>(null);
@@ -102,6 +103,7 @@ export default function StudentDashboard() {
 
     async function loadDashboardData() {
       setIsLoading(true);
+      setDataError(null);
       const token = localStorage.getItem('auth_token');
       const cachedStudent = authService.getStoredStudent();
       const fallbackYear = Number(cachedStudent?.yearOfStudy || cachedStudent?.academicYear || 2);
@@ -208,7 +210,7 @@ export default function StudentDashboard() {
       }
 
       try {
-        // Resolve active student and year/level first so API queries request only matching year past papers
+        // The API scopes papers to the authenticated student's registered programme and year.
         let activeStudent = cachedStudent;
         try {
           const liveProfile = await authService.getProfile();
@@ -222,11 +224,6 @@ export default function StudentDashboard() {
 
         const studentYear = Number(activeStudent?.yearOfStudy || activeStudent?.academicYear || 2);
         const isStudentActive = activeStudent?.isActive !== false;
-        const filterParams = {
-          yearOfStudy: studentYear,
-          level: activeStudent?.level || `Year ${studentYear}`,
-          department: activeStudent?.department,
-        };
 
         if (!isStudentActive) {
           if (isMounted) {
@@ -237,54 +234,22 @@ export default function StudentDashboard() {
           return;
         }
 
-        const [coursesRes, papersRes, analyticsRes, certRes] = await Promise.allSettled([
-          studentService.getCourses(filterParams),
-          studentService.getPastPapers(filterParams),
+        const [papersRes, analyticsRes, certRes] = await Promise.allSettled([
+          studentService.getPastPapers(),
           studentService.getAnalytics(),
           studentService.getCertificateEligibility(),
         ]);
 
         if (!isMounted) return;
 
-        // Map live courses and past papers filtered strictly by student's active academic year
-        const loadedExams: PendingExamItem[] = [];
-        if (papersRes.status === 'fulfilled' && Array.isArray(papersRes.value)) {
-          papersRes.value.forEach((p, idx) => {
-            loadedExams.push({
-              id: p.id || `paper-${idx}`,
-              courseCode: p.courseCode || 'UR MODULE',
-              courseTitle: p.courseTitle || 'University Module',
-              examTitle: p.examTitle || 'Past Paper Practice',
-              durationMinutes: p.durationMinutes || 60,
-              questionCount: p.questionCount || 40,
-              yearOfStudy: p.yearOfStudy,
-              level: p.level,
-              department: p.department,
-              paperYear: p.paperYear,
-              status: p.status || 'remaining',
-              slug: p.slug,
-            });
-          });
+        if (papersRes.status === 'fulfilled') {
+          setPendingExams(
+            filterByActiveStudentLevel(papersRes.value, studentYear, isStudentActive)
+          );
+        } else {
+          setPendingExams([]);
+          setDataError('Could not load past papers from the exam service. Please try again later.');
         }
-
-        if (coursesRes.status === 'fulfilled' && Array.isArray(coursesRes.value)) {
-          coursesRes.value.forEach((c, idx) => {
-            loadedExams.push({
-              id: c._id || c.id || `course-${idx}`,
-              courseCode: c.code || 'MODULE',
-              courseTitle: c.title,
-              examTitle: `${c.code} Past Paper Practice`,
-              durationMinutes: 60,
-              questionCount: 40,
-              yearOfStudy: c.yearOfStudy,
-              level: c.level,
-              department: c.department,
-              status: 'remaining',
-            });
-          });
-        }
-
-        setPendingExams(filterByActiveStudentLevel(loadedExams, studentYear, isStudentActive));
 
         if (analyticsRes.status === 'fulfilled' && analyticsRes.value) {
           setAnalytics(analyticsRes.value);
@@ -294,7 +259,7 @@ export default function StudentDashboard() {
           setCertificate(certRes.value);
         }
 
-        // Keep completed exams empty array unless returned by analytics/API
+        // The documented API does not provide a completed-exams list yet.
         setCompletedExams([]);
       } finally {
         if (isMounted) setIsLoading(false);
@@ -414,9 +379,14 @@ export default function StudentDashboard() {
   const displayName = authService.getStudentDisplayName(student);
   const activeYear = Number(student?.yearOfStudy || (typeof student?.academicYear === 'number' ? student.academicYear : 2));
   const isActiveStudent = student?.isActive !== false && student?.enrollmentStatus !== 'inactive';
-  const pastPaperCount = pendingExams.length || (analytics?.totalRemaining ?? 0);
-  const doneCount = analytics?.totalCompleted ?? completedExams.length;
-  const averageScore = analytics?.averageScore ?? 0;
+  const pastPaperCount =
+    pendingExams.length ||
+    analytics?.totalRemaining ||
+    analytics?.stats?.totalRemaining ||
+    0;
+  const doneCount =
+    analytics?.totalCompleted ?? analytics?.stats?.totalCompleted ?? completedExams.length;
+  const averageScore = analytics?.averageScore ?? analytics?.stats?.averageScore ?? 0;
   const isCertEligible = certificate?.isEligible ?? false;
 
   const filteredRemaining = pendingExams.filter((item) => {
@@ -491,6 +461,11 @@ export default function StudentDashboard() {
 
       {/* Main Content Container */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-6 min-w-0">
+        {dataError && (
+          <div className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-700 rounded-[2px]">
+            {dataError}
+          </div>
+        )}
         {!isActiveStudent && (
           <div className="p-4 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-[2px]">
             Your student enrollment status is currently inactive. Past paper exams are only accessible to active UR students in their registered study year.

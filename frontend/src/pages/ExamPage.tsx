@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
-import { examService } from '@/services/examService';
+import { examService, mapBackendQuestions } from '@/services/examService';
 import type { PendingExamItem } from '@/services/studentService';
 import { getExamDataForId } from '@/data/examQuestionBank';
 import { useExamSession } from '@/hooks/useExamSession';
@@ -44,11 +44,21 @@ export default function ExamPage() {
   const student = authService.getStoredStudent();
   const studentRegNo = student?.registrationNumber || '221000123';
 
-  const totalDurationSeconds = examConfig.durationMinutes * 60;
+  const [totalDurationSeconds, setTotalDurationSeconds] = useState(
+    examConfig.durationMinutes * 60
+  );
   const perQuestionSeconds = examConfig.perQuestionSeconds;
+  const authToken = localStorage.getItem('auth_token');
+  const hasBackendSession = Boolean(authToken && authToken !== 'local-workspace-session');
 
   const [sessionId, setSessionId] = useState(() => `ur-${examId}-${Date.now()}`);
   const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
+  const [isBackendLoading, setIsBackendLoading] = useState(hasBackendSession);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [backendProgress, setBackendProgress] = useState<{
+    answers: Record<string, string>;
+    currentIndex: number;
+  } | null>(null);
   const [questions, setQuestions] = useState<QuestionWithAnswer[]>(examConfig.questions);
   const [questionTimers, setQuestionTimers] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -70,29 +80,48 @@ export default function ExamPage() {
 
   // Initialize live backend exam session when authenticated with a real token
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    if (!token || token === 'local-workspace-session') return;
+    if (!hasBackendSession) return;
 
     let mounted = true;
     async function initServerSession() {
       try {
-        const liveSession = await examService.startExamSession(examId);
-        if (!mounted || !liveSession?.id) return;
+        const startedSession = await examService.startExamSession(examId);
+        await examService.beginExamSession(startedSession.id);
+        const liveSession = await examService.getExamSession(startedSession.id);
+        if (!mounted) return;
+
+        const serverQuestions = mapBackendQuestions(liveSession.questions || []);
+        if (serverQuestions.length === 0) {
+          throw new Error('The exam session has no questions.');
+        }
 
         setBackendSessionId(liveSession.id);
         setSessionId(liveSession.id);
-
-        const serverQuestions = await examService.getExamQuestions(liveSession.id);
-        if (mounted && Array.isArray(serverQuestions) && serverQuestions.length > 0) {
-          setQuestions(serverQuestions);
-          const timers: Record<string, number> = {};
-          for (const q of serverQuestions) {
-            timers[q.id] = q.perQuestionSeconds || perQuestionSeconds;
-          }
-          setQuestionTimers(timers);
+        setQuestions(serverQuestions);
+        setBackendProgress({
+          answers: Object.fromEntries(
+            (liveSession.answers || []).map((answer) => [answer.instanceId, answer.value])
+          ),
+          currentIndex: liveSession.currentIndex || 0,
+        });
+        setTotalDurationSeconds(
+          liveSession.durationSeconds || examConfig.durationMinutes * 60
+        );
+        const timers: Record<string, number> = {};
+        for (const question of serverQuestions) {
+          timers[question.id] = question.perQuestionSeconds || perQuestionSeconds;
         }
-      } catch {
-        // Keep local exam configuration when backend exam endpoint is not ready
+        setQuestionTimers(timers);
+      } catch (error) {
+        if (mounted) {
+          setBackendError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to start an exam session with the backend.'
+          );
+        }
+      } finally {
+        if (mounted) setIsBackendLoading(false);
       }
     }
 
@@ -100,7 +129,7 @@ export default function ExamPage() {
     return () => {
       mounted = false;
     };
-  }, [examId, perQuestionSeconds]);
+  }, [examId, hasBackendSession, examConfig.durationMinutes, perQuestionSeconds]);
 
   const {
     currentIndex,
@@ -118,6 +147,7 @@ export default function ExamPage() {
     goToNext,
     goToPrev,
     jumpToQuestion,
+    restoreProgress,
     submitExam,
   } = useExamSession({
     sessionId,
@@ -127,14 +157,38 @@ export default function ExamPage() {
     totalDurationSeconds,
   });
 
+  useEffect(() => {
+    if (backendSessionId && backendProgress) {
+      restoreProgress(backendProgress.answers, backendProgress.currentIndex);
+    }
+  }, [backendProgress, backendSessionId, restoreProgress]);
+
+  const saveBackendAnswer = useCallback(
+    (questionId: string, value: string) => {
+      if (backendSessionId) {
+        examService
+          .submitAnswer(backendSessionId, questionId, value, currentIndex)
+          .catch(() => {
+            setSecurityBanner('Your answer could not be saved to the exam server. Please try again.');
+          });
+      }
+    },
+    [backendSessionId, currentIndex]
+  );
+
   const handleSelectOption = useCallback(
     (questionId: string, optionId: string) => {
       selectAnswer(questionId, optionId);
-      if (backendSessionId) {
-        examService.submitAnswer(backendSessionId, questionId, optionId).catch(() => {});
-      }
+      saveBackendAnswer(questionId, optionId);
     },
-    [backendSessionId, selectAnswer]
+    [saveBackendAnswer, selectAnswer]
+  );
+
+  const handleFreeTextAnswer = useCallback(
+    (questionId: string, value: string) => {
+      selectAnswer(questionId, value);
+    },
+    [selectAnswer]
   );
 
   const {
@@ -163,17 +217,33 @@ export default function ExamPage() {
 
       if (backendSessionId) {
         try {
-          const serverResult = await examService.submitExam(backendSessionId);
+          const serverResult = await examService.submitExam(
+            backendSessionId,
+            `${examConfig.courseCode} — ${examConfig.title}`,
+            Object.entries(answers).map(([instanceId, value]) => ({ instanceId, value }))
+          );
           submitExam(elapsed, serverResult);
           return;
         } catch {
-          // Fall back to client grading summary if submit API fails
+          setSecurityBanner(
+            'The exam server could not submit your answers. Please retry submission.'
+          );
+          return;
         }
       }
 
       submitExam(elapsed);
     },
-    [backendSessionId, isSubmitted, submitExam, totalDurationSeconds, totalRemainingSeconds]
+    [
+      answers,
+      backendSessionId,
+      examConfig.courseCode,
+      examConfig.title,
+      isSubmitted,
+      submitExam,
+      totalDurationSeconds,
+      totalRemainingSeconds,
+    ]
   );
 
   const recordViolation = useCallback(
@@ -187,7 +257,9 @@ export default function ExamPage() {
       if (backendSessionId) {
         examService
           .reportIntegrityViolation(backendSessionId, 'exam_security_alert', message)
-          .catch(() => {});
+          .catch(() => {
+            setSecurityBanner('An exam integrity event could not be sent to the server.');
+          });
       }
 
       setViolationCount((prev) => {
@@ -362,6 +434,29 @@ export default function ExamPage() {
   const isCurrentQuestionExpired = currentQuestion ? expiredIds.includes(currentQuestion.id) : false;
   const questionTimerPercent = Math.round((currentQuestionSeconds / perQuestionSeconds) * 100);
 
+  if (isBackendLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm font-semibold text-[#004D70]">
+        Connecting to the exam server...
+      </div>
+    );
+  }
+
+  if (backendError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 px-4 text-center">
+        <p className="max-w-lg text-sm font-semibold text-red-700">{backendError}</p>
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="px-4 py-2 bg-[#00618B] text-white text-xs font-bold rounded-[2px]"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
+
   // ---------------- SUBMITTED / RESULTS VIEW ----------------
   if (isSubmitted && result) {
     const isPassing = result.percentage >= 50;
@@ -421,12 +516,17 @@ export default function ExamPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 text-center">
               <div className="p-4">
                 <p className="text-[11px] font-bold uppercase text-black/60">Questions</p>
-                <p className="text-lg font-extrabold text-black mt-0.5">{result.answers.length}</p>
+                <p className="text-lg font-extrabold text-black mt-0.5">
+                  {result.questionCount ?? result.answers.length}
+                </p>
               </div>
               <div className="p-4">
                 <p className="text-[11px] font-bold uppercase text-black/60">Correct</p>
                 <p className="text-lg font-extrabold text-[#00618B] mt-0.5">
-                  {result.answers.filter((a) => a.isCorrect).length}
+                  {result.correctCount ??
+                    (result.answers.length > 0
+                      ? result.answers.filter((answer) => answer.isCorrect).length
+                      : '—')}
                 </p>
               </div>
               <div className="p-4">
@@ -448,13 +548,15 @@ export default function ExamPage() {
             </div>
 
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setShowAnswerReview((prev) => !prev)}
-                className="px-4 py-2 bg-white border border-slate-300 text-xs font-bold text-black rounded-[2px] hover:bg-slate-100 cursor-pointer"
-              >
-                {showAnswerReview ? 'Hide Answer Review' : 'Review Questions & Solutions'}
-              </button>
+              {result.answers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAnswerReview((prev) => !prev)}
+                  className="px-4 py-2 bg-white border border-slate-300 text-xs font-bold text-black rounded-[2px] hover:bg-slate-100 cursor-pointer"
+                >
+                  {showAnswerReview ? 'Hide Answer Review' : 'Review Questions & Solutions'}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -704,8 +806,9 @@ export default function ExamPage() {
                   {currentQuestion.text}
                 </h2>
 
-                <div className="space-y-2.5">
-                  {currentQuestion.options.map((option) => {
+                {currentQuestion.options.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {currentQuestion.options.map((option) => {
                     const isSelected = answers[currentQuestion.id] === option.id;
                     return (
                       <button
@@ -733,8 +836,36 @@ export default function ExamPage() {
                         <span className="text-sm font-medium text-black leading-snug">{option.text}</span>
                       </button>
                     );
-                  })}
-                </div>
+                    })}
+                  </div>
+                ) : currentQuestion.answerType === 'numeric' ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={answers[currentQuestion.id] || ''}
+                    onChange={(event) =>
+                      handleFreeTextAnswer(currentQuestion.id, event.target.value)
+                    }
+                    onBlur={(event) =>
+                      saveBackendAnswer(currentQuestion.id, event.currentTarget.value)
+                    }
+                    aria-label="Your numeric answer"
+                    className="w-full max-w-sm p-3 border border-slate-300 rounded-[2px] text-sm"
+                  />
+                ) : (
+                  <textarea
+                    value={answers[currentQuestion.id] || ''}
+                    onChange={(event) =>
+                      handleFreeTextAnswer(currentQuestion.id, event.target.value)
+                    }
+                    onBlur={(event) =>
+                      saveBackendAnswer(currentQuestion.id, event.currentTarget.value)
+                    }
+                    aria-label="Your answer"
+                    rows={currentQuestion.answerType === 'text' ? 5 : 3}
+                    className="w-full p-3 border border-slate-300 rounded-[2px] text-sm"
+                  />
+                )}
               </div>
 
               {/* Footer Controls */}

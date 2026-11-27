@@ -16,20 +16,16 @@ interface StaffOtpResponse {
   student?: Staff; // backend may return 'student' key even for staff
 }
 
-interface OverviewData {
-  totalExams: number;
-  activeStudents: number;
-  scheduledSessions: number;
-  integrityAlerts: number;
-  recentActivity?: ActivityItem[];
-}
-
-interface ActivityItem {
-  id: string;
-  type: string;
-  description: string;
-  timestamp: string;
-  actor?: string;
+export interface StaffOverviewData {
+  cohort: {
+    scope?: string;
+    students?: number;
+    activeStudents?: number;
+    courses?: number;
+    gradedAttempts?: number;
+    averageScore?: number;
+    passRate?: number;
+  };
 }
 
 interface StudentRecord {
@@ -66,46 +62,28 @@ async function verifyOtp(staffId: string, code: string): Promise<StaffOtpRespons
 }
 
 // Fetch staff dashboard overview metrics
-async function getOverview(): Promise<OverviewData> {
+async function getOverview(): Promise<StaffOverviewData> {
   const token = localStorage.getItem('staff_token');
   if (!token || token === 'staff-demo-session-token') {
     return {
-      totalExams: 18,
-      activeStudents: 1420,
-      scheduledSessions: 12,
-      integrityAlerts: 1,
-      recentActivity: [
-        {
-          id: '1',
-          type: 'upload',
-          description: 'New exam paper uploaded for CSC3101: Data Structures',
-          timestamp: new Date().toISOString(),
-          actor: 'Jean Uwizeyimana',
-        },
-        {
-          id: '2',
-          type: 'security',
-          description: 'Security rule updated: tab switch limit set to 3',
-          timestamp: new Date(Date.now() - 3600000).toISOString(),
-          actor: 'Grace Mukeshimana',
-        },
-      ],
+      cohort: {
+        scope: 'Demo cohort',
+        students: 1420,
+        activeStudents: 1420,
+        courses: 18,
+        gradedAttempts: 12,
+        averageScore: 0,
+        passRate: 0,
+      },
     };
   }
-  try {
-    const response = await apiClient.get<OverviewData>('/staff/overview', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return response.data;
-  } catch {
-    return {
-      totalExams: 18,
-      activeStudents: 1420,
-      scheduledSessions: 12,
-      integrityAlerts: 1,
-      recentActivity: [],
-    };
+  const response = await apiClient.get<StaffOverviewData>('/staff/overview', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.data?.cohort) {
+    throw new Error('The staff API returned an invalid overview response.');
   }
+  return response.data;
 }
 
 // Fetch full student roster visible to staff
@@ -121,19 +99,15 @@ async function getStudents(): Promise<StudentRecord[]> {
       { registrationNumber: '990012020', fullName: 'Eric Mugisha', program: 'Applied Mathematics', college: 'CST', yearOfStudy: 4, enrollmentStatus: 'inactive' },
     ];
   }
-  try {
-    const response = await apiClient.get<StudentRecord[] | { students?: StudentRecord[]; data?: StudentRecord[] }>(
-      '/staff/students',
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    const raw = response.data;
-    if (Array.isArray(raw)) return raw;
-    if (raw && 'students' in raw && Array.isArray(raw.students)) return raw.students;
-    if (raw && 'data' in raw && Array.isArray(raw.data)) return raw.data;
-    return [];
-  } catch {
-    return [];
-  }
+  const response = await apiClient.get<StudentRecord[] | { students?: StudentRecord[]; data?: StudentRecord[] }>(
+    '/staff/students',
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const raw = response.data;
+  if (Array.isArray(raw)) return raw;
+  if (raw && 'students' in raw && Array.isArray(raw.students)) return raw.students;
+  if (raw && 'data' in raw && Array.isArray(raw.data)) return raw.data;
+  throw new Error('The staff API returned an invalid student roster.');
 }
 
 // Persist staff session credentials to localStorage
