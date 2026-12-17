@@ -16,11 +16,11 @@ export interface PasswordStrengthConfig {
 
 export function evaluatePassword(password: string): PasswordStrengthConfig {
   const checks: PasswordChecks = {
-    hasMinLength: password.length >= 6,
+    hasMinLength: password.length >= 8,
     hasUppercase: /[A-Z]/.test(password),
     hasLowercase: /[a-z]/.test(password),
     hasNumber: /[0-9]/.test(password),
-    hasSpecial: /[!@#$%^&*(),.?":{}|<>_\-+=~`[\]\\/]/.test(password),
+    hasSpecial: /[^A-Za-z0-9]/.test(password),
   };
 
   let metCount = 0;
@@ -73,7 +73,7 @@ export function getPasswordValidationError(password: string, confirmPassword: st
   const { checks } = evaluatePassword(password);
 
   if (!checks.hasMinLength) {
-    return 'Password must be at least 6 characters long.';
+    return 'Password must be at least 8 characters long.';
   }
   if (!checks.hasUppercase) {
     return 'Password must contain at least one uppercase letter (A-Z).';

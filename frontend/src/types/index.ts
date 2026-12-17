@@ -34,6 +34,7 @@ export interface Student {
   level?: string;
   isActive?: boolean;
   profilePicture?: string;
+  hasProfilePicture?: boolean;
 }
 
 export interface AuthState {

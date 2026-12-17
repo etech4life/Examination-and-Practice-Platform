@@ -1,0 +1,17 @@
+{
+  "name": "ur-exam-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "University of Rwanda Digital Exam Practice Platform: React frontend + Express/MongoDB backend",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev": "concurrently -n API,WEB -c blue,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "build": "npm install --prefix backend && npm install --include=dev --prefix frontend && npm run build --prefix frontend",
+    "start": "npm run start --prefix backend",
+    "seed": "npm run seed --prefix backend",
+    "smoke": "npm run smoke --prefix backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,69 +1,161 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, AlertCircle, Phone, Mail, User, Lock } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Phone,
+  Mail,
+  User,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import campusImage from '@/assets/image/image_1.jpg';
 import { authService } from '@/services/authService';
 
+// Backend contract (POST /api/auth/verify): registrationNumber must be exactly
+// 9 digits; the PIN is sent as `password` and may contain any characters.
+const REG_LENGTH = 9;
+const REMEMBER_KEY = 'ur_remembered_reg';
+
+type Field = 'reg' | 'pin';
+type Notice = { tone: 'error' | 'warning'; title: string; message: string; staffLink?: boolean };
+
+function readRememberedReg(): string {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
+  const regRef = useRef<HTMLInputElement>(null);
+  const pinRef = useRef<HTMLInputElement>(null);
 
-  // Form input states
-  const [registrationNumber, setRegistrationNumber] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [registrationNumber, setRegistrationNumber] = useState(readRememberedReg);
+  const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [rememberReg, setRememberReg] = useState(() => Boolean(readRememberedReg()));
 
-  // Submission and error states
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  // Handle form submission and backend API call
+  // Start where the student needs to type.
+  useEffect(() => {
+    (registrationNumber ? pinRef : regRef).current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Inputs are disabled while a request runs, so focus the field with the
+  // error only once they are enabled again.
+  const [focusTarget, setFocusTarget] = useState<Field | null>(null);
+  useEffect(() => {
+    if (isLoading || !focusTarget) return;
+    (focusTarget === 'reg' ? regRef : pinRef).current?.focus();
+    setFocusTarget(null);
+  }, [isLoading, focusTarget]);
+
+  const showFieldError = (field: Field, message: string) => {
+    setFieldErrors({ [field]: message });
+    setFocusTarget(field);
+  };
+
+  const handleRegChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, REG_LENGTH);
+    setRegistrationNumber(digits);
+    setNotice(null);
+    if (/[a-z@]/i.test(raw)) {
+      // A browser filled in a saved email login from another site. Its password
+      // belongs to that account too, so clear the PIN it fills right after.
+      setTimeout(() => setPin(''), 60);
+      setFieldErrors({ reg: 'That looks like an email. Enter your 9-digit registration number.' });
+    } else if (fieldErrors.reg) {
+      setFieldErrors((prev) => ({ ...prev, reg: undefined }));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    setNotice(null);
+    setFieldErrors({});
 
-    const cleanReg = registrationNumber.trim();
-    if (!cleanReg) {
-      setErrorMessage('Please enter your student registration number.');
-      return;
+    if (!registrationNumber) return showFieldError('reg', 'Enter your student registration number.');
+    if (registrationNumber.length !== REG_LENGTH) {
+      return showFieldError(
+        'reg',
+        `Registration numbers have exactly 9 digits. You entered ${registrationNumber.length}.`
+      );
     }
-
-    if (!password) {
-      setErrorMessage('Please enter your password.');
-      return;
-    }
+    if (!pin) return showFieldError('pin', 'Enter your PIN.');
 
     setIsLoading(true);
-
     try {
-      // Call backend authentication endpoint
-      const result = await authService.login({
-        registrationNumber: cleanReg,
-        password,
-      });
-
-      if (result.token && result.student) {
-        authService.saveSession(result.token, result.student);
-        navigate('/');
-      } else {
-        setErrorMessage('Invalid student registration number or password.');
+      const result = await authService.login({ registrationNumber, password: pin });
+      try {
+        if (rememberReg) localStorage.setItem(REMEMBER_KEY, registrationNumber);
+        else localStorage.removeItem(REMEMBER_KEY);
+      } catch {
+        // Storage unavailable (private mode): signing in still works.
       }
+      authService.saveSession(result.token, result.student);
+      navigate('/');
     } catch (err: unknown) {
-      // Handle network errors or server connection errors
-      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
-      const serverMessage = errorObj?.response?.data?.message;
+      const error = err as { response?: { status?: number; data?: { message?: string } } };
+      const status = error.response?.status;
+      const serverMessage = error.response?.data?.message;
 
-      if (serverMessage) {
-        setErrorMessage(serverMessage);
+      if (!error.response) {
+        setNotice({
+          tone: 'error',
+          title: 'Cannot reach the exam server',
+          message: 'Check your internet connection and try again.',
+        });
+      } else if (status === 400 || status === 404) {
+        showFieldError('reg', serverMessage || 'This registration number was not recognised.');
+      } else if (status === 401) {
+        setPin('');
+        showFieldError('pin', serverMessage || 'Incorrect registration number or PIN.');
+      } else if (status === 403) {
+        const isStaff = /staff/i.test(serverMessage || '');
+        setNotice({
+          tone: 'warning',
+          title: isStaff ? 'Use the staff sign-in' : 'Access blocked',
+          message: serverMessage || 'Your enrollment is not active.',
+          staffLink: isStaff,
+        });
+      } else if (status === 429) {
+        setNotice({
+          tone: 'warning',
+          title: 'Too many attempts',
+          message: serverMessage || 'Please wait 15 minutes before trying again.',
+        });
       } else {
-        setErrorMessage(
-          'Unable to reach examination servers. Please check your network connection and try again.'
-        );
+        setNotice({
+          tone: 'error',
+          title: 'Sign-in failed',
+          message: serverMessage || 'Something went wrong on the server. Please try again.',
+        });
       }
     } finally {
       setIsLoading(false);
     }
   };
+
+  const regComplete = registrationNumber.length === REG_LENGTH;
+  const inputBase =
+    'ur-input w-full py-3 sm:py-2.5 rounded-lg border bg-white focus:outline-none focus:ring-2 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all disabled:bg-slate-50 disabled:text-black/50';
+  const inputState = (field: Field) =>
+    fieldErrors[field]
+      ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15'
+      : 'border-slate-300 hover:border-slate-400 focus:border-[#00618B] focus:ring-[#00618B]/15';
 
   return (
     <div className="min-h-screen lg:h-screen w-full max-w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
@@ -104,7 +196,7 @@ export default function LoginPage() {
             UR Exams Online.
           </h2>
           <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-            Sign in with your student registration number to access authentic past examination papers,
+            Sign in with your student registration number and PIN to access authentic past examination papers,
             timed practice tests, and step by step worked solutions for your modules.
           </p>
 
@@ -113,7 +205,7 @@ export default function LoginPage() {
             <span>-</span>
             <span>Real Exam Timers</span>
             <span>-</span>
-            <span>Works Offline</span>
+            <span>Answers Autosaved</span>
           </div>
         </div>
 
@@ -146,121 +238,177 @@ export default function LoginPage() {
           </span>
         </div>
 
-        {/* Form container (comfortable on mobile, compact on desktop so no scroll is required) */}
-        <div className="max-w-md lg:max-w-sm w-full mx-auto space-y-4 lg:space-y-3 my-auto">
-          <div>
+        {/* Form container */}
+        <div className="max-w-md lg:max-w-sm w-full mx-auto space-y-5 my-auto">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">Student portal</p>
             <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
               Sign In to Your Account
             </h1>
+            <p className="text-xs sm:text-sm lg:text-xs text-black/65 leading-relaxed">
+              Use the registration number and PIN of your UR student account.
+            </p>
           </div>
 
-          {/* Error message alert in red */}
-          {errorMessage && (
-            <div className="p-3 lg:p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
-              <div className="flex items-center gap-1.5 font-bold text-red-700">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>Error</span>
+          {/* Account-level notice (blocked access, rate limit, network) */}
+          {notice && (
+            <div
+              role="alert"
+              className={`flex gap-2.5 p-3 rounded-lg border text-xs ${
+                notice.tone === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              {notice.tone === 'warning' ? (
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              )}
+              <div className="space-y-0.5">
+                <p className="font-bold">{notice.title}</p>
+                <p className="leading-relaxed">{notice.message}</p>
+                {notice.staffLink && (
+                  <Link to="/staff/login" className="inline-block pt-0.5 font-bold text-[#00618B] hover:underline">
+                    Go to staff sign-in
+                  </Link>
+                )}
               </div>
-              <p className="leading-relaxed text-red-700">{errorMessage}</p>
             </div>
           )}
 
-          {/* Login form with well-designed input fields */}
-          <form onSubmit={handleSubmit} className="space-y-4 lg:space-y-3">
-            {/* Student Registration Number with icon */}
-            <div className="space-y-1.5 lg:space-y-0.5">
-              <label
-                htmlFor="regNumber"
-                className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
-              >
-                Student Registration Number
+          {/* noValidate: handleSubmit shows its own messages instead of browser tooltips */}
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            {/* Registration number */}
+            <div className="space-y-1.5">
+              <label htmlFor="regNumber" className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider">
+                Registration Number
               </label>
               <div className="relative">
-                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <User className="w-4 h-4" />
-                </div>
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-slate-400" />
                 <input
+                  ref={regRef}
                   id="regNumber"
+                  name="registrationNumber"
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{9}"
+                  maxLength={REG_LENGTH}
                   autoComplete="username"
+                  spellCheck={false}
+                  disabled={isLoading}
                   value={registrationNumber}
-                  onChange={(e) => setRegistrationNumber(e.target.value)}
-                  placeholder="e.g. 221000123"
-                  required
-                  className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                  onChange={(e) => handleRegChange(e.target.value)}
+                  placeholder="e.g. 223452022"
+                  aria-invalid={Boolean(fieldErrors.reg)}
+                  aria-describedby="regNumberHint"
+                  className={`${inputBase} ${inputState('reg')} pl-9 pr-16 font-mono tracking-[0.15em] placeholder:font-sans placeholder:tracking-normal`}
                 />
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] font-semibold tabular-nums ${
+                    regComplete ? 'text-green-600' : 'text-slate-400'
+                  }`}
+                >
+                  {regComplete ? <CheckCircle2 className="w-4 h-4" /> : `${registrationNumber.length}/${REG_LENGTH}`}
+                </span>
               </div>
+              <p
+                id="regNumberHint"
+                aria-live="polite"
+                className={`text-[11px] ${fieldErrors.reg ? 'text-red-600 font-medium' : 'text-black/55'}`}
+              >
+                {fieldErrors.reg || 'The 9-digit number on your UR student card.'}
+              </p>
             </div>
 
-            {/* Password with icon and visibility toggle */}
-            <div className="space-y-1.5 lg:space-y-0.5">
+            {/* PIN */}
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
-                >
-                  Password
+                <label htmlFor="password" className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider">
+                  PIN
                 </label>
-                <Link
-                  to="/forgot-password"
-                  className="text-xs lg:text-[11px] font-semibold text-[#00618B] hover:underline"
-                >
-                  Forgot password?
+                <Link to="/forgot-password" className="text-xs lg:text-[11px] font-semibold text-[#00618B] hover:underline">
+                  Forgot PIN?
                 </Link>
               </div>
               <div className="relative">
-                <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <Lock className="w-4 h-4" />
-                </div>
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-slate-400" />
                 <input
+                  ref={pinRef}
                   id="password"
-                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  type={showPin ? 'text' : 'password'}
                   autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                  disabled={isLoading}
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    if (fieldErrors.pin) setFieldErrors((prev) => ({ ...prev, pin: undefined }));
+                  }}
+                  onKeyDown={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
+                  onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
+                  onBlur={() => setCapsLockOn(false)}
+                  placeholder="Enter your PIN"
+                  aria-invalid={Boolean(fieldErrors.pin)}
+                  aria-describedby="pinHint"
+                  className={`${inputBase} ${inputState('pin')} pl-9 pr-11`}
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPin((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:text-black hover:bg-slate-100 cursor-pointer"
+                  aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                  aria-pressed={showPin}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-slate-400" />}
+                  {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              <p id="pinHint" aria-live="polite" className="text-[11px] min-h-[1em]">
+                {fieldErrors.pin ? (
+                  <span className="text-red-600 font-medium">{fieldErrors.pin}</span>
+                ) : capsLockOn ? (
+                  <span className="text-amber-700 font-medium">Caps Lock is on. PINs are case-sensitive.</span>
+                ) : null}
+              </p>
             </div>
 
-            {/* Submit button */}
+            <label className="flex items-center gap-2 text-xs text-black/75 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberReg}
+                onChange={(e) => setRememberReg(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 accent-[#00618B] cursor-pointer"
+              />
+              Remember my registration number on this device
+            </label>
+
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] active:bg-[#003852] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#00618B]"
             >
               {isLoading ? (
                 <>
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Signing In...</span>
+                  <span>Signing in...</span>
                 </>
               ) : (
                 <span>Sign In</span>
               )}
             </button>
+
+            <p className="flex items-start gap-2 text-[11px] leading-relaxed text-black/55">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-px text-[#00618B]" />
+              One active session per student: signing in here signs you out on any other device.
+            </p>
           </form>
 
-          <div className="pt-2 border-t border-slate-100 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                authService.enterWorkspace(registrationNumber);
-                navigate('/dashboard');
-              }}
-              className="text-xs font-bold text-[#004D70] hover:text-[#00618B] hover:underline cursor-pointer"
-            >
-              Continue to Student Dashboard &rarr;
-            </button>
+          <div className="pt-4 border-t border-slate-100 text-center text-xs text-black/70">
+            University staff?{' '}
+            <Link to="/staff/login" className="font-bold text-[#00618B] hover:text-[#004D70] hover:underline">
+              Sign in with your staff email
+            </Link>
           </div>
         </div>
 

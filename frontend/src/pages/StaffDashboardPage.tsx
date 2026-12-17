@@ -1,15 +1,13 @@
-import { useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import StaffLayout from '@/components/staff/StaffLayout';
 import StaffDashboard from '@/components/staff/StaffDashboard';
 import { staffService } from '@/services/staffService';
 
 export default function StaffDashboardPage() {
-  // Ensure staff session is initialized for frontend preview
-  useEffect(() => {
-    if (!staffService.isStaffAuthenticated()) {
-      staffService.enterDemoSession();
-    }
-  }, []);
+  // The staff dashboard needs a real staff session from the email-code login.
+  if (!staffService.isStaffAuthenticated()) {
+    return <Navigate to="/staff/login" replace />;
+  }
 
   return (
     <StaffLayout>

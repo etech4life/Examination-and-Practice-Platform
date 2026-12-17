@@ -28,33 +28,37 @@ The platform allows undergraduate and postgraduate students to practice with aut
 
 ---
 
+
 ## Technology Stack
 
-### Frontend
-- **Framework**: React 19 with TypeScript
-- **Build Tool**: Vite 6
-- **Styling**: Tailwind CSS v4
-- **Routing**: React Router DOM v7
-- **HTTP Client**: Axios with Bearer token interceptors
-- **Icons**: Lucide React
+### Frontend (`frontend/`)
+- React 19 with TypeScript, Vite, Tailwind CSS v4, React Router v7
+- Axios client with Bearer-token interceptors; Lucide icons
 
-### Backend Integration
-- **Architecture**: RESTful API with JSON Web Token (JWT) Bearer authentication
-- **Base Endpoint**: `https://ur-examtest.onrender.com/api`
-- **Core Endpoints**:
-  - `POST /api/auth/verify` - Student authentication
-  - `POST /api/auth/staff/login` and `POST /api/auth/staff/otp/verify` - Staff authentication
-  - `GET /api/auth/me` - Authenticated student profile
-  - `GET /api/courses` - Courses and assessment history for the authenticated student
-  - `GET /api/past-papers` and `GET /api/past-papers/:slug` - Verified past papers
-  - `POST /api/past-papers/:slug/start` - Start or resume timed practice
-  - `POST /api/exams/:sessionId/begin` and `GET /api/exams/:sessionId` - Begin and load a session
-  - `PATCH /api/exams/:sessionId/answer` - Save an answer
-  - `POST /api/exams/:sessionId/integrity` - Report an exam integrity event
-  - `POST /api/exams/:sessionId/submit` - Submit and grade an exam session
-  - `GET /api/analytics/overview` - Student performance overview
-  - `GET /api/credentials/eligibility` - Readiness certificate eligibility
-  - `GET /api/staff/overview` and `GET /api/staff/students` - Staff dashboard data
+### Backend (`backend/`)
+- Node.js (ESM), Express 4, MongoDB with Mongoose 8
+- JWT (HS256) sessions with single-session lock; staff sign-in uses an emailed 6-digit code
+- Server-side grading for choice, true/false and short answers; integrity events; signed readiness credentials
+- Optional AI study hints (any OpenAI-compatible API, e.g. Groq)
+- Swagger UI at `/api/docs`
+
+In production a single Node service serves both the API (`/api/*`) and the built frontend (`frontend/dist`).
+
+### Main API endpoints
+
+| Area | Endpoints |
+| --- | --- |
+| Student auth | `POST /api/auth/verify`, `GET /api/auth/me`, `POST /api/auth/logout` |
+| Staff auth | `POST /api/auth/staff/login`, `POST /api/auth/staff/otp/verify` |
+| Courses | `GET /api/courses` |
+| Past papers | `GET /api/past-papers`, `GET /api/past-papers/:slug`, `POST /api/past-papers/:slug/start` |
+| Exam sessions | `POST /api/exams/:id/begin`, `GET /api/exams/:id`, `PATCH /api/exams/:id/answer`, `POST /api/exams/:id/integrity`, `POST /api/exams/:id/submit` |
+| Analytics | `GET /api/analytics/overview` |
+| Credentials | `GET /api/credentials/eligibility`, `GET /api/credentials/verify/:code` |
+| Staff | `GET /api/staff/overview`, `GET /api/staff/students`, `GET /api/staff/students/:registrationNumber`, `GET /api/staff/courses` |
+| Health | `GET /api/health` |
+
+The full, current list is in Swagger (`/api/docs`).
 
 ---
 
@@ -62,27 +66,25 @@ The platform allows undergraduate and postgraduate students to practice with aut
 
 ```
 ur-exam-platform/
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── assets/              # Institutional logos and campus photography
-│   │   ├── components/
-│   │   │   ├── dashboard/       # StudentDashboard workspace tabs and modals
-│   │   │   └── landing/         # Hero, workflow, pillars, navbar, footer
-│   │   ├── data/                # Past paper fallback banks for local preview
-│   │   ├── hooks/               # Exam session and countdown timer hooks
-│   │   ├── pages/               # Index, Dashboard, Exam, Guidelines, Login, Register
-│   │   ├── services/            # Axios client, auth, student, and exam APIs
-│   │   ├── types/               # TypeScript domain interfaces
-│   │   ├── App.tsx
-│   │   ├── index.css
-│   │   └── main.tsx
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vite.config.ts
-├── .gitignore
-└── README.md
+├── backend/                 # Express + MongoDB API
+│   ├── scripts/smoke-test.mjs
+│   └── src/
+│       ├── config/          # env, database, swagger
+│       ├── data/            # seed data (students, courses, past papers, landing)
+│       ├── middleware/      # auth, errors, rate limits
+│       ├── models/
+│       ├── routes/
+│       ├── seed/seed.js
+│       ├── services/        # grading, sessions, analytics, credentials, AI
+│       └── index.js
+├── frontend/                # React + TypeScript SPA
+│   └── src/
+│       ├── components/  hooks/  pages/  services/  types/
+│       └── main.tsx
+├── docker-compose.yml       # local MongoDB
+├── package.json             # root scripts for both apps
+├── render.yaml              # single-service Render deploy
+└── .env.example
 ```
 
 ---
@@ -90,50 +92,56 @@ ur-exam-platform/
 ## Getting Started
 
 ### Prerequisites
-- Node.js (v18.0.0 or higher)
-- npm (v9.0.0 or higher)
+- Node.js 18 or newer
+- A MongoDB database (local via `docker compose up -d`, or MongoDB Atlas)
 
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/stevenimanzi/ur-exam-platform.git
-   cd ur-exam-platform
-   ```
-
-2. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-
-3. Install project dependencies:
-   ```bash
-   npm install
-   ```
-
-4. Configure environment variables:
-   Create a `.env` file in the `frontend` directory:
-   ```env
-   VITE_API_URL=https://ur-examtest.onrender.com/api
-   ```
-
-5. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-   The application will be accessible at `http://localhost:3000`.
-
-### Building for Production
-
-To create an optimized production build:
+### Setup
 
 ```bash
-cd frontend
-npm run build
+git clone https://github.com/etech4life/ur-exam-platform.git
+cd ur-exam-platform
+npm install            # root tools (concurrently)
+npm run install:all    # backend + frontend dependencies
 ```
 
-The output will be generated in `frontend/dist`.
+Create `backend/.env` from `.env.example` and set at least:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam
+JWT_SECRET=change-me
+CLIENT_ORIGIN=http://localhost:3000
+```
+
+Seed demo data, then start both apps:
+
+```bash
+npm run seed
+npm run dev
+```
+
+- Frontend: `http://localhost:3000` (Vite proxies `/api` to the backend)
+- Backend: `http://localhost:5000`, Swagger at `http://localhost:5000/api/docs`
+
+Demo accounts (after seeding): student `223452022` / `DemoPass1`; staff `STAFF001` with password `StaffPass1` (the sign-in code is emailed, or printed in the backend log when email is not configured).
+
+### Production build
+
+```bash
+npm run build   # installs backend + frontend deps and builds frontend/dist
+npm start       # serves the API and the SPA from one Node process
+```
+
+`render.yaml` deploys exactly this as one Render web service. Set `MONGODB_URI` (and optional AI/email settings) in the Render dashboard.
+
+### Verification
+
+The API smoke test exercises auth, exams, past papers, analytics, credentials and staff endpoints. It mutates data, so it only runs against a database whose name contains `test`:
+
+```bash
+MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test npm run seed
+MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test PORT=5055 npm start
+MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test API_URL=http://localhost:5055/api npm run smoke
+```
 
 ---
 

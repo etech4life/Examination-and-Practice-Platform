@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
       setOtpDigits(Array(OTP_LENGTH).fill(''));
       setResendCooldown(60);
       setStatusMessage(
-        result.message || `A 6-character verification code has been sent to ${cleanEmail}.`
+        result.message || `If ${cleanEmail} belongs to an active student account, a 6-digit code has been sent to it.`
       );
       setStep('otp');
     } catch (err: unknown) {
@@ -95,7 +95,7 @@ export default function ForgotPasswordPage() {
       const result = await authService.requestPasswordResetOtp(email.trim());
       setOtpDigits(Array(OTP_LENGTH).fill(''));
       setResendCooldown(60);
-      setStatusMessage(result.message || 'A new 6-character code has been sent to your email.');
+      setStatusMessage(result.message || 'A new 6-digit code has been sent to your email.');
       otpInputRefs.current[0]?.focus();
     } catch (err: unknown) {
       setErrorMessage(
@@ -108,7 +108,7 @@ export default function ForgotPasswordPage() {
 
   // Handle single character input across the 6 OTP boxes
   const handleOtpChange = (index: number, rawValue: string) => {
-    const cleaned = rawValue.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const cleaned = rawValue.replace(/\D/g, '');
     if (!cleaned) {
       const next = [...otpDigits];
       next[index] = '';
@@ -141,8 +141,7 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     const pasted = e.clipboardData
       .getData('text')
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .toUpperCase()
+      .replace(/\D/g, '')
       .slice(0, OTP_LENGTH);
 
     if (!pasted) return;
@@ -163,7 +162,7 @@ export default function ForgotPasswordPage() {
 
     const otpCode = otpDigits.join('');
     if (otpCode.length !== OTP_LENGTH) {
-      setErrorMessage('Please enter all 6 characters of your verification code.');
+      setErrorMessage('Please enter all 6 digits of your verification code.');
       return;
     }
 
@@ -252,14 +251,14 @@ export default function ForgotPasswordPage() {
             Student Account.
           </h2>
           <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-            Verify your registered University of Rwanda email with a 6-character code to set a new
+            Verify your registered University of Rwanda email with a 6-digit code to set a new
             password and continue preparing with your module past papers.
           </p>
 
           <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-white/90">
             <span>Email Verification</span>
             <span>-</span>
-            <span>6-Character OTP</span>
+            <span>6-Digit Code</span>
             <span>-</span>
             <span>Secure Password Reset</span>
           </div>
@@ -300,7 +299,7 @@ export default function ForgotPasswordPage() {
             <div className="flex items-center gap-2 text-[11px] font-bold">
               {[
                 { num: 1, label: 'Email' },
-                { num: 2, label: '6-Char OTP' },
+                { num: 2, label: 'Code' },
                 { num: 3, label: 'New Password' },
               ].map((item, idx) => {
                 const isActive = stepNumber === item.num;
@@ -362,7 +361,7 @@ export default function ForgotPasswordPage() {
                   Reset Your Password
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter your student email address and we will send a 6-character verification code.
+                  Enter the email registered on your student account and we will send a 6-digit verification code.
                 </p>
               </div>
 
@@ -417,7 +416,7 @@ export default function ForgotPasswordPage() {
                   Enter Verification Code
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter the 6-character code sent to{' '}
+                  Enter the 6-digit code sent to{' '}
                   <strong className="text-black break-all">{email}</strong>.
                 </p>
               </div>
@@ -425,7 +424,7 @@ export default function ForgotPasswordPage() {
               <form onSubmit={handleVerifyOtp} className="space-y-4 lg:space-y-3">
                 <div className="space-y-1.5">
                   <label className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider">
-                    6-Character OTP Code
+                    6-Digit Code
                   </label>
                   <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
                     {otpDigits.map((digit, index) => (
@@ -435,14 +434,14 @@ export default function ForgotPasswordPage() {
                           otpInputRefs.current[index] = el;
                         }}
                         type="text"
-                        inputMode="text"
-                        autoCapitalize="characters"
+                        inputMode="numeric"
+                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
                         maxLength={OTP_LENGTH}
                         value={digit}
                         onChange={(e) => handleOtpChange(index, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
                         onPaste={handleOtpPaste}
-                        aria-label={`Verification code character ${index + 1}`}
+                        aria-label={`Verification code digit ${index + 1}`}
                         className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-black transition-all"
                       />
                     ))}
@@ -519,7 +518,7 @@ export default function ForgotPasswordPage() {
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Min 6 characters"
+                      placeholder="Min 8 characters"
                       required
                       className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />

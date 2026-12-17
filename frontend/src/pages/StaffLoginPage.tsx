@@ -280,19 +280,6 @@ export default function StaffLoginPage() {
                   )}
                 </button>
               </form>
-
-              <div className="pt-3 border-t border-slate-100 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    staffService.enterDemoSession();
-                    navigate('/staff/dashboard');
-                  }}
-                  className="text-xs font-bold text-[#004D70] hover:text-[#003852] hover:underline cursor-pointer"
-                >
-                  Continue to Staff Dashboard &rarr;
-                </button>
-              </div>
             </>
           ) : (
             <>
@@ -388,19 +375,6 @@ export default function StaffLoginPage() {
                   )}
                 </div>
               </form>
-
-              <div className="pt-3 border-t border-slate-100 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    staffService.enterDemoSession();
-                    navigate('/staff/dashboard');
-                  }}
-                  className="text-xs font-bold text-[#004D70] hover:text-[#003852] hover:underline cursor-pointer"
-                >
-                  Continue to Staff Dashboard &rarr;
-                </button>
-              </div>
             </>
           )}
         </div>

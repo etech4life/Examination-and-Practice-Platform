@@ -9,9 +9,9 @@ const isLocal =
     window.location.hostname === '127.0.0.1' ||
     window.location.hostname.startsWith('192.168.'));
 
-const API_BASE_URL = isLocal
-  ? '/api'
-  : import.meta.env.VITE_API_URL || 'https://ur-examtest.onrender.com/api';
+// The backend serves this app, so the API is same-origin by default.
+// VITE_API_URL can point a separately hosted frontend at a remote API.
+const API_BASE_URL = isLocal ? '/api' : import.meta.env.VITE_API_URL || '/api';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -48,6 +48,7 @@ apiClient.interceptors.response.use(
         requestUrl.includes('/auth/verify-otp') ||
         requestUrl.includes('/auth/reset-password') ||
         requestUrl.includes('/auth/change-password') ||
+        requestUrl.includes('/auth/logout') ||
         requestUrl.includes('/staff');
 
       const isStaffPath =

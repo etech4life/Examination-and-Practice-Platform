@@ -2,14 +2,19 @@ import apiClient from './api';
 import type { PastPaperRecord } from './studentService';
 import type { QuestionWithAnswer, ExamResult } from '@/types';
 
+// The backend sends options as { key, text }; plain strings are also accepted.
+export type BackendOption = string | { key: string; text: string };
+
 export interface BackendExamQuestion {
   instanceId: string;
   type: 'mcq' | 'truefalse' | 'numeric' | 'short' | 'essay';
   prompt: string;
-  options?: string[];
+  options?: BackendOption[];
   marks?: number;
   topic?: string;
   topicTitle?: string;
+  // Present only after submission (review mode).
+  feedback?: { correct?: boolean; awarded?: number; max?: number } | null;
 }
 
 export interface BackendExamSession {
@@ -20,12 +25,14 @@ export interface BackendExamSession {
   questions?: BackendExamQuestion[];
   answers?: Array<{ instanceId: string; value: string }>;
   currentIndex?: number;
-  score?: number;
-  maxScore?: number;
-  percentage?: number;
+  // Set once the session is submitted; scores live here, not at the top level.
   result?: {
-    correctCount?: number;
-  };
+    score?: number;
+    maxScore?: number;
+    percentage?: number;
+    passed?: boolean;
+    submittedAt?: string;
+  } | null;
 }
 
 function unwrapSession(data: unknown): BackendExamSession {
@@ -58,11 +65,13 @@ export function mapBackendQuestions(questions: BackendExamQuestion[]): QuestionW
           : question.type === 'numeric'
             ? 'numeric'
             : 'text',
-      options: options.map((text, optionIndex) => ({
-        id: text,
-        label: String.fromCharCode(65 + optionIndex),
-        text,
-      })),
+      // The option key (e.g. "A", "true") is what the backend grades against,
+      // so it must be the value sent back as the answer.
+      options: options.map((option, optionIndex) =>
+        typeof option === 'string'
+          ? { id: option, label: String.fromCharCode(65 + optionIndex), text: option }
+          : { id: option.key, label: option.key.length <= 2 ? option.key.toUpperCase() : String.fromCharCode(65 + optionIndex), text: option.text }
+      ),
       marks: question.marks || 0,
       section: question.topicTitle || question.topic,
     };
@@ -140,7 +149,8 @@ export const examService = {
       { answers }
     );
     const session = unwrapSession(response.data);
-    const result = session.result;
+    const result = session.result || {};
+    const questions = session.questions || [];
     const durationSeconds = session.durationSeconds || 0;
     const remainingSeconds = session.remainingSeconds || 0;
 
@@ -149,14 +159,14 @@ export const examService = {
       sessionId: session.id,
       examType: 'past-paper',
       paperTitle,
-      score: session.score || 0,
-      totalMarks: session.maxScore || 0,
-      percentage: session.percentage || 0,
+      score: result.score || 0,
+      totalMarks: result.maxScore || 0,
+      percentage: result.percentage || 0,
       timeTaken: Math.max(0, durationSeconds - remainingSeconds),
-      completedAt: new Date().toISOString(),
+      completedAt: result.submittedAt || new Date().toISOString(),
       answers: [],
-      questionCount: session.totalQuestions || 0,
-      correctCount: result?.correctCount,
+      questionCount: session.totalQuestions || questions.length,
+      correctCount: questions.filter((question) => question.feedback?.correct).length,
     };
   },
 };

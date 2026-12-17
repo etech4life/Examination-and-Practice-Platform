@@ -12,8 +12,10 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      // Local backend (npm run dev at the repo root). Set API_PROXY_TARGET to
+      // point the dev server at another backend, e.g. a deployed one.
       '/api': {
-        target: 'https://ur-examtest.onrender.com',
+        target: process.env.API_PROXY_TARGET || 'http://localhost:5000',
         changeOrigin: true,
         secure: true,
         configure: (proxy) => {

@@ -1,15 +1,13 @@
-import { useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import { LandingNavbar, LandingFooter } from '@/components/landing';
 import { StudentDashboard } from '@/components/dashboard';
 import { authService } from '@/services/authService';
 
 export default function DashboardPage() {
-  useEffect(() => {
-    // Allow direct access to student dashboard when authentication service is unavailable
-    if (!authService.isAuthenticated()) {
-      authService.enterWorkspace();
-    }
-  }, []);
+  // The dashboard needs a real student session from /auth/student/login.
+  if (!authService.isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white text-black font-sans flex flex-col justify-between">

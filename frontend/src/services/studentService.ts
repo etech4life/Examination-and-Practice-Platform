@@ -51,20 +51,44 @@ export interface CompletedExamItem {
   percentage: number;
   completedAt: string;
   durationUsedMinutes: number;
+  passed?: boolean;
+  autoSubmitted?: boolean;
+  mode?: string;
+}
+
+export interface WeakTopic {
+  courseCode: string;
+  courseTitle: string;
+  title: string;
+  percentage: number;
+  questions: number;
 }
 
 export interface StudentAnalytics {
+  completedExams?: CompletedExamItem[];
   totalCompleted?: number;
   totalRemaining?: number;
   averageScore?: number;
+  bestScore?: number;
+  passRate?: number;
+  studyMinutes?: number;
+  questionsAnswered?: number;
   readinessLevel?: string;
-  weakTopics?: unknown[];
+  weakTopics?: WeakTopic[];
   stats?: {
     totalCompleted?: number;
     totalRemaining?: number;
     averageScore?: number;
     readinessLevel?: string;
   };
+}
+
+export interface EligibilityCheck {
+  key: string;
+  label: string;
+  value: number | string;
+  target: number | string;
+  met: boolean;
 }
 
 export interface CertificateEligibility {
@@ -74,12 +98,106 @@ export interface CertificateEligibility {
   requiredScore: number;
   verificationCode?: string;
   issuedAt?: string;
+  academicYear?: string;
+  alreadyIssued?: boolean;
+  checks: EligibilityCheck[];
+}
+
+export interface ReviewQuestion {
+  instanceId: string;
+  type: string;
+  prompt: string;
+  options: Array<string | { key: string; text: string }>;
+  marks: number;
+  topicTitle?: string;
+  answer: string;
+  correctAnswer?: string;
+  explanation?: string;
+  feedback?: { correct: boolean; awarded: number; max: number; aiFeedback?: string } | null;
+}
+
+export interface AttemptReview {
+  id: string;
+  title: string;
+  courseCode?: string;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  passed: boolean;
+  autoSubmitted: boolean;
+  submittedAt?: string;
+  questions: ReviewQuestion[];
+}
+
+// ---- Backend response shapes (see backend/src/routes) ----
+interface BackendCourse {
+  id?: string;
+  _id?: string;
+  code: string;
+  title: string;
+  yearOfStudy?: number;
+  assessments?: unknown[];
+  attempts?: number;
+}
+
+interface BackendAttempt {
+  id: string;
+  courseCode?: string;
+  courseTitle?: string;
+  assessmentTitle?: string;
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  passed?: boolean;
+  autoSubmitted?: boolean;
+  mode?: string;
+  submittedAt?: string;
+  timeUsedSeconds?: number | null;
+}
+
+interface BackendOverview {
+  stats?: {
+    attempts?: number;
+    averagePercentage?: number;
+    bestPercentage?: number;
+    passRate?: number;
+    studyMinutes?: number;
+    questionsAnswered?: number;
+  };
+  weakTopics?: WeakTopic[];
+  recentAttempts?: BackendAttempt[];
+}
+
+interface BackendEligibility {
+  academicYear?: string;
+  eligible?: boolean;
+  alreadyIssued?: boolean;
+  checks?: EligibilityCheck[];
+  metrics?: { averagePercentage?: number };
+  credential?: { code?: string; issuedAt?: string } | null;
+}
+
+function readinessLevel(attempts: number, average: number): string {
+  if (!attempts) return 'Not started';
+  if (average >= 70) return 'Exam Ready';
+  if (average >= 50) return 'On Track';
+  return 'Needs Practice';
 }
 
 export const studentService = {
   async getCourses(): Promise<CourseItem[]> {
     const response = await apiClient.get('/courses');
-    return Array.isArray(response.data) ? response.data : response.data?.courses || response.data?.data || [];
+    const courses: BackendCourse[] = Array.isArray(response.data)
+      ? response.data
+      : response.data?.courses || response.data?.data || [];
+    return courses.map((course) => ({
+      id: course.id || course._id,
+      code: course.code,
+      title: course.title,
+      yearOfStudy: course.yearOfStudy,
+      assessmentsCount: course.assessments?.length ?? 0,
+      completedCount: course.attempts ?? 0,
+    }));
   },
 
   async getPastPapers(): Promise<PendingExamItem[]> {
@@ -116,29 +234,125 @@ export const studentService = {
     });
   },
 
+  // Maps GET /analytics/overview to the dashboard's summary + completed list.
   async getAnalytics(): Promise<StudentAnalytics | null> {
     const response = await apiClient.get('/analytics/overview');
-    return response.data?.data || response.data || null;
+    const data: BackendOverview | undefined = response.data?.data || response.data;
+    if (!data) return null;
+    const attempts = data.stats?.attempts ?? 0;
+    const average = data.stats?.averagePercentage ?? 0;
+    return {
+      totalCompleted: attempts,
+      averageScore: average,
+      bestScore: data.stats?.bestPercentage ?? 0,
+      passRate: data.stats?.passRate ?? 0,
+      studyMinutes: data.stats?.studyMinutes ?? 0,
+      questionsAnswered: data.stats?.questionsAnswered ?? 0,
+      readinessLevel: readinessLevel(attempts, average),
+      weakTopics: data.weakTopics || [],
+      completedExams: (data.recentAttempts || []).map((attempt) => ({
+        id: attempt.id,
+        courseCode: attempt.courseCode || 'UR MODULE',
+        examTitle: attempt.assessmentTitle || attempt.courseTitle || 'Practice session',
+        score: attempt.score ?? 0,
+        totalMarks: attempt.maxScore ?? 0,
+        percentage: attempt.percentage ?? 0,
+        completedAt: attempt.submittedAt || '',
+        durationUsedMinutes: Math.round((attempt.timeUsedSeconds ?? 0) / 60),
+        passed: attempt.passed,
+        autoSubmitted: attempt.autoSubmitted,
+        mode: attempt.mode,
+      })),
+    };
   },
 
+  // Maps GET /credentials/eligibility (annual criteria checks) to the
+  // dashboard's certificate card.
   async getCertificateEligibility(): Promise<CertificateEligibility | null> {
     const response = await apiClient.get('/credentials/eligibility');
-    return response.data?.data || response.data || null;
+    const data: BackendEligibility | undefined = response.data?.data || response.data;
+    if (!data) return null;
+    const checks = data.checks || [];
+    const averageTarget = checks.find((check) => check.key === 'averagePercentage')?.target;
+    return {
+      isEligible: Boolean(data.eligible),
+      completionRate: checks.length
+        ? Math.round((checks.filter((check) => check.met).length / checks.length) * 100)
+        : 0,
+      averageScore: data.metrics?.averagePercentage ?? 0,
+      requiredScore: typeof averageTarget === 'number' ? averageTarget : 70,
+      verificationCode: data.credential?.code,
+      issuedAt: data.credential?.issuedAt,
+      academicYear: data.academicYear,
+      alreadyIssued: Boolean(data.alreadyIssued),
+      checks,
+    };
   },
 
-  async uploadProfilePicture(file: File): Promise<{ profilePicture: string }> {
-    const formData = new FormData();
-    formData.append('profilePicture', file);
-    const response = await apiClient.post('/students/profile-picture', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    const resData = response.data;
-    const url =
-      resData?.profilePicture ||
-      resData?.data?.profilePicture ||
-      resData?.url ||
-      resData?.data?.url ||
-      '';
-    return { profilePicture: url };
+  // POST /credentials/issue: mints the signed annual credential once eligible.
+  async issueCredential(): Promise<{ code: string; issuedAt: string }> {
+    const response = await apiClient.post('/credentials/issue', {});
+    const credential = response.data?.credential || {};
+    return { code: credential.code, issuedAt: credential.issuedAt };
+  },
+
+  // GET /exams/:id returns the full graded review once a session is submitted.
+  async getAttemptReview(sessionId: string): Promise<AttemptReview> {
+    const response = await apiClient.get(`/exams/${encodeURIComponent(sessionId)}`);
+    const session = response.data?.session;
+    if (!session?.review || !session.result) {
+      throw new Error('This attempt has not been graded yet.');
+    }
+    return {
+      id: session.id,
+      title: session.theme?.assessment?.title || 'Practice session',
+      courseCode: session.theme?.course?.code,
+      score: session.result.score ?? 0,
+      maxScore: session.result.maxScore ?? 0,
+      percentage: session.result.percentage ?? 0,
+      passed: Boolean(session.result.passed),
+      autoSubmitted: Boolean(session.result.autoSubmitted),
+      submittedAt: session.result.submittedAt,
+      questions: session.questions || [],
+    };
+  },
+
+  // PUT /auth/me/photo: expects a data URL (JPG/PNG/WebP, <= 200 KB).
+  async uploadProfilePhoto(dataUrl: string): Promise<string> {
+    const response = await apiClient.put('/auth/me/photo', { image: dataUrl });
+    return response.data?.profilePicture || dataUrl;
+  },
+
+  async removeProfilePhoto(): Promise<void> {
+    await apiClient.delete('/auth/me/photo');
   },
 };
+
+// Downscales a picked image to a square JPEG data URL so uploads stay well
+// under the backend's 200 KB limit regardless of the camera's resolution.
+export function resizeImageToDataUrl(file: File, size = 256, quality = 0.85): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error('Your browser could not process this image.'));
+        return;
+      }
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('That file could not be read as an image.'));
+    };
+    img.src = url;
+  });
+}

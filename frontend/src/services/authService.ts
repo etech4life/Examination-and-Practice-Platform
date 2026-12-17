@@ -57,10 +57,34 @@ export const authService = {
     if (!rawStudent || typeof rawStudent !== 'object') {
       throw new Error('The authentication API returned an invalid profile response.');
     }
-    return normalizeStudent(rawStudent);
+    const student = normalizeStudent({
+      ...rawStudent,
+      profilePicture: rawStudent.profilePicture || undefined,
+    });
+    // Keep the cached copy (navbar, header avatar) in step with the server.
+    if (localStorage.getItem(TOKEN_KEY)) {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(student));
+      window.dispatchEvent(new Event('auth-change'));
+    }
+    return student;
   },
 
-  // Request a 6-character password reset OTP sent to the student's university email
+  // POST /auth/logout bumps the account's token version on the server, which
+  // ends this session and any other one for the same registration number.
+  async signOutEverywhere(): Promise<void> {
+    const token = localStorage.getItem(TOKEN_KEY);
+    try {
+      if (token) {
+        await apiClient.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } });
+      }
+    } finally {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(PROFILE_KEY);
+      window.dispatchEvent(new Event('auth-change'));
+    }
+  },
+
+  // Request a 6-digit password reset code sent to the student's university email
   async requestPasswordResetOtp(email: string): Promise<{ message?: string }> {
     const response = await apiClient.post('/auth/forgot-password', {
       email: email.trim(),
@@ -68,7 +92,7 @@ export const authService = {
     return response.data;
   },
 
-  // Verify the 6-character OTP before setting a new password
+  // Verify the 6-digit code before setting a new password
   async verifyPasswordResetOtp(
     email: string,
     otp: string
@@ -84,7 +108,7 @@ export const authService = {
     };
   },
 
-  // Reset account password using verified email, 6-character OTP, and new password
+  // Reset account password using verified email, 6-digit code, and new password
   async resetPasswordWithOtp(payload: {
     email: string;
     otp: string;
@@ -150,32 +174,22 @@ export const authService = {
 
   // Check if token exists in storage
   isAuthenticated(): boolean {
-    return Boolean(localStorage.getItem(TOKEN_KEY));
+    const token = localStorage.getItem(TOKEN_KEY);
+    // 'local-workspace-session' was an offline preview token from an older build.
+    return Boolean(token) && token !== 'local-workspace-session';
   },
 
   // Clear session on logout
   logout(): void {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) {
+      // Best effort: tell the server so the token cannot be reused.
+      apiClient
+        .post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => undefined);
+    }
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(PROFILE_KEY);
     window.dispatchEvent(new Event('auth-change'));
-  },
-
-  // Enter student workspace directly when backend authentication is unavailable
-  enterWorkspace(registrationNumber?: string): void {
-    const reg = registrationNumber?.trim() || '221000123';
-    const studentProfile: Student = {
-      id: 'ur-workspace-student',
-      registrationNumber: reg,
-      fullName: 'UR Student',
-      firstName: 'UR',
-      lastName: 'Student',
-      email: `${reg.toLowerCase()}@ur.ac.rw`,
-      college: 'College of Science and Technology (CST)',
-      department: 'Computer Science',
-      yearOfStudy: 2,
-      academicYear: 2,
-      isActive: true,
-    };
-    this.saveSession('local-workspace-session', studentProfile);
   },
 };

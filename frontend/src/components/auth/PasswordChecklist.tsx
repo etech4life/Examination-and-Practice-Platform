@@ -9,7 +9,7 @@ export default function PasswordChecklist({ password }: PasswordChecklistProps) 
   const { label, textColor, bars, checks } = evaluatePassword(password);
 
   const rules = [
-    { ok: checks.hasMinLength, text: '6+ characters', spanFull: false },
+    { ok: checks.hasMinLength, text: '8+ characters', spanFull: false },
     { ok: checks.hasNumber, text: 'Number (0-9)', spanFull: false },
     { ok: checks.hasUppercase, text: 'Uppercase (A-Z)', spanFull: false },
     { ok: checks.hasLowercase, text: 'Lowercase (a-z)', spanFull: false },

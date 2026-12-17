@@ -53,30 +53,26 @@ async function staffLogin(email: string, password: string): Promise<StaffLoginRe
 }
 
 // Step 2: Verify OTP code with staffId to receive JWT token
+// The backend returns the profile under `student` with `registrationNumber`
+// (e.g. STAFF001); normalise it to the frontend's Staff shape.
 async function verifyOtp(staffId: string, code: string): Promise<StaffOtpResponse> {
   const response = await apiClient.post<StaffOtpResponse>('/auth/staff/otp/verify', {
     staffId,
     code,
   });
-  return response.data;
+  const profile = (response.data.staff || response.data.student) as
+    | (Staff & { registrationNumber?: string })
+    | undefined;
+  const staff: Staff | undefined = profile
+    ? { ...profile, staffId: profile.staffId || profile.registrationNumber || staffId }
+    : undefined;
+  return { token: response.data.token, staff };
 }
 
 // Fetch staff dashboard overview metrics
 async function getOverview(): Promise<StaffOverviewData> {
   const token = localStorage.getItem('staff_token');
-  if (!token || token === 'staff-demo-session-token') {
-    return {
-      cohort: {
-        scope: 'Demo cohort',
-        students: 1420,
-        activeStudents: 1420,
-        courses: 18,
-        gradedAttempts: 12,
-        averageScore: 0,
-        passRate: 0,
-      },
-    };
-  }
+  if (!token) throw new Error('Staff session missing. Please sign in again.');
   const response = await apiClient.get<StaffOverviewData>('/staff/overview', {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -89,16 +85,7 @@ async function getOverview(): Promise<StaffOverviewData> {
 // Fetch full student roster visible to staff
 async function getStudents(): Promise<StudentRecord[]> {
   const token = localStorage.getItem('staff_token');
-  if (!token || token === 'staff-demo-session-token') {
-    return [
-      { registrationNumber: '223452022', fullName: 'Alice Mukamana', program: 'Computer Science', college: 'CIAT', yearOfStudy: 3, enrollmentStatus: 'active', lastLogin: new Date().toISOString() },
-      { registrationNumber: '233462023', fullName: 'Jean Ntwari', program: 'Civil Engineering', college: 'CST', yearOfStudy: 2, enrollmentStatus: 'active', lastLogin: new Date(Date.now() - 86400000).toISOString() },
-      { registrationNumber: '243472024', fullName: 'Marie Uwase', program: 'Information Technology', college: 'CIAT', yearOfStudy: 2, enrollmentStatus: 'active', lastLogin: new Date(Date.now() - 172800000).toISOString() },
-      { registrationNumber: '253482025', fullName: 'Patrick Habimana', program: 'Electrical Engineering', college: 'CST', yearOfStudy: 1, enrollmentStatus: 'active', lastLogin: new Date(Date.now() - 259200000).toISOString() },
-      { registrationNumber: '253492025', fullName: 'Diane Ingabire', program: 'Business Information Tech', college: 'CBE', yearOfStudy: 1, enrollmentStatus: 'active', lastLogin: new Date(Date.now() - 345600000).toISOString() },
-      { registrationNumber: '990012020', fullName: 'Eric Mugisha', program: 'Applied Mathematics', college: 'CST', yearOfStudy: 4, enrollmentStatus: 'inactive' },
-    ];
-  }
+  if (!token) throw new Error('Staff session missing. Please sign in again.');
   const response = await apiClient.get<StudentRecord[] | { students?: StudentRecord[]; data?: StudentRecord[] }>(
     '/staff/students',
     { headers: { Authorization: `Bearer ${token}` } }
@@ -142,20 +129,6 @@ function isStaffAuthenticated(): boolean {
   return !!token && token.length > 5;
 }
 
-// Enter demo session for testing without backend
-function enterDemoSession(): void {
-  saveStaffSession('staff-demo-session-token', {
-    staffId: 'STAFF001',
-    fullName: 'Jean Uwizeyimana',
-    firstName: 'Jean',
-    lastName: 'Uwizeyimana',
-    email: 'jean.uwizeyimana@ur.ac.rw',
-    role: 'Examination Officer',
-    department: 'Computer Science',
-    college: 'CIAT',
-  });
-}
-
 // Clear staff session data
 function staffLogout(): void {
   localStorage.removeItem('staff_token');
@@ -170,6 +143,5 @@ export const staffService = {
   saveStaffSession,
   getStoredStaff,
   isStaffAuthenticated,
-  enterDemoSession,
   staffLogout,
 };

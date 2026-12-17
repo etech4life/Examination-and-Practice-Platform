@@ -59,3 +59,12 @@ input::-ms-clear {
     display: none !important;
   }
 }
+
+/* Keep autofilled sign-in fields white instead of the browser's blue tint. */
+.ur-input:-webkit-autofill,
+.ur-input:-webkit-autofill:hover,
+.ur-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #000;
+  box-shadow: 0 0 0 1000px #fff inset;
+  transition: background-color 9999s ease-out;
+}
