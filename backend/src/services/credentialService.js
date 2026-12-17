@@ -4,6 +4,7 @@ import { Credential } from '../models/Credential.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/errors.js';
 import { round1 } from '../utils/math.js';
+import { sessionSecondsUsed } from '../utils/sessionTime.js';
 
 export const CREDENTIAL_CRITERIA = {
   gradedAttempts: 5,
@@ -34,7 +35,7 @@ export async function computeEligibility(student, academicYear) {
       student: student._id,
       status: { $in: ['submitted', 'expired'] },
     })
-      .select('score maxScore percentage passed durationSeconds mode')
+      .select('score maxScore percentage passed durationSeconds startedAt begunAt submittedAt mode')
       .lean(),
     Credential.findOne({
       student: student._id,
@@ -52,7 +53,7 @@ export async function computeEligibility(student, academicYear) {
   const passed = sessions.filter((session) => session.passed).length;
   const passRate = attempts ? round1((passed / attempts) * 100) : 0;
   const studyMinutes = Math.round(
-    sessions.reduce((sum, session) => sum + (session.durationSeconds || 0) / 60, 0)
+    sessions.reduce((sum, session) => sum + sessionSecondsUsed(session) / 60, 0)
   );
   const hasSimulation = sessions.some((session) => ['mock', 'exam'].includes(session.mode));
 

@@ -69,6 +69,7 @@ const options = {
             academicYear: { type: 'string' },
             enrollmentStatus: { type: 'string', enum: ['active', 'inactive', 'suspended', 'graduated'] },
             role: { type: 'string', enum: ['student', 'lecturer', 'admin'] },
+            hasProfilePicture: { type: 'boolean' },
           },
         },
         Course: {
@@ -488,6 +489,7 @@ const options = {
       '/auth/me': {
         get: {
           summary: 'Current authenticated profile',
+          description: 'For students the response also carries `profilePicture` (a data URL) when one has been uploaded.',
           tags: ['Authentication'],
           responses: {
             '200': {
@@ -617,6 +619,39 @@ const options = {
             '400': { description: 'Password does not meet the policy, or reuses the current password', content: jsonError },
             '401': { description: 'Expired, invalid or already-used reset token', content: jsonError },
             '429': { description: 'Too many requests', content: jsonError },
+          },
+        },
+      },
+      '/auth/me/photo': {
+        put: {
+          summary: 'Upload or replace the student profile photo',
+          description: 'JPEG, PNG or WebP as a base64 data URL, at most 200 KB decoded. The bytes must match the declared type. Limited to 20 requests per 15 minutes.',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['image'],
+                  properties: { image: { type: 'string', example: 'data:image/jpeg;base64,/9j/4AAQ...' } },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Photo saved' },
+            '400': { description: 'Unsupported type, mismatched bytes or over 200 KB', content: jsonError },
+            '401': { description: 'Not signed in', content: jsonError },
+            '429': { description: 'Too many uploads', content: jsonError },
+          },
+        },
+        delete: {
+          summary: 'Remove the student profile photo',
+          tags: ['Authentication'],
+          responses: {
+            '200': { description: 'Photo removed' },
+            '401': { description: 'Not signed in', content: jsonError },
           },
         },
       },

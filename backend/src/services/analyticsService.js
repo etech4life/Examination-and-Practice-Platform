@@ -2,6 +2,7 @@ import { ExamSession } from '../models/ExamSession.js';
 import { Course } from '../models/Course.js';
 import { Assessment } from '../models/Assessment.js';
 import { round1 } from '../utils/math.js';
+import { sessionSecondsUsed } from '../utils/sessionTime.js';
 import { generateDiagnosticNarrative } from './aiService.js';
 
 async function loadSessions(studentId, extraFilter = {}, limit = 0) {
@@ -72,7 +73,7 @@ export async function getOverview(studentId) {
   const totalMax = sessions.reduce((sum, session) => sum + (session.maxScore || 0), 0);
   const passed = sessions.filter((session) => session.passed).length;
   const studyMinutes = sessions.reduce(
-    (sum, session) => sum + (session.durationSeconds || 0) / 60,
+    (sum, session) => sum + sessionSecondsUsed(session) / 60,
     0
   );
 
@@ -107,13 +108,7 @@ export async function getOverview(studentId) {
     }));
 
   const recentAttempts = sessions.slice(0, 20).map((session) => ({
-    timeUsedSeconds:
-      session.startedAt && session.submittedAt
-        ? Math.min(
-            session.durationSeconds || Infinity,
-            Math.max(0, Math.round((session.submittedAt - session.startedAt) / 1000))
-          )
-        : null,
+    timeUsedSeconds: session.submittedAt ? sessionSecondsUsed(session) : null,
     id: session._id,
     courseCode: session.course?.code,
     courseTitle: session.course?.title,

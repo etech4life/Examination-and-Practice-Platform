@@ -187,6 +187,8 @@ r = await api('POST', '/credentials/issue', { token, body: { academicYear: '2019
 check('credential for a different academic year -> 400', r.status === 400, `status ${r.status}`);
 r = await api('GET', '/credentials/eligibility?academicYear=hello', { token });
 check('eligibility for a junk year -> 400', r.status === 400, `status ${r.status}`);
+r = await api('GET', '/analytics/overview', { token });
+check('time used = real time, not allotted time', r.status === 200 && r.data.recentAttempts[0].timeUsedSeconds < 300, `latest attempt ${r.data?.recentAttempts?.[0]?.timeUsedSeconds}s`);
 r = await api('GET', '/credentials/verify/UR-EXAM-NOPE', {});
 check('public verify unknown code', r.status === 200 && r.data.valid === false);
 
