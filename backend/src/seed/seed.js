@@ -13,90 +13,8 @@ import { questions } from '../data/questions.js';
 import { students } from '../data/students.js';
 import { pastPapers } from '../data/pastPapers.js';
 import { literacyLessons } from '../data/literacy.js';
-import { buildQuestionInstances, gradeSession } from '../services/sessionService.js';
-
-function pickWrongAnswer(question) {
-  if (question.type === 'mcq') {
-    return (question.options || []).find((option) => option.key !== question.correctAnswer)?.key || 'A';
-  }
-  if (question.type === 'truefalse') {
-    return question.correctAnswer === 'true' ? 'false' : 'true';
-  }
-  if (question.type === 'numeric') {
-    const value = Number(question.correctAnswer);
-    return Number.isFinite(value) ? String(Math.round((value + 3) * 100) / 100) : '0';
-  }
-  return '';
-}
-
-function partialAnswer(question) {
-  const keywords = (question.rubric?.keywords || []).slice(0, 3);
-  return `This concept is important in ${question.topicTitle || question.topic}. It relates to ${
-    keywords.join(', ') || 'the module content'
-  }.`;
-}
-
-function buildAnswers(questionsForAttempt, ratio, offset) {
-  return questionsForAttempt.map((question, index) => {
-    const correct = ((index * 7 + offset) % 10) < Math.round(ratio * 10);
-    let value;
-    if (correct) {
-      value =
-        question.type === 'short' || question.type === 'essay'
-          ? question.rubric?.modelAnswer || question.correctAnswer
-          : question.correctAnswer;
-    } else if (question.type === 'short' || question.type === 'essay') {
-      value = partialAnswer(question);
-    } else {
-      value = pickWrongAnswer(question);
-    }
-    return {
-      instanceId: question.instanceId,
-      value,
-      updatedAt: new Date(),
-    };
-  });
-}
-
-async function seedAttempt({
-  student,
-  course,
-  assessment,
-  daysAgo,
-  ratio,
-  offset,
-}) {
-  const { questions: generated } = await buildQuestionInstances(
-    course._id,
-    assessment.questionCount
-  );
-  const durationMs = assessment.durationMinutes * 60 * 1000;
-  const startedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
-  const endsAt = new Date(startedAt.getTime() + durationMs);
-
-  const session = new ExamSession({
-    student: student._id,
-    course: course._id,
-    assessment: assessment._id,
-    mode: assessment.mode,
-    status: 'in_progress',
-    startedAt,
-    endsAt,
-    durationSeconds: assessment.durationMinutes * 60,
-    questions: generated,
-    answers: buildAnswers(generated, ratio, offset),
-    currentIndex: generated.length - 1,
-    tabSwitchCount: 0,
-  });
-
-  await gradeSession(session, assessment);
-  session.status = 'submitted';
-  session.submittedAt = new Date(endsAt.getTime() + 60 * 1000);
-  session.gradedAt = new Date(endsAt.getTime() + 60 * 1000);
-  session.autoSubmitted = false;
-  await session.save();
-  return session;
-}
+import { seedAttempt } from './attempts.js';
+import { CERTIFIED_STUDENT_REG, certifiedAttemptPlan } from './certifiedPlan.js';
 
 async function seed() {
   console.log('[seed] connecting to database...');
@@ -184,6 +102,9 @@ console.log(`[seed] ${createdStudents.length} students inserted`);
     { reg: '243472024', course: 'SE2102', mode: 'practice', daysAgo: 7, ratio: 0.6, offset: 4 },
     { reg: '243472024', course: 'SE2103', mode: 'mock', daysAgo: 3, ratio: 0.46, offset: 7 },
     { reg: '243472024', course: 'SE2101', mode: 'practice', daysAgo: 1, ratio: 0.82, offset: 9 },
+    // Every practice, mock and final simulation in both Year 4 modules:
+    // meets all certificate criteria (claimable on first sign-in).
+    ...certifiedAttemptPlan(courses).map((plan) => ({ reg: CERTIFIED_STUDENT_REG, ...plan })),
   ];
 
   for (const plan of attemptPlan) {
@@ -198,6 +119,7 @@ console.log(`[seed] ${createdStudents.length} students inserted`);
       daysAgo: plan.daysAgo,
       ratio: plan.ratio,
       offset: plan.offset,
+      minutesUsed: plan.minutesUsed,
     });
   }
   console.log(`[seed] ${attemptPlan.length} historical attempts generated`);
@@ -210,6 +132,7 @@ console.log(`[seed] ${createdStudents.length} students inserted`);
   }
   console.log('\n[seed] Use 22345/2022 as the primary demo account (Year 4 Software Engineering).');
   console.log('[seed] Use 99001/2020 to demonstrate the blocked inactive-enrollment path.');
+  console.log(`[seed] Use ${CERTIFIED_STUDENT_REG} (PIN 2468) to see a student who completed every assessment and can claim the certificate.`);
 
   await disconnectDatabase();
 }

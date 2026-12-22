@@ -1,916 +1,913 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Clock,
   AlertTriangle,
-  ShieldAlert,
+  ArrowLeft,
   Bookmark,
-  RotateCcw,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Send,
+  Clock,
+  CloudOff,
+  Expand,
+  Lightbulb,
+  Loader2,
   Lock,
-  CheckCircle2,
-  XCircle,
-  ArrowLeft,
-  Timer,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
-import { examService, mapBackendQuestions } from '@/services/examService';
-import type { PendingExamItem } from '@/services/studentService';
-import { getExamDataForId } from '@/data/examQuestionBank';
-import { useExamSession } from '@/hooks/useExamSession';
-import { useExamTimer } from '@/hooks/useExamTimer';
-import type { QuestionWithAnswer } from '@/types';
+import {
+  ActiveSessionError,
+  apiErrorMessage,
+  examService,
+  type ExamSessionData,
+} from '@/services/examService';
+import { useServerClock, formatClock } from '@/hooks/useServerClock';
+import ExamReview from '@/components/exam/ExamReview';
+import { displayOptions, optionLabel } from '@/components/exam/questionOptions';
 
-const MAX_VIOLATIONS = 3;
+type Phase = 'loading' | 'conflict' | 'error' | 'instructions' | 'live' | 'review';
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
-function formatSeconds(totalSec: number): string {
-  const safe = Math.max(0, totalSec);
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+const MODE_LABEL: Record<string, string> = {
+  practice: 'Practice track',
+  mock: 'Mock assessment',
+  exam: 'Final exam simulation',
+};
+const LOG_THROTTLE_MS = 10_000;
+const TEXT_SAVE_DELAY_MS = 1200;
+
+function isTypingTarget(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  return Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+}
+
+async function enterFullscreen() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    // Not supported or refused (e.g. iOS Safari): the exam still runs.
+  }
+}
+
+function leaveFullscreen() {
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => undefined);
+  }
 }
 
 export default function ExamPage() {
-  const { examId = 'cst-2201' } = useParams();
-  const location = useLocation();
+  const params = useParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-
-  const passedBrief = (location.state as { exam?: PendingExamItem } | null)?.exam || null;
-  const examConfig = getExamDataForId(examId, passedBrief);
-
   const student = authService.getStoredStudent();
-  const studentRegNo = student?.registrationNumber || '221000123';
+  const candidate = student?.registrationNumber || '—';
 
-  const [totalDurationSeconds, setTotalDurationSeconds] = useState(
-    examConfig.durationMinutes * 60
-  );
-  const perQuestionSeconds = examConfig.perQuestionSeconds;
-  const authToken = localStorage.getItem('auth_token');
-  const hasBackendSession = Boolean(authToken && authToken !== 'local-workspace-session');
+  const routeKind = pathname.startsWith('/exam/assessment/')
+    ? 'assessment'
+    : pathname.startsWith('/exam/session/')
+      ? 'session'
+      : 'paper';
+  const routeId = params.assessmentId || params.sessionId || params.examId || '';
 
-  const [sessionId, setSessionId] = useState(() => `ur-${examId}-${Date.now()}`);
-  const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
-  const [isBackendLoading, setIsBackendLoading] = useState(hasBackendSession);
-  const [backendError, setBackendError] = useState<string | null>(null);
-  const [backendProgress, setBackendProgress] = useState<{
-    answers: Record<string, string>;
-    currentIndex: number;
-  } | null>(null);
-  const [questions, setQuestions] = useState<QuestionWithAnswer[]>(examConfig.questions);
-  const [questionTimers, setQuestionTimers] = useState<Record<string, number>>(() => {
-    const initial: Record<string, number> = {};
-    for (const q of examConfig.questions) {
-      initial[q.id] = q.perQuestionSeconds || perQuestionSeconds;
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [session, setSession] = useState<ExamSessionData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [conflictId, setConflictId] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [flagged, setFlagged] = useState<string[]>([]);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [banner, setBanner] = useState<string | null>(null);
+  const [strikeWarning, setStrikeWarning] = useState<{ remaining: number; count: number } | null>(null);
+  const [tabSwitches, setTabSwitches] = useState(0);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [reason, setReason] = useState<string | null>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [beginning, setBeginning] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
+  const [hints, setHints] = useState<Record<string, string[]>>({});
+  const [hintLoading, setHintLoading] = useState(false);
+  const [hintsRemaining, setHintsRemaining] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const sessionId = session?.id ?? null;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const indexRef = useRef(currentIndex);
+  indexRef.current = currentIndex;
+  const pendingRef = useRef(new Map<string, string>());
+  const saveTimerRef = useRef<number | undefined>(undefined);
+  const savingRef = useRef(false);
+  const submittingRef = useRef(false);
+  const lastLoggedRef = useRef<Record<string, number>>({});
+  const loadedIdRef = useRef<string | null>(null);
+
+  const flagsKey = sessionId ? `ur_exam_flags_${sessionId}` : null;
+
+  // ---------- load / start / resume ----------
+  const applySession = useCallback((next: ExamSessionData) => {
+    setSession(next);
+    loadedIdRef.current = next.id;
+    setTabSwitches(next.tabSwitchCount);
+    if (next.status !== 'in_progress') {
+      pendingRef.current.clear();
+      window.clearTimeout(saveTimerRef.current);
+      setStrikeWarning(null);
+      setShowConfirm(false);
+      sessionStorage.removeItem(`ur_exam_flags_${next.id}`);
+      leaveFullscreen();
+      setPhase('review');
+      return;
     }
-    return initial;
-  });
-  const [expiredIds, setExpiredIds] = useState<string[]>([]);
+    setAnswers(Object.fromEntries(next.questions.map((q) => [q.instanceId, q.answer || ''])));
+    setCurrentIndex(Math.min(Math.max(0, next.currentIndex || 0), Math.max(0, next.questions.length - 1)));
+    try {
+      setFlagged(JSON.parse(sessionStorage.getItem(`ur_exam_flags_${next.id}`) || '[]'));
+    } catch {
+      setFlagged([]);
+    }
+    setPhase(next.begun ? 'live' : 'instructions');
+  }, []);
 
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [violationCount, setViolationCount] = useState(0);
-  const [securityBanner, setSecurityBanner] = useState<string | null>(null);
-  const [tabWarningOpen, setTabWarningOpen] = useState(false);
-  const [submissionReason, setSubmissionReason] = useState<string | null>(null);
-  const [showAnswerReview, setShowAnswerReview] = useState(false);
-
-  const lastViolationAtRef = useRef<number>(0);
-
-  // Initialize live backend exam session when authenticated with a real token
   useEffect(() => {
-    if (!hasBackendSession) return;
+    if (!authService.isAuthenticated()) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    // Navigating to /exam/session/:id right after starting: already loaded.
+    if (routeKind === 'session' && loadedIdRef.current === routeId) return;
 
-    let mounted = true;
-    async function initServerSession() {
+    let cancelled = false;
+    setPhase('loading');
+    setError(null);
+    (async () => {
       try {
-        const startedSession = await examService.startExamSession(examId);
-        await examService.beginExamSession(startedSession.id);
-        const liveSession = await examService.getExamSession(startedSession.id);
-        if (!mounted) return;
-
-        const serverQuestions = mapBackendQuestions(liveSession.questions || []);
-        if (serverQuestions.length === 0) {
-          throw new Error('The exam session has no questions.');
+        const next =
+          routeKind === 'session'
+            ? await examService.getSession(routeId)
+            : routeKind === 'assessment'
+              ? await examService.startAssessment(routeId)
+              : await examService.startPastPaper(routeId);
+        if (cancelled) return;
+        applySession(next);
+        if (routeKind !== 'session') {
+          // A refresh now resumes this exact session instead of starting again.
+          navigate(`/exam/session/${next.id}`, { replace: true });
         }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ActiveSessionError) {
+          setConflictId(err.activeSessionId);
+          setPhase('conflict');
+        } else {
+          setError(apiErrorMessage(err, 'The exam could not be opened. Please try again.'));
+          setPhase('error');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [routeKind, routeId, reloadKey, applySession, navigate]);
 
-        setBackendSessionId(liveSession.id);
-        setSessionId(liveSession.id);
-        setQuestions(serverQuestions);
-        setBackendProgress({
-          answers: Object.fromEntries(
-            (liveSession.answers || []).map((answer) => [answer.instanceId, answer.value])
-          ),
-          currentIndex: liveSession.currentIndex || 0,
-        });
-        setTotalDurationSeconds(
-          liveSession.durationSeconds || examConfig.durationMinutes * 60
+  useEffect(() => {
+    if (flagsKey && phase === 'live') sessionStorage.setItem(flagsKey, JSON.stringify(flagged));
+  }, [flagged, flagsKey, phase]);
+
+  // ---------- autosave ----------
+  const flushSaves = useCallback(async (): Promise<void> => {
+    if (!sessionId || savingRef.current || submittingRef.current || pendingRef.current.size === 0) return;
+    savingRef.current = true;
+    const batch = [...pendingRef.current];
+    pendingRef.current.clear();
+    setSaveState('saving');
+    try {
+      for (const [instanceId, value] of batch) {
+        const response = await examService.saveAnswer(sessionId, instanceId, value, indexRef.current);
+        if (response.expired && response.session) {
+          setReason('Time is up. The server submitted your saved answers automatically.');
+          applySession(response.session);
+          return;
+        }
+      }
+      setSaveState('saved');
+    } catch (err) {
+      const response = (err as { response?: { status?: number; data?: { session?: ExamSessionData } } }).response;
+      if (response?.status === 409 && response.data?.session) {
+        applySession(response.data.session);
+        return;
+      }
+      // Put unsent answers back (unless the student changed them since) and retry.
+      for (const [instanceId, value] of batch) {
+        if (!pendingRef.current.has(instanceId)) pendingRef.current.set(instanceId, value);
+      }
+      setSaveState('error');
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => void flushRef.current(), 5000);
+    } finally {
+      savingRef.current = false;
+      if (pendingRef.current.size > 0 && phaseRef.current === 'live') {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = window.setTimeout(() => void flushRef.current(), 300);
+      }
+    }
+  }, [sessionId, applySession]);
+  const flushRef = useRef(flushSaves);
+  useEffect(() => {
+    flushRef.current = flushSaves;
+  }, [flushSaves]);
+
+  const queueSave = useCallback(
+    (instanceId: string, value: string, delay: number) => {
+      pendingRef.current.set(instanceId, value);
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => void flushSaves(), delay);
+    },
+    [flushSaves]
+  );
+
+  useEffect(() => () => window.clearTimeout(saveTimerRef.current), []);
+
+  const setAnswer = useCallback(
+    (instanceId: string, value: string, delay = 0) => {
+      setAnswers((prev) => ({ ...prev, [instanceId]: value }));
+      queueSave(instanceId, value, delay);
+    },
+    [queueSave]
+  );
+
+  // ---------- submission ----------
+  const finalize = useCallback(
+    async (why: string) => {
+      if (!sessionId || submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      setShowConfirm(false);
+      window.clearTimeout(saveTimerRef.current);
+      pendingRef.current.clear();
+      try {
+        const graded = await examService.submit(
+          sessionId,
+          Object.entries(answersRef.current).map(([instanceId, value]) => ({ instanceId, value }))
         );
-        const timers: Record<string, number> = {};
-        for (const question of serverQuestions) {
-          timers[question.id] = question.perQuestionSeconds || perQuestionSeconds;
-        }
-        setQuestionTimers(timers);
-      } catch (error) {
-        if (mounted) {
-          setBackendError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to start an exam session with the backend.'
-          );
-        }
+        setReason(why);
+        applySession(graded);
+      } catch (err) {
+        setBanner(`${apiErrorMessage(err, 'Submission failed.')} Your answers are saved on the server; press Submit again.`);
       } finally {
-        if (mounted) setIsBackendLoading(false);
+        submittingRef.current = false;
+        setSubmitting(false);
       }
-    }
+    },
+    [sessionId, applySession]
+  );
 
-    initServerSession();
-    return () => {
-      mounted = false;
-    };
-  }, [examId, hasBackendSession, examConfig.durationMinutes, perQuestionSeconds]);
-
-  const {
-    currentIndex,
-    currentQuestion,
-    answers,
-    flaggedIds,
-    answeredCount,
-    unansweredCount,
-    totalCount,
-    isSubmitted,
-    result,
-    selectAnswer,
-    clearAnswer,
-    toggleFlag,
-    goToNext,
-    goToPrev,
-    jumpToQuestion,
-    restoreProgress,
-    submitExam,
-  } = useExamSession({
+  const remaining = useServerClock({
     sessionId,
-    examType: 'past-paper',
-    title: `${examConfig.courseCode} — ${examConfig.title}`,
-    questions,
-    totalDurationSeconds,
+    remainingSeconds: session?.remainingSeconds ?? 0,
+    active: phase === 'live',
+    onExpire: () => void finalize('Time is up. Your answers were submitted automatically.'),
   });
 
   useEffect(() => {
-    if (backendSessionId && backendProgress) {
-      restoreProgress(backendProgress.answers, backendProgress.currentIndex);
-    }
-  }, [backendProgress, backendSessionId, restoreProgress]);
+    if (phase !== 'live') return;
+    if (remaining === 300) setAnnouncement('5 minutes remaining.');
+    if (remaining === 60) setAnnouncement('1 minute remaining.');
+  }, [remaining, phase]);
 
-  const saveBackendAnswer = useCallback(
-    (questionId: string, value: string) => {
-      if (backendSessionId) {
-        examService
-          .submitAnswer(backendSessionId, questionId, value, currentIndex)
-          .catch(() => {
-            setSecurityBanner('Your answer could not be saved to the exam server. Please try again.');
-          });
+  // ---------- integrity ----------
+  const report = useCallback(
+    async (type: string, message: string) => {
+      if (!sessionId || phaseRef.current !== 'live') return;
+      if (type !== 'tab_hidden') {
+        const last = lastLoggedRef.current[type] || 0;
+        if (Date.now() - last < LOG_THROTTLE_MS) return;
+        lastLoggedRef.current[type] = Date.now();
       }
-    },
-    [backendSessionId, currentIndex]
-  );
-
-  const handleSelectOption = useCallback(
-    (questionId: string, optionId: string) => {
-      selectAnswer(questionId, optionId);
-      saveBackendAnswer(questionId, optionId);
-    },
-    [saveBackendAnswer, selectAnswer]
-  );
-
-  const handleFreeTextAnswer = useCallback(
-    (questionId: string, value: string) => {
-      selectAnswer(questionId, value);
-    },
-    [selectAnswer]
-  );
-
-  const {
-    remainingSeconds: totalRemainingSeconds,
-    formattedTime: totalFormattedTime,
-    isUrgent: totalIsUrgent,
-    isCritical: totalIsCritical,
-  } = useExamTimer({
-    initialSeconds: totalDurationSeconds,
-    isPaused: isSubmitted,
-    onTimeout: () => {
-      if (!isSubmitted) {
-        setSubmissionReason('Total examination time elapsed.');
-        submitExam(totalDurationSeconds);
-      }
-    },
-  });
-
-  const finishExam = useCallback(
-    async (reason?: string) => {
-      if (isSubmitted) return;
-      if (reason) setSubmissionReason(reason);
-      const elapsed = Math.max(1, totalDurationSeconds - totalRemainingSeconds);
-      setShowSubmitModal(false);
-      setTabWarningOpen(false);
-
-      if (backendSessionId) {
-        try {
-          const serverResult = await examService.submitExam(
-            backendSessionId,
-            `${examConfig.courseCode} — ${examConfig.title}`,
-            Object.entries(answers).map(([instanceId, value]) => ({ instanceId, value }))
-          );
-          submitExam(elapsed, serverResult);
-          return;
-        } catch {
-          setSecurityBanner(
-            'The exam server could not submit your answers. Please retry submission.'
-          );
-          return;
+      try {
+        const response = await examService.reportIntegrity(sessionId, type, message);
+        if (response.action === 'auto_submitted' && response.session) {
+          setReason(response.message || 'The exam was submitted automatically after repeated tab switches.');
+          applySession(response.session);
+        } else if (response.action === 'already_submitted' && response.session) {
+          applySession(response.session);
+        } else if (response.action === 'flagged') {
+          setTabSwitches(response.tabSwitchCount ?? 0);
+          setStrikeWarning({ remaining: response.remainingStrikes ?? 0, count: response.tabSwitchCount ?? 0 });
         }
+      } catch {
+        // Network error: the strike is lost, but the warning is still shown locally.
       }
-
-      submitExam(elapsed);
     },
-    [
-      answers,
-      backendSessionId,
-      examConfig.courseCode,
-      examConfig.title,
-      isSubmitted,
-      submitExam,
-      totalDurationSeconds,
-      totalRemainingSeconds,
-    ]
+    [sessionId, applySession]
   );
 
-  const recordViolation = useCallback(
-    (message: string, openModal: boolean) => {
-      if (isSubmitted) return;
-      const now = Date.now();
-      if (now - lastViolationAtRef.current < 800) return;
-      lastViolationAtRef.current = now;
-
-      setSecurityBanner(message);
-      if (backendSessionId) {
-        examService
-          .reportIntegrityViolation(backendSessionId, 'exam_security_alert', message)
-          .catch(() => {
-            setSecurityBanner('An exam integrity event could not be sent to the server.');
-          });
-      }
-
-      setViolationCount((prev) => {
-        const next = prev + 1;
-        if (next >= MAX_VIOLATIONS) {
-          setTimeout(() => {
-            finishExam('Exam auto-submitted after exceeding the maximum integrity violation limit.');
-          }, 50);
-        } else if (openModal) {
-          setTabWarningOpen(true);
-        }
-        return next;
-      });
-    },
-    [backendSessionId, finishExam, isSubmitted]
-  );
-
-  // Toggle body class for print protection while exam is live
   useEffect(() => {
-    if (!isSubmitted) {
-      document.body.classList.add('exam-active');
-    } else {
-      document.body.classList.remove('exam-active');
-    }
-    return () => {
-      document.body.classList.remove('exam-active');
+    if (phase !== 'live') return;
+    document.body.classList.add('exam-active');
+
+    const block = (type: string, text: string) => (event: Event) => {
+      event.preventDefault();
+      setBanner(text);
+      void report(type, text);
     };
-  }, [isSubmitted]);
+    const onCopy = block('copy_attempt', 'Copying and cutting are disabled during the exam.');
+    const onPaste = block('paste_attempt', 'Pasting is disabled during the exam. Type your answer.');
+    const onMenu = block('context_menu', 'The right-click menu is disabled during the exam.');
 
-  // Frontend Exam Security: no copy, no right-click, screenshot & tab-switch deterrence
-  useEffect(() => {
-    if (isSubmitted) return;
-
-    const handleCopyOrMenu = (e: Event) => {
-      e.preventDefault();
-      setSecurityBanner('Copying, pasting, and right-clicking are disabled during the examination.');
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      const hasModifier = e.ctrlKey || e.metaKey;
-
-      if (hasModifier && ['c', 'x', 'v', 'a', 'u', 's', 'p'].includes(key)) {
-        e.preventDefault();
-        setSecurityBanner('Keyboard copy, save, print, and inspect shortcuts are disabled during the exam.');
+    const onKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const mod = event.ctrlKey || event.metaKey;
+      if (event.key === 'F12' || (mod && event.shiftKey && ['i', 'j', 'c'].includes(key))) {
+        event.preventDefault();
+        setBanner('Developer tools are disabled during the exam.');
+        void report('devtools_key', 'Developer tools shortcut');
         return;
       }
-
-      if (
-        e.key === 'F12' ||
-        (hasModifier && e.shiftKey && ['i', 'j', 'c'].includes(key))
-      ) {
-        e.preventDefault();
-        setSecurityBanner('Developer tools shortcuts are disabled during the examination.');
+      if (event.key === 'PrintScreen' || (mod && event.shiftKey && key === 's')) {
+        event.preventDefault();
+        navigator.clipboard?.writeText?.('').catch(() => undefined);
+        setBanner('Screenshots are not allowed. This attempt has been logged.');
+        void report('screenshot_key', 'Screenshot key');
         return;
       }
+      if (mod && key === 'p') {
+        event.preventDefault();
+        void report('print_attempt', 'Print shortcut');
+        setBanner('Printing is disabled during the exam.');
+        return;
+      }
+      if (mod && ['c', 'x', 'v', 's', 'u'].includes(key)) {
+        event.preventDefault();
+        return;
+      }
+    };
 
-      if (e.key === 'PrintScreen' || (hasModifier && e.shiftKey && key === 's')) {
-        e.preventDefault();
-        try {
-          navigator.clipboard?.writeText?.('');
-        } catch {
-          // Clipboard overwrite may require permission depending on browser
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void report('tab_hidden', 'Exam tab hidden (switched tab, minimised or locked screen)');
+      }
+    };
+
+    let blurTimer: number | undefined;
+    const onBlur = () => {
+      // A blur followed by the tab becoming hidden is a tab switch (counted
+      // above). A blur while still visible means another window took focus.
+      blurTimer = window.setTimeout(() => {
+        if (document.visibilityState === 'visible' && !document.hasFocus()) {
+          setBanner('Keep the exam window focused. Focus changes are logged.');
+          void report('window_blur', 'Exam window lost focus');
         }
-        recordViolation('Screenshot attempt detected. Taking screenshots is prohibited during the exam.', true);
-      }
+      }, 400);
     };
 
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'PrintScreen') {
-        try {
-          navigator.clipboard?.writeText?.('');
-        } catch {
-          // ignore
-        }
-        recordViolation('Screenshot capture attempt blocked. Keep exam content confidential.', true);
-      }
+    const onFullscreen = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) void report('fullscreen_exit', 'Left full-screen mode');
     };
 
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        recordViolation(
-          'Tab switch detected. Opening or viewing another browser tab is not allowed during the exam.',
-          true
-        );
-      }
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
     };
 
-    const handleWindowBlur = () => {
-      recordViolation(
-        'Exam window focus lost. Switching applications or browser tabs is not allowed during the exam.',
-        true
-      );
-    };
-
-    document.addEventListener('copy', handleCopyOrMenu);
-    document.addEventListener('cut', handleCopyOrMenu);
-    document.addEventListener('paste', handleCopyOrMenu);
-    document.addEventListener('contextmenu', handleCopyOrMenu);
-    document.addEventListener('dragstart', handleCopyOrMenu);
-    window.addEventListener('keydown', handleKeyDown, true);
-    window.addEventListener('keyup', handleKeyUp, true);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', handleWindowBlur);
-
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('cut', onCopy);
+    document.addEventListener('paste', onPaste);
+    document.addEventListener('contextmenu', onMenu);
+    window.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
-      document.removeEventListener('copy', handleCopyOrMenu);
-      document.removeEventListener('cut', handleCopyOrMenu);
-      document.removeEventListener('paste', handleCopyOrMenu);
-      document.removeEventListener('contextmenu', handleCopyOrMenu);
-      document.removeEventListener('dragstart', handleCopyOrMenu);
-      window.removeEventListener('keydown', handleKeyDown, true);
-      window.removeEventListener('keyup', handleKeyUp, true);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', handleWindowBlur);
+      document.body.classList.remove('exam-active');
+      window.clearTimeout(blurTimer);
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('cut', onCopy);
+      document.removeEventListener('paste', onPaste);
+      document.removeEventListener('contextmenu', onMenu);
+      window.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [isSubmitted, recordViolation]);
+  }, [phase, report]);
 
-  // Per-question countdown timer
+  // ---------- navigation ----------
+  const questions = useMemo(() => session?.questions ?? [], [session]);
+  const total = questions.length;
+  const question = questions[currentIndex];
+  const options = useMemo(() => (question ? displayOptions(question) : []), [question]);
+  const answeredCount = questions.filter((q) => (answers[q.instanceId] || '').trim()).length;
+  // An administrator can switch hints off platform-wide (maxHints = 0).
+  const hintsAllowed = Boolean(
+    session && (session.mode === 'practice' || session.theme.assessment.hintsAllowed) && session.maxHints !== 0
+  );
+
+  const goTo = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= total) return;
+      setCurrentIndex(index);
+      // Flush any typed answer before moving on.
+      if (pendingRef.current.size) void flushSaves();
+    },
+    [total, flushSaves]
+  );
+
   useEffect(() => {
-    if (isSubmitted || !currentQuestion || tabWarningOpen) return;
+    if (phase !== 'live' || !question) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (strikeWarning || showConfirm) return;
+      if (event.key === 'ArrowRight') goTo(currentIndex + 1);
+      else if (event.key === 'ArrowLeft') goTo(currentIndex - 1);
+      else if (options.length) {
+        const k = event.key.toLowerCase();
+        const index = /^[1-9]$/.test(k) ? Number(k) - 1 : /^[a-i]$/.test(k) ? k.charCodeAt(0) - 97 : -1;
+        if (index >= 0 && index < options.length) setAnswer(question.instanceId, options[index].key);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, question, options, currentIndex, goTo, setAnswer, strikeWarning, showConfirm]);
 
-    const currentQId = currentQuestion.id;
-    const interval = window.setInterval(() => {
-      setQuestionTimers((prev) => {
-        const currentRemaining = prev[currentQId] ?? 0;
-        if (currentRemaining <= 1) {
-          const updated = { ...prev, [currentQId]: 0 };
+  const toggleFlag = (instanceId: string) =>
+    setFlagged((prev) => (prev.includes(instanceId) ? prev.filter((id) => id !== instanceId) : [...prev, instanceId]));
 
-          setExpiredIds((prevExpired) => {
-            if (prevExpired.includes(currentQId)) return prevExpired;
-            const nextExpired = [...prevExpired, currentQId];
+  const askHint = async () => {
+    if (!sessionId || !question || hintLoading) return;
+    const level = Math.min(2, hints[question.instanceId]?.length ?? 0);
+    setHintLoading(true);
+    try {
+      if (pendingRef.current.size) await flushSaves();
+      const response = await examService.requestHint(sessionId, question.instanceId, level);
+      setHints((prev) => ({ ...prev, [question.instanceId]: [...(prev[question.instanceId] || []), response.hint] }));
+      setHintsRemaining(response.hintsRemaining);
+    } catch (err) {
+      setBanner(apiErrorMessage(err, 'A hint could not be generated right now.'));
+    } finally {
+      setHintLoading(false);
+    }
+  };
 
-            const nextAvailableIndex = questions.findIndex(
-              (q, idx) => idx > currentIndex && !nextExpired.includes(q.id)
-            );
-            const fallbackAvailableIndex = questions.findIndex(
-              (q) => !nextExpired.includes(q.id)
-            );
+  const begin = async () => {
+    if (!sessionId || !acknowledged) return;
+    setBeginning(true);
+    void enterFullscreen(); // must run inside the click gesture
+    try {
+      applySession(await examService.begin(sessionId));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'The exam clock could not be started.'));
+      setPhase('error');
+    } finally {
+      setBeginning(false);
+    }
+  };
 
-            setTimeout(() => {
-              if (nextAvailableIndex !== -1) {
-                jumpToQuestion(nextAvailableIndex);
-              } else if (fallbackAvailableIndex !== -1) {
-                jumpToQuestion(fallbackAvailableIndex);
-              } else {
-                finishExam('All question countdown timers completed.');
-              }
-            }, 0);
-
-            return nextExpired;
-          });
-
-          return updated;
-        }
-        return { ...prev, [currentQId]: currentRemaining - 1 };
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [
-    currentIndex,
-    currentQuestion,
-    finishExam,
-    isSubmitted,
-    jumpToQuestion,
-    questions,
-    tabWarningOpen,
-  ]);
-
-  const currentQuestionSeconds = currentQuestion ? (questionTimers[currentQuestion.id] ?? 0) : 0;
-  const isCurrentQuestionExpired = currentQuestion ? expiredIds.includes(currentQuestion.id) : false;
-  const questionTimerPercent = Math.round((currentQuestionSeconds / perQuestionSeconds) * 100);
-
-  if (isBackendLoading) {
+  // ---------- render ----------
+  if (phase === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm font-semibold text-[#004D70]">
-        Connecting to the exam server...
-      </div>
+      <Centered>
+        <Loader2 className="w-6 h-6 animate-spin text-[#00618B]" aria-hidden />
+        <p className="text-sm font-semibold text-[#004D70]" role="status">
+          Preparing your secure exam session…
+        </p>
+      </Centered>
     );
   }
 
-  if (backendError) {
+  if (phase === 'conflict') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 px-4 text-center">
-        <p className="max-w-lg text-sm font-semibold text-red-700">{backendError}</p>
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="px-4 py-2 bg-[#00618B] text-white text-xs font-bold rounded-[2px]"
-        >
-          Return to Dashboard
-        </button>
-      </div>
+      <Centered>
+        <AlertTriangle className="w-8 h-8 text-amber-500" aria-hidden />
+        <h1 className="text-lg font-extrabold">You already have an exam in progress</h1>
+        <p className="max-w-md text-sm text-black/70">
+          Only one exam can run at a time. Finish or submit the open one first. Its server clock keeps running while you
+          are away.
+        </p>
+        <div className="flex gap-2.5">
+          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold rounded-[2px]">
+            Back to dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={() => navigate(`/exam/session/${conflictId}`)}
+            className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+          >
+            Resume the open exam
+          </button>
+        </div>
+      </Centered>
     );
   }
 
-  // ---------------- SUBMITTED / RESULTS VIEW ----------------
-  if (isSubmitted && result) {
-    const isPassing = result.percentage >= 50;
-    const minsTaken = Math.floor(result.timeTaken / 60);
-    const secsTaken = result.timeTaken % 60;
-
+  if (phase === 'error' || !session) {
     return (
-      <div className="w-full max-w-full overflow-x-hidden min-h-screen bg-slate-50 text-black font-sans pb-12">
-        <header className="bg-[#004D70] text-white px-4 sm:px-8 py-4 border-b border-white/10">
-          <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img src={urLogo} alt="UR Logo" className="w-9 h-9 rounded-full bg-white p-0.5 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-wider text-white/80 font-bold">
-                  Examination Completed
-                </p>
-                <h1 className="text-sm sm:text-base font-extrabold truncate">{result.paperTitle}</h1>
-              </div>
+      <Centered>
+        <AlertTriangle className="w-8 h-8 text-red-600" aria-hidden />
+        <p className="max-w-lg text-sm font-semibold text-red-700" role="alert">
+          {error || 'The exam could not be opened.'}
+        </p>
+        <div className="flex gap-2.5">
+          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold rounded-[2px]">
+            Back to dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="px-4 py-2 bg-[#00618B] text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Try again
+          </button>
+        </div>
+      </Centered>
+    );
+  }
+
+  if (phase === 'review') {
+    return <ExamReview session={session} reason={reason} candidate={candidate} />;
+  }
+
+  const title = session.theme.assessment.title || 'Examination';
+  const courseCode = session.theme.course.code || '';
+  const flagOnly = session.integrityAction === 'flag_only';
+
+  if (phase === 'instructions') {
+    const minutes = Math.round(session.durationSeconds / 60);
+    return (
+      <div className="min-h-screen bg-slate-50 text-black">
+        <ExamHeader courseCode={courseCode} title={title} candidate={candidate} />
+        <main className="max-w-3xl mx-auto px-4 sm:px-8 py-8">
+          <section className="bg-white border border-slate-200 rounded-[2px] overflow-hidden" aria-labelledby="instr-title">
+            <div className="px-6 py-5 border-b border-slate-200">
+              <span className="inline-block px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase tracking-wider rounded-[2px]">
+                {MODE_LABEL[session.mode] || session.mode}
+              </span>
+              <h1 id="instr-title" className="mt-2 text-xl font-extrabold">
+                Before you begin
+              </h1>
+              <p className="text-xs text-black/60">The clock starts only when you press Start exam.</p>
             </div>
-            <Link
-              to="/dashboard"
-              className="px-4 py-2 bg-white text-[#004D70] text-xs font-bold rounded-[2px] hover:bg-slate-100 inline-flex items-center gap-1.5 shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Back to Dashboard
-            </Link>
-          </div>
-        </header>
-
-        <main className="max-w-5xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-            <div className={`px-6 py-6 text-white ${isPassing ? 'bg-[#00618B]' : 'bg-[#004D70]'}`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">
-                    Official Score Summary · Student {studentRegNo}
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-extrabold">
-                    {isPassing ? 'Exam Passed' : 'Practice Attempt Recorded'}
-                  </h2>
-                  {submissionReason && (
-                    <p className="text-xs text-white/90 font-medium">{submissionReason}</p>
-                  )}
-                </div>
-
-                <div className="bg-white/15 border border-white/25 px-5 py-3 rounded-[2px] text-center shrink-0">
-                  <p className="text-2xl sm:text-3xl font-extrabold">
-                    {result.score} / {result.totalMarks}
-                  </p>
-                  <p className="text-xs font-bold uppercase tracking-wider text-white/90">
-                    {result.percentage}% Accuracy
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 text-center">
-              <div className="p-4">
-                <p className="text-[11px] font-bold uppercase text-black/60">Questions</p>
-                <p className="text-lg font-extrabold text-black mt-0.5">
-                  {result.questionCount ?? result.answers.length}
-                </p>
-              </div>
-              <div className="p-4">
-                <p className="text-[11px] font-bold uppercase text-black/60">Correct</p>
-                <p className="text-lg font-extrabold text-[#00618B] mt-0.5">
-                  {result.correctCount ??
-                    (result.answers.length > 0
-                      ? result.answers.filter((answer) => answer.isCorrect).length
-                      : '—')}
-                </p>
-              </div>
-              <div className="p-4">
-                <p className="text-[11px] font-bold uppercase text-black/60">Time Used</p>
-                <p className="text-lg font-extrabold text-black mt-0.5 tabular-nums">
-                  {minsTaken}m {secsTaken.toString().padStart(2, '0')}s
-                </p>
-              </div>
-              <div className="p-4">
-                <p className="text-[11px] font-bold uppercase text-black/60">Integrity Flags</p>
-                <p
-                  className={`text-lg font-extrabold mt-0.5 ${
-                    violationCount > 0 ? 'text-red-600' : 'text-black'
-                  }`}
-                >
-                  {violationCount} / {MAX_VIOLATIONS}
-                </p>
-              </div>
-            </div>
-
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              {result.answers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAnswerReview((prev) => !prev)}
-                  className="px-4 py-2 bg-white border border-slate-300 text-xs font-bold text-black rounded-[2px] hover:bg-slate-100 cursor-pointer"
-                >
-                  {showAnswerReview ? 'Hide Answer Review' : 'Review Questions & Solutions'}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="px-5 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] cursor-pointer"
-              >
-                Return to Student Dashboard
-              </button>
-            </div>
-          </div>
-
-          {showAnswerReview && (
-            <div className="space-y-3">
-              {result.answers.map((item, idx) => (
-                <div
-                  key={item.questionId}
-                  className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-black">
-                      Question {idx + 1} ({item.marksAwarded} / {item.marks} marks)
-                    </span>
-                    {item.isCorrect ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#00618B]">
-                        <CheckCircle2 className="w-4 h-4" /> Correct
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600">
-                        <XCircle className="w-4 h-4" /> {item.selectedOptionId ? 'Incorrect' : 'Unanswered'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm font-semibold text-black">{item.questionText}</p>
-                  <div className="text-xs space-y-1 text-black/80">
-                    <p>
-                      <span className="font-bold">Your Answer:</span>{' '}
-                      {item.selectedOptionText || 'No option selected before time expired'}
-                    </p>
-                    <p>
-                      <span className="font-bold text-[#00618B]">Correct Answer:</span>{' '}
-                      {item.correctOptionText}
-                    </p>
-                    {item.explanation && (
-                      <p className="pt-1 text-black/70 border-t border-slate-100">
-                        <span className="font-bold text-black">Explanation:</span> {item.explanation}
-                      </p>
-                    )}
-                  </div>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 text-center border-b border-slate-200">
+              {[
+                ['Questions', String(session.totalQuestions)],
+                ['Time limit', `${minutes} min`],
+                ['Pass mark', `${session.theme.assessment.passMark ?? 50}%`],
+                ['AI hints', hintsAllowed ? 'Allowed' : 'Off'],
+              ].map(([label, value]) => (
+                <div key={label} className="p-4">
+                  <dt className="text-[11px] font-bold uppercase text-black/60">{label}</dt>
+                  <dd className="text-base font-extrabold mt-0.5">{value}</dd>
                 </div>
               ))}
+            </dl>
+            <div className="p-6 space-y-4 text-sm">
+              {session.integrityNotice && (
+                <p className="p-3.5 bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-[2px] text-xs text-amber-950 leading-relaxed">
+                  {session.integrityNotice}
+                </p>
+              )}
+              <ul className="space-y-2.5 text-black/80">
+                <Rule icon={<Clock className="w-4 h-4" />}>
+                  The countdown runs on the university server. Refreshing, closing the tab or changing your device clock
+                  does not stop it. When it reaches zero, your saved answers are submitted automatically.
+                </Rule>
+                <Rule icon={<CheckCircle2 className="w-4 h-4" />}>
+                  Every answer is saved to the server as you work. If your connection drops, reopen the exam to continue
+                  where you left off.
+                </Rule>
+                <Rule icon={<ShieldAlert className="w-4 h-4" />}>
+                  Leaving this tab counts as a strike. After {session.maxTabSwitches} strike{session.maxTabSwitches === 1 ? '' : 's'}{' '}
+                  {flagOnly ? 'the attempt is flagged for review by the examination board' : 'the exam is submitted automatically'}.
+                  Copying, pasting, screenshots and focus changes are logged for review.
+                </Rule>
+                <Rule icon={<Expand className="w-4 h-4" />}>
+                  The exam opens in full screen. Use the arrow keys to move between questions and the A–D keys to pick
+                  an option.
+                </Rule>
+              </ul>
+              <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-[2px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(e) => setAcknowledged(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#00618B]"
+                />
+                <span className="text-xs font-semibold">
+                  I have read these rules and will complete this attempt on my own, following the UR examination
+                  integrity guidelines.
+                </span>
+              </label>
+              <div className="flex flex-wrap justify-end gap-2.5">
+                <Link to="/dashboard" className="px-4 py-2.5 border border-slate-300 text-xs font-bold rounded-[2px] hover:bg-slate-50">
+                  Not now
+                </Link>
+                <button
+                  type="button"
+                  onClick={begin}
+                  disabled={!acknowledged || beginning}
+                  className="px-5 py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {beginning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                  Start exam
+                </button>
+              </div>
             </div>
-          )}
+          </section>
         </main>
       </div>
     );
   }
 
-  // ---------------- LIVE EXAM ROOM VIEW ----------------
+  // ---------- live exam room ----------
+  const critical = remaining <= 60;
+  const urgent = remaining <= 300;
+  const answer = question ? answers[question.instanceId] || '' : '';
+  const questionHints = question ? hints[question.instanceId] || [] : [];
+  const wordCount = answer.trim() ? answer.trim().split(/\s+/).length : 0;
+  const flaggedCount = flagged.length;
+
   return (
-    <div
-      onCopy={(e) => e.preventDefault()}
-      onCut={(e) => e.preventDefault()}
-      onPaste={(e) => e.preventDefault()}
-      onContextMenu={(e) => e.preventDefault()}
-      className="exam-protected w-full max-w-full overflow-x-clip min-h-screen bg-slate-50 text-black font-sans flex flex-col"
-    >
-      {/* Top Examination Bar */}
-      <header className="sticky top-0 z-30 bg-[#004D70] text-white px-4 sm:px-8 py-3 border-b border-white/10 shadow-xs">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <img src={urLogo} alt="UR Logo" className="w-9 h-9 rounded-full bg-white p-0.5 shrink-0" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/80">
-                <span>{examConfig.courseCode}</span>
-                <span>·</span>
-                <span className="tabular-nums">ID: {studentRegNo}</span>
-              </div>
-              <h1 className="text-sm sm:text-base font-extrabold truncate">{examConfig.title}</h1>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
-            {/* Integrity Warning Pill */}
-            <div
-              className={`px-2.5 py-1.5 rounded-[2px] border text-[11px] font-bold inline-flex items-center gap-1.5 ${
-                violationCount > 0
-                  ? 'bg-red-600 border-red-400 text-white'
-                  : 'bg-white/10 border-white/20 text-white/90'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>
-                Warnings: {violationCount}/{MAX_VIOLATIONS}
-              </span>
-            </div>
-
-            {/* Overall Exam Countdown */}
-            <div
-              className={`px-3 py-1.5 rounded-[2px] border tabular-nums text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 ${
-                totalIsCritical
-                  ? 'bg-red-600 border-red-300 text-white animate-pulse'
-                  : totalIsUrgent
-                  ? 'bg-amber-500 border-amber-300 text-black'
-                  : 'bg-white text-[#004D70] border-white'
-              }`}
-              title="Total Remaining Exam Time"
-            >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{totalFormattedTime}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSubmitModal(true)}
-              className="px-3.5 py-1.5 bg-[#00618B] hover:bg-black border border-white/25 text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Submit Exam</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Active Security Notice Strip */}
-      <div className="bg-slate-900 text-white/90 px-4 sm:px-8 py-2 text-[11px] font-medium border-b border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            Secured Exam Mode: Copying, right-clicking, screenshots, and tab switching are prohibited.
-          </span>
-          <span className="tabular-nums text-white/70">Candidate: {studentRegNo}</span>
-        </div>
+    <div className="exam-protected min-h-screen bg-slate-50 text-black flex flex-col">
+      <div className="sr-only" aria-live="assertive">
+        {announcement}
       </div>
 
-      {/* Live Violation Toast / Alert */}
-      {securityBanner && (
-        <div className="bg-red-50 border-b border-red-300 px-4 sm:px-8 py-2.5">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs font-bold text-red-700">
-            <span className="inline-flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              {securityBanner}
+      <header className="sticky top-0 z-30 bg-[#004D70] text-white px-4 sm:px-8 py-2.5 shadow-sm">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src={urLogo} alt="" className="w-8 h-8 rounded-full bg-white p-0.5 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-white/75 tabular-nums">
+                {courseCode} · {MODE_LABEL[session.mode] || session.mode} · Candidate {candidate}
+              </p>
+              <h1 className="text-sm font-extrabold truncate">{title}</h1>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveIndicator state={saveState} />
+            <span
+              className={`px-2.5 py-1.5 rounded-[2px] border text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                tabSwitches > 0 ? 'bg-red-600 border-red-400' : 'bg-white/10 border-white/20 text-white/90'
+              }`}
+              title="Tab switches counted by the server"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Strikes {tabSwitches}/{session.maxTabSwitches}
+            </span>
+            <span
+              role="timer"
+              aria-label={`Time remaining ${formatClock(remaining)}`}
+              className={`px-3 py-1.5 rounded-[2px] border tabular-nums text-sm font-extrabold inline-flex items-center gap-1.5 ${
+                critical
+                  ? 'bg-red-600 border-red-300 animate-pulse'
+                  : urgent
+                    ? 'bg-amber-400 border-amber-200 text-black'
+                    : 'bg-white text-[#004D70] border-white'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {formatClock(remaining)}
             </span>
             <button
               type="button"
-              onClick={() => setSecurityBanner(null)}
-              className="text-red-700 underline text-[11px] shrink-0 cursor-pointer"
+              onClick={() => setShowConfirm(true)}
+              disabled={submitting}
+              className="px-3.5 py-1.5 bg-[#00618B] hover:bg-black disabled:opacity-60 border border-white/25 text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
             >
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              Submit
+            </button>
+          </div>
+        </div>
+        <div className="max-w-7xl mx-auto mt-2 h-1 bg-white/15 rounded-full overflow-hidden" aria-hidden>
+          <div className="h-full bg-white/80 transition-all" style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }} />
+        </div>
+      </header>
+
+      {!isFullscreen && document.fullscreenEnabled && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-8 py-2">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-amber-900">
+            <span className="inline-flex items-center gap-1.5">
+              <Expand className="w-3.5 h-3.5" /> You are not in full-screen mode.
+            </span>
+            <button type="button" onClick={() => void enterFullscreen()} className="underline font-bold cursor-pointer">
+              Return to full screen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {banner && (
+        <div className="bg-red-50 border-b border-red-200 px-4 sm:px-8 py-2" role="alert">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs font-bold text-red-700">
+            <span className="inline-flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" /> {banner}
+            </span>
+            <button type="button" onClick={() => setBanner(null)} className="underline text-[11px] cursor-pointer">
               Dismiss
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Workspace Container */}
       <main
-        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 transition ${
-          tabWarningOpen ? 'blur-md pointer-events-none select-none' : ''
+        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 ${
+          strikeWarning ? 'blur-sm pointer-events-none' : ''
         }`}
       >
-        {/* Left: Question Panel */}
-        <section className="lg:col-span-8 min-w-0">
-          {currentQuestion && (
-            <div className="relative bg-white border border-slate-200 rounded-[2px] overflow-hidden flex flex-col justify-between min-h-[460px]">
-              {/* Subtle Candidate Watermark Overlay */}
+        <section className="lg:col-span-8 min-w-0" aria-label={`Question ${currentIndex + 1} of ${total}`}>
+          {question && (
+            <div className="relative bg-white border border-slate-200 rounded-[2px] overflow-hidden flex flex-col min-h-[460px]">
               <div
-                aria-hidden="true"
+                aria-hidden
                 className="pointer-events-none select-none absolute inset-0 overflow-hidden opacity-[0.035] flex flex-wrap items-center justify-around gap-12 -rotate-12"
               >
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <span key={i} className="tabular-nums font-extrabold text-lg text-black whitespace-nowrap">
-                    UR-EXAM · {studentRegNo}
+                  <span key={i} className="tabular-nums font-extrabold text-lg whitespace-nowrap">
+                    UR-EXAM · {candidate}
                   </span>
                 ))}
               </div>
 
-              {/* Per-Question Countdown Strip */}
-              <div className="relative z-10 bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-1 bg-[#004D70] text-white text-xs font-extrabold rounded-[2px]">
-                      Question {currentIndex + 1} of {totalCount}
+              <div className="relative z-10 bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 bg-[#004D70] text-white text-xs font-extrabold rounded-[2px]">
+                    Question {currentIndex + 1} of {total}
+                  </span>
+                  {question.topicTitle && (
+                    <span className="px-2 py-0.5 bg-white border border-slate-200 text-[11px] font-semibold text-black/75 rounded-[2px]">
+                      {question.topicTitle}
                     </span>
-                    {currentQuestion.section && (
-                      <span className="px-2 py-0.5 bg-white border border-slate-200 text-[11px] font-semibold text-black/75 rounded-[2px]">
-                        {currentQuestion.section}
-                      </span>
-                    )}
-                    <span className="text-[11px] font-bold text-black/60">
-                      ({currentQuestion.marks} marks)
-                    </span>
-                  </div>
-
-                  {/* Per-Question Countdown Clock */}
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs tabular-nums font-extrabold ${
-                        currentQuestionSeconds <= 15
-                          ? 'bg-red-50 border-red-300 text-red-700 animate-pulse'
-                          : currentQuestionSeconds <= 30
-                          ? 'bg-amber-50 border-amber-300 text-amber-800'
-                          : 'bg-white border-slate-300 text-[#00618B]'
-                      }`}
-                    >
-                      <Timer className="w-3.5 h-3.5" />
-                      <span>Q-Time: {formatSeconds(currentQuestionSeconds)}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleFlag(currentQuestion.id)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border text-[11px] font-bold cursor-pointer ${
-                        flaggedIds.includes(currentQuestion.id)
-                          ? 'bg-amber-100 border-amber-300 text-amber-900'
-                          : 'bg-white border-slate-200 text-black/70 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Bookmark className="w-3 h-3" />
-                      <span>{flaggedIds.includes(currentQuestion.id) ? 'Flagged' : 'Flag'}</span>
-                    </button>
-                  </div>
+                  )}
+                  <span className="text-[11px] font-bold text-black/60">
+                    {question.marks} mark{question.marks === 1 ? '' : 's'}
+                  </span>
                 </div>
-
-                {/* Question Time Progress Bar */}
-                <div className="w-full h-1 bg-slate-200 mt-2.5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-500 ${
-                      currentQuestionSeconds <= 15
-                        ? 'bg-red-600'
-                        : currentQuestionSeconds <= 30
-                        ? 'bg-amber-500'
-                        : 'bg-[#00618B]'
-                    }`}
-                    style={{ width: `${questionTimerPercent}%` }}
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleFlag(question.instanceId)}
+                  aria-pressed={flagged.includes(question.instanceId)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border text-[11px] font-bold cursor-pointer ${
+                    flagged.includes(question.instanceId)
+                      ? 'bg-amber-100 border-amber-300 text-amber-900'
+                      : 'bg-white border-slate-200 text-black/70 hover:bg-slate-100'
+                  }`}
+                >
+                  <Bookmark className="w-3 h-3" />
+                  {flagged.includes(question.instanceId) ? 'Flagged for review' : 'Flag for review'}
+                </button>
               </div>
 
-              {/* Question Body & Choices */}
               <div className="relative z-10 p-4 sm:p-6 flex-1 space-y-5">
-                {isCurrentQuestionExpired && (
-                  <div className="p-3 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-[2px]">
-                    Time for this question has expired and your selection is locked.
-                  </div>
-                )}
-
-                <h2 className="text-base sm:text-lg font-bold text-black leading-relaxed">
-                  {currentQuestion.text}
+                <h2 id="q-prompt" className="text-base sm:text-lg font-bold leading-relaxed whitespace-pre-line">
+                  {question.prompt}
                 </h2>
 
-                {currentQuestion.options.length > 0 ? (
-                  <div className="space-y-2.5">
-                    {currentQuestion.options.map((option) => {
-                    const isSelected = answers[currentQuestion.id] === option.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        disabled={isCurrentQuestionExpired}
-                        onClick={() => handleSelectOption(currentQuestion.id, option.id)}
-                        className={`w-full text-left flex items-start gap-3 p-3.5 rounded-[2px] border transition-colors ${
-                          isCurrentQuestionExpired ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
-                        } ${
-                          isSelected
-                            ? 'border-[#00618B] bg-[#00618B]/8 ring-1 ring-[#00618B]'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span
-                          className={`w-6 h-6 rounded-full border text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${
-                            isSelected
-                              ? 'bg-[#00618B] border-[#00618B] text-white'
-                              : 'bg-slate-50 border-slate-300 text-black/75'
+                {options.length > 0 ? (
+                  <div role="radiogroup" aria-labelledby="q-prompt" className="space-y-2.5">
+                    {options.map((option, index) => {
+                      const selected = answer === option.key;
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setAnswer(question.instanceId, option.key)}
+                          className={`w-full text-left flex items-start gap-3 p-3.5 rounded-[2px] border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00618B] ${
+                            selected
+                              ? 'border-[#00618B] bg-[#00618B]/8 ring-1 ring-[#00618B]'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                           }`}
                         >
-                          {option.label}
-                        </span>
-                        <span className="text-sm font-medium text-black leading-snug">{option.text}</span>
-                      </button>
-                    );
+                          <span
+                            className={`w-6 h-6 rounded-full border text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${
+                              selected ? 'bg-[#00618B] border-[#00618B] text-white' : 'bg-slate-50 border-slate-300 text-black/75'
+                            }`}
+                          >
+                            {optionLabel(option.key, index)}
+                          </span>
+                          <span className="text-sm font-medium leading-snug">{option.text}</span>
+                        </button>
+                      );
                     })}
                   </div>
-                ) : currentQuestion.answerType === 'numeric' ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={answers[currentQuestion.id] || ''}
-                    onChange={(event) =>
-                      handleFreeTextAnswer(currentQuestion.id, event.target.value)
-                    }
-                    onBlur={(event) =>
-                      saveBackendAnswer(currentQuestion.id, event.currentTarget.value)
-                    }
-                    aria-label="Your numeric answer"
-                    className="w-full max-w-sm p-3 border border-slate-300 rounded-[2px] text-sm"
-                  />
+                ) : question.type === 'numeric' ? (
+                  <div className="space-y-1">
+                    <label htmlFor="numeric-answer" className="text-xs font-bold text-black/70">
+                      Your answer (number)
+                    </label>
+                    <input
+                      id="numeric-answer"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={answer}
+                      onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
+                      className="block w-full max-w-sm p-3 border border-slate-300 rounded-[2px] text-sm focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15"
+                    />
+                  </div>
                 ) : (
-                  <textarea
-                    value={answers[currentQuestion.id] || ''}
-                    onChange={(event) =>
-                      handleFreeTextAnswer(currentQuestion.id, event.target.value)
-                    }
-                    onBlur={(event) =>
-                      saveBackendAnswer(currentQuestion.id, event.currentTarget.value)
-                    }
-                    aria-label="Your answer"
-                    rows={currentQuestion.answerType === 'text' ? 5 : 3}
-                    className="w-full p-3 border border-slate-300 rounded-[2px] text-sm"
-                  />
+                  <div className="space-y-1">
+                    <label htmlFor="text-answer" className="text-xs font-bold text-black/70">
+                      Your answer
+                    </label>
+                    <textarea
+                      id="text-answer"
+                      value={answer}
+                      spellCheck={false}
+                      onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
+                      rows={question.type === 'essay' ? 10 : 5}
+                      className="block w-full p-3 border border-slate-300 rounded-[2px] text-sm leading-relaxed focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15"
+                    />
+                    <p className="text-[11px] text-black/55 tabular-nums">
+                      {wordCount} word{wordCount === 1 ? '' : 's'}
+                      {question.type === 'essay' && ' · Essays are marked against the model answer and marking scheme.'}
+                    </p>
+                  </div>
+                )}
+
+                {hintsAllowed && (
+                  <div className="border border-indigo-100 bg-indigo-50/60 rounded-[2px] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-indigo-950 inline-flex items-center gap-1.5">
+                        <Lightbulb className="w-3.5 h-3.5" /> Socratic hints
+                        <span className="font-medium text-indigo-900/70">guide your method; they never give the answer</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={askHint}
+                        disabled={hintLoading || questionHints.length >= 3 || hintsRemaining === 0}
+                        className="px-3 py-1.5 bg-white border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] font-bold text-indigo-950 rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {hintLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                        {questionHints.length === 0 ? 'Get a hint' : questionHints.length >= 3 ? 'No more hints' : 'Another hint'}
+                      </button>
+                    </div>
+                    {questionHints.map((hint, i) => (
+                      <p key={i} className="text-xs text-indigo-950 leading-relaxed">
+                        <span className="font-bold">Hint {i + 1}: </span>
+                        {hint}
+                      </p>
+                    ))}
+                    {hintsRemaining !== null && (
+                      <p className="text-[10px] text-indigo-900/60">{hintsRemaining} hints left for this session.</p>
+                    )}
+                  </div>
                 )}
               </div>
 
-              {/* Footer Controls */}
               <div className="relative z-10 px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  {answers[currentQuestion.id] && !isCurrentQuestionExpired && (
+                  {answer && (
                     <button
                       type="button"
-                      onClick={() => clearAnswer(currentQuestion.id)}
+                      onClick={() => setAnswer(question.instanceId, '')}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-black/60 hover:text-red-600 cursor-pointer"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Clear choice
+                      <RotateCcw className="w-3.5 h-3.5" /> Clear answer
                     </button>
                   )}
                 </div>
-
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={goToPrev}
+                    onClick={() => goTo(currentIndex - 1)}
                     disabled={currentIndex === 0}
-                    className="px-3.5 py-2 bg-white border border-slate-300 text-xs font-bold text-black rounded-[2px] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                    className="px-3.5 py-2 bg-white border border-slate-300 text-xs font-bold rounded-[2px] hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                    Previous
+                    <ChevronLeft className="w-4 h-4" /> Previous
                   </button>
-
-                  {currentIndex < totalCount - 1 ? (
+                  {currentIndex < total - 1 ? (
                     <button
                       type="button"
-                      onClick={goToNext}
+                      onClick={() => goTo(currentIndex + 1)}
                       className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      Next
-                      <ChevronRight className="w-4 h-4" />
+                      Next <ChevronRight className="w-4 h-4" />
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setShowSubmitModal(true)}
+                      onClick={() => setShowConfirm(true)}
                       className="px-4 py-2 bg-[#004D70] hover:bg-black text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      Finish Exam
+                      <Send className="w-3.5 h-3.5" /> Review and submit
                     </button>
                   )}
                 </div>
@@ -919,158 +916,238 @@ export default function ExamPage() {
           )}
         </section>
 
-        {/* Right: Question Palette & Security Status */}
         <aside className="lg:col-span-4 space-y-4 min-w-0">
-          <div className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 space-y-4">
+          <nav className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 space-y-4" aria-label="Question navigator">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-black">Question Navigator</h3>
-              <span className="text-xs font-bold text-[#00618B]">
-                {answeredCount}/{totalCount} Answered
+              <h3 className="text-sm font-extrabold">Questions</h3>
+              <span className="text-xs font-bold text-[#00618B] tabular-nums">
+                {answeredCount}/{total} answered
               </span>
             </div>
-
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-black/75 pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-[#00618B] rounded-[2px]" />
-                <span>Current</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-[#00618B]/15 border border-[#00618B] rounded-[2px]" />
-                <span>Answered ({answeredCount})</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-slate-100 border border-slate-300 rounded-[2px]" />
-                <span>Pending ({unansweredCount})</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-red-100 border border-red-300 rounded-[2px]" />
-                <span>Expired ({expiredIds.length})</span>
-              </div>
-            </div>
-
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, index) => {
                 const isCurrent = index === currentIndex;
-                const isAnswered = Boolean(answers[q.id]);
-                const isExpired = expiredIds.includes(q.id);
-                const isFlagged = flaggedIds.includes(q.id);
-
+                const isAnswered = Boolean((answers[q.instanceId] || '').trim());
+                const isFlagged = flagged.includes(q.instanceId);
                 return (
                   <button
-                    key={q.id}
+                    key={q.instanceId}
                     type="button"
-                    onClick={() => jumpToQuestion(index)}
+                    onClick={() => goTo(index)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    aria-label={`Question ${index + 1}${isAnswered ? ', answered' : ', not answered'}${isFlagged ? ', flagged' : ''}`}
                     className={`relative h-10 rounded-[2px] text-xs font-extrabold border transition cursor-pointer ${
                       isCurrent
                         ? 'bg-[#00618B] text-white border-[#00618B]'
-                        : isExpired
-                        ? 'bg-red-50 text-red-700 border-red-300'
                         : isAnswered
-                        ? 'bg-[#00618B]/10 text-[#004D70] border-[#00618B]/40'
-                        : 'bg-slate-50 text-black border-slate-200 hover:bg-slate-100'
+                          ? 'bg-[#00618B]/10 text-[#004D70] border-[#00618B]/40'
+                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     {index + 1}
                     {isFlagged && (
-                      <Bookmark className="w-2.5 h-2.5 absolute top-0.5 right-0.5 fill-amber-500 text-amber-500" />
+                      <Bookmark className="w-2.5 h-2.5 absolute top-0.5 right-0.5 fill-amber-500 text-amber-500" aria-hidden />
                     )}
                   </button>
                 );
               })}
             </div>
-          </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-black/70 pt-3 border-t border-slate-200">
+              <Legend className="bg-[#00618B]">Current</Legend>
+              <Legend className="bg-[#00618B]/15 border border-[#00618B]">Answered</Legend>
+              <Legend className="bg-slate-100 border border-slate-300">Not answered</Legend>
+              <span className="inline-flex items-center gap-1.5">
+                <Bookmark className="w-3 h-3 fill-amber-500 text-amber-500" /> Flagged ({flaggedCount})
+              </span>
+            </div>
+          </nav>
 
           <div className="bg-white border border-slate-200 rounded-[2px] p-4 space-y-2 text-xs">
-            <p className="font-extrabold text-black uppercase tracking-wider text-[11px]">
-              Exam Integrity Controls Active
+            <p className="font-extrabold uppercase tracking-wider text-[11px] inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#00618B]" /> Integrity monitoring active
             </p>
-            <ul className="space-y-1 text-black/75">
-              <li>- Dedicated minute countdown per question ({formatSeconds(perQuestionSeconds)} each).</li>
-              <li>- Text selection, copying, and right-click menu blocked.</li>
-              <li>- Screenshot keys &amp; print screen restricted.</li>
-              <li>- Tab switching &amp; focus loss trigger integrity warnings.</li>
+            <ul className="space-y-1 text-black/70 list-disc pl-4">
+              <li>Server-timed: the clock keeps running if you leave.</li>
+              <li>
+                Leaving the tab is a strike ({Math.max(0, session.maxTabSwitches - tabSwitches)} left before{' '}
+                {flagOnly ? 'the attempt is flagged' : 'auto-submit'}).
+              </li>
+              <li>Copy, paste, screenshots and focus changes are logged.</li>
             </ul>
           </div>
         </aside>
       </main>
 
-      {/* Tab-Switch / Screenshot Integrity Blocking Modal */}
-      {tabWarningOpen && !isSubmitted && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full border-2 border-red-600 rounded-[2px] shadow-2xl overflow-hidden">
-            <div className="bg-red-600 text-white px-5 py-3.5 flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h3 className="text-sm font-extrabold uppercase tracking-wider">
-                Exam Integrity Warning ({violationCount}/{MAX_VIOLATIONS})
-              </h3>
-            </div>
-            <div className="p-5 space-y-3 text-xs text-black leading-relaxed">
-              <p className="font-bold text-red-700">
-                {securityBanner || 'Leaving the exam tab or attempting a restricted action is not allowed.'}
-              </p>
-              <p className="text-black/80">
-                Your activity has been recorded. Reaching {MAX_VIOLATIONS} violations will automatically lock
-                and submit your examination.
-              </p>
-              <div className="pt-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setTabWarningOpen(false)}
-                  className="px-4 py-2 bg-[#004D70] hover:bg-black text-white font-bold rounded-[2px] cursor-pointer"
-                >
-                  Return to Exam
-                </button>
-              </div>
+      {strikeWarning && (
+        <Modal labelledBy="strike-title" tone="danger">
+          <div className="bg-red-600 text-white px-5 py-3.5 flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <h3 id="strike-title" className="text-sm font-extrabold uppercase tracking-wider">
+              Strike {strikeWarning.count} of {session.maxTabSwitches}
+            </h3>
+          </div>
+          <div className="p-5 space-y-3 text-sm">
+            <p className="font-bold text-red-700">You left the exam tab. The server has recorded it.</p>
+            <p className="text-black/75 text-xs">
+              {flagOnly
+                ? strikeWarning.remaining > 0
+                  ? `${strikeWarning.remaining} more strike${strikeWarning.remaining === 1 ? '' : 's'} and this attempt will be flagged for review.`
+                  : 'This attempt has been flagged for review by the examination board.'
+                : strikeWarning.remaining > 0
+                  ? `${strikeWarning.remaining} more strike${strikeWarning.remaining === 1 ? '' : 's'} and your exam will be submitted automatically.`
+                  : 'One more strike will submit your exam.'}{' '}
+              The timer did not pause.
+            </p>
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setStrikeWarning(null);
+                  void enterFullscreen();
+                }}
+                className="px-4 py-2 bg-[#004D70] hover:bg-black text-white text-xs font-bold rounded-[2px] cursor-pointer"
+              >
+                Return to exam
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Submit Confirmation Modal */}
-      {showSubmitModal && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full border border-slate-200 rounded-[2px] shadow-xl overflow-hidden">
-            <div className="bg-[#004D70] text-white px-5 py-3.5 flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">Confirm Exam Submission</h3>
+      {showConfirm && (
+        <Modal labelledBy="confirm-title">
+          <div className="bg-[#004D70] text-white px-5 py-3.5">
+            <h3 id="confirm-title" className="text-sm font-extrabold">
+              Submit your exam?
+            </h3>
+          </div>
+          <div className="p-5 space-y-4 text-xs">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <Stat value={answeredCount} label="Answered" tone="text-[#00618B]" />
+              <Stat value={total - answeredCount} label="Unanswered" tone={total - answeredCount ? 'text-red-600' : ''} />
+              <Stat value={flaggedCount} label="Flagged" tone={flaggedCount ? 'text-amber-700' : ''} />
             </div>
-            <div className="p-5 space-y-4 text-xs text-black">
-              <p className="text-black/80">
-                Once submitted, your answers are finalized and cannot be modified.
+            {total - answeredCount > 0 && (
+              <p className="p-2.5 bg-amber-50 border border-amber-200 text-amber-900 font-semibold rounded-[2px]">
+                You have {total - answeredCount} unanswered question{total - answeredCount === 1 ? '' : 's'}. Unanswered
+                questions score zero.
               </p>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[2px]">
-                  <p className="text-base font-extrabold text-[#00618B]">{answeredCount}</p>
-                  <p className="text-[11px] text-black/65">Answered</p>
-                </div>
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[2px]">
-                  <p className="text-base font-extrabold text-black">{unansweredCount}</p>
-                  <p className="text-[11px] text-black/65">Unanswered</p>
-                </div>
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[2px]">
-                  <p className="text-base font-extrabold text-black">{flaggedIds.length}</p>
-                  <p className="text-[11px] text-black/65">Flagged</p>
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowSubmitModal(false)}
-                  className="px-4 py-2 border border-slate-300 font-bold text-black rounded-[2px] hover:bg-slate-50 cursor-pointer"
-                >
-                  Continue Exam
-                </button>
-                <button
-                  type="button"
-                  onClick={() => finishExam('Submitted by candidate')}
-                  className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white font-bold rounded-[2px] cursor-pointer"
-                >
-                  Submit Exam
-                </button>
-              </div>
+            )}
+            <p className="text-black/70">
+              After you submit, your answers are final and graded by the server. You still have{' '}
+              <strong className="tabular-nums">{formatClock(remaining)}</strong>.
+            </p>
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setShowConfirm(false)}
+                className="px-4 py-2 border border-slate-300 font-bold rounded-[2px] hover:bg-slate-50 cursor-pointer"
+              >
+                Keep working
+              </button>
+              <button
+                type="button"
+                onClick={() => void finalize('Submitted by the candidate.')}
+                disabled={submitting}
+                className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] disabled:opacity-60 text-white font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Submit now
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
+    </div>
+  );
+}
+
+// ---------- small presentational helpers ----------
+
+function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 px-4 text-center text-black">
+      {children}
+    </div>
+  );
+}
+
+function ExamHeader({ courseCode, title, candidate }: { courseCode: string; title: string; candidate: string }) {
+  return (
+    <header className="bg-[#004D70] text-white px-4 sm:px-8 py-3">
+      <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <img src={urLogo} alt="" className="w-9 h-9 rounded-full bg-white p-0.5 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/75 tabular-nums">
+              {courseCode} · Candidate {candidate}
+            </p>
+            <h1 className="text-sm font-extrabold truncate">{title}</h1>
+          </div>
+        </div>
+        <Link to="/dashboard" className="text-xs font-bold text-white/90 hover:underline inline-flex items-center gap-1 shrink-0">
+          <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function Rule({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <span className="text-[#00618B] mt-0.5 shrink-0">{icon}</span>
+      <span className="text-xs sm:text-sm leading-relaxed">{children}</span>
+    </li>
+  );
+}
+
+function SaveIndicator({ state }: { state: SaveState }) {
+  const map: Record<SaveState, { text: string; icon: ReactNode; cls: string }> = {
+    idle: { text: 'Autosave on', icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: 'text-white/80' },
+    saving: { text: 'Saving…', icon: <Loader2 className="w-3.5 h-3.5 animate-spin" />, cls: 'text-white/90' },
+    saved: { text: 'All answers saved', icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: 'text-emerald-200' },
+    error: { text: 'Offline, retrying…', icon: <CloudOff className="w-3.5 h-3.5" />, cls: 'text-amber-300' },
+  };
+  const { text, icon, cls } = map[state];
+  return (
+    <span className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold ${cls}`} role="status" aria-live="polite">
+      {icon}
+      {text}
+    </span>
+  );
+}
+
+function Legend({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`w-3 h-3 rounded-[2px] ${className}`} /> {children}
+    </span>
+  );
+}
+
+function Stat({ value, label, tone = '' }: { value: number; label: string; tone?: string }) {
+  return (
+    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[2px]">
+      <p className={`text-base font-extrabold tabular-nums ${tone}`}>{value}</p>
+      <p className="text-[11px] text-black/65">{label}</p>
+    </div>
+  );
+}
+
+function Modal({ labelledBy, tone, children }: { labelledBy: string; tone?: 'danger'; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        className={`bg-white max-w-md w-full rounded-[2px] shadow-2xl overflow-hidden ${tone === 'danger' ? 'border-2 border-red-600' : 'border border-slate-200'}`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

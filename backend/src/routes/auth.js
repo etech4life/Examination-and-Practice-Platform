@@ -10,6 +10,7 @@ import { requestOTP, verifyOTP } from '../services/otpService.js';
 import crypto from 'node:crypto';
 import { hashPassword } from '../utils/password.js';
 import { assertPasswordPolicy } from '../utils/passwordPolicy.js';
+import { assertNotLocked, clearFailedLogins, recordFailedLogin, LOCK_MINUTES } from '../utils/loginGuard.js';
 
 const router = express.Router();
 
@@ -103,11 +104,19 @@ router.post(
       throw new ApiError(403, 'Staff accounts must sign in with their email and a one-time code.');
     }
 
+    assertNotLocked(student);
     const password = String(req.body.password);
     if (!student.verifyPassword || !student.verifyPassword(password)) {
-      throw new ApiError(401, 'Incorrect registration number or PIN.');
+      const remaining = await recordFailedLogin(student);
+      throw new ApiError(
+        401,
+        remaining > 0
+          ? `Incorrect registration number or PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} left before the account is locked.`
+          : `Incorrect registration number or PIN. The account is now locked for ${LOCK_MINUTES} minutes.`
+      );
     }
 
+    clearFailedLogins(student);
     student.tokenVersion += 1;
     student.lastLoginAt = new Date();
     await student.save();
@@ -148,11 +157,17 @@ router.post(
     if (!staff) {
       throw new ApiError(401, 'Invalid email or password.');
     }
+    assertNotLocked(staff);
     if (!staff.verifyPassword || !staff.verifyPassword(password)) {
+      await recordFailedLogin(staff);
       throw new ApiError(401, 'Invalid email or password.');
     }
     if (staff.enrollmentStatus !== 'active') {
       throw new ApiError(403, 'Staff account is not active.');
+    }
+    if (staff.failedLoginAttempts) {
+      clearFailedLogins(staff);
+      await staff.save();
     }
 
     await requestOTP(staff.registrationNumber, staff.email, staff.fullName, 'staff-login');
@@ -363,6 +378,7 @@ router.post(
 
     student.passwordHash = hashPassword(newPassword);
     student.tokenVersion += 1;
+    clearFailedLogins(student);
     await student.save();
     res.json({ message: 'Password updated. Sign in with your registration number and new password.' });
   })

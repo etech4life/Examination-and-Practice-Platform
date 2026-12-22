@@ -1,15 +1,40 @@
 import apiClient from './api';
 
-export interface CourseItem {
-  _id?: string;
-  id?: string;
+export interface ModuleAssessment {
+  id: string;
+  title: string;
+  mode: 'practice' | 'mock' | 'exam';
+  durationMinutes: number;
+  questionCount: number;
+  hintsAllowed: boolean;
+}
+
+export interface ModuleItem {
+  id: string;
   code: string;
   title: string;
-  department?: string;
-  yearOfStudy?: number;
-  level?: string;
-  assessmentsCount?: number;
-  completedCount?: number;
+  description?: string;
+  credits?: number;
+  semester?: string;
+  topics: Array<{ key: string; title: string }>;
+  questionCount: number;
+  assessments: ModuleAssessment[];
+  attempts: number;
+  average: number;
+  best: number;
+}
+
+/** What the "start exam" briefing shows, for a past paper or a module track. */
+export interface ExamLaunch {
+  kind: 'paper' | 'assessment';
+  id: string;
+  courseCode: string;
+  courseTitle: string;
+  examTitle: string;
+  durationMinutes: number;
+  questionCount: number;
+  mode?: 'practice' | 'mock' | 'exam';
+  hintsAllowed?: boolean;
 }
 
 export interface PendingExamItem {
@@ -91,13 +116,24 @@ export interface EligibilityCheck {
   met: boolean;
 }
 
+export interface CertificateMetrics {
+  gradedAttempts: number;
+  averagePercentage: number;
+  bestPercentage: number;
+  passRate: number;
+  studyMinutes: number;
+}
+
 export interface CertificateEligibility {
   isEligible: boolean;
   completionRate: number;
   averageScore: number;
   requiredScore: number;
+  /** Evidence printed on the certificate: frozen at issue time once issued. */
+  metrics: CertificateMetrics;
   verificationCode?: string;
   issuedAt?: string;
+  expiresAt?: string;
   academicYear?: string;
   alreadyIssued?: boolean;
   checks: EligibilityCheck[];
@@ -130,15 +166,6 @@ export interface AttemptReview {
 }
 
 // ---- Backend response shapes (see backend/src/routes) ----
-interface BackendCourse {
-  id?: string;
-  _id?: string;
-  code: string;
-  title: string;
-  yearOfStudy?: number;
-  assessments?: unknown[];
-  attempts?: number;
-}
 
 interface BackendAttempt {
   id: string;
@@ -173,8 +200,8 @@ interface BackendEligibility {
   eligible?: boolean;
   alreadyIssued?: boolean;
   checks?: EligibilityCheck[];
-  metrics?: { averagePercentage?: number };
-  credential?: { code?: string; issuedAt?: string } | null;
+  metrics?: Partial<CertificateMetrics>;
+  credential?: { code?: string; issuedAt?: string; expiresAt?: string; evidence?: Partial<CertificateMetrics> } | null;
 }
 
 function readinessLevel(attempts: number, average: number): string {
@@ -185,18 +212,18 @@ function readinessLevel(attempts: number, average: number): string {
 }
 
 export const studentService = {
-  async getCourses(): Promise<CourseItem[]> {
+  // GET /courses: the modules of the student's registered programme and year,
+  // each with its published practice / mock / exam tracks.
+  async getModules(): Promise<ModuleItem[]> {
     const response = await apiClient.get('/courses');
-    const courses: BackendCourse[] = Array.isArray(response.data)
-      ? response.data
-      : response.data?.courses || response.data?.data || [];
+    const courses: ModuleItem[] = response.data?.courses || [];
     return courses.map((course) => ({
-      id: course.id || course._id,
-      code: course.code,
-      title: course.title,
-      yearOfStudy: course.yearOfStudy,
-      assessmentsCount: course.assessments?.length ?? 0,
-      completedCount: course.attempts ?? 0,
+      ...course,
+      topics: course.topics || [],
+      assessments: course.assessments || [],
+      attempts: course.attempts ?? 0,
+      average: course.average ?? 0,
+      best: course.best ?? 0,
     }));
   },
 
@@ -274,7 +301,16 @@ export const studentService = {
     if (!data) return null;
     const checks = data.checks || [];
     const averageTarget = checks.find((check) => check.key === 'averagePercentage')?.target;
+    const evidence = { ...data.metrics, ...(data.credential?.evidence || {}) };
     return {
+      metrics: {
+        gradedAttempts: evidence.gradedAttempts ?? 0,
+        averagePercentage: evidence.averagePercentage ?? 0,
+        bestPercentage: evidence.bestPercentage ?? 0,
+        passRate: evidence.passRate ?? 0,
+        studyMinutes: evidence.studyMinutes ?? 0,
+      },
+      expiresAt: data.credential?.expiresAt,
       isEligible: Boolean(data.eligible),
       completionRate: checks.length
         ? Math.round((checks.filter((check) => check.met).length / checks.length) * 100)

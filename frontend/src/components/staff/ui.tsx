@@ -1,0 +1,299 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, Info, RefreshCw, X, type LucideIcon } from 'lucide-react';
+
+// Shared building blocks for the staff console, so every panel has the same
+// cards, notices, empty states, form fields and dialogs.
+
+export const inputClass =
+  'w-full px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#004D70] focus:ring-2 focus:ring-[#004D70]/15 disabled:bg-slate-100 disabled:text-slate-500 transition-colors';
+
+export const primaryButton =
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-[#004D70] hover:bg-[#003852] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer';
+
+export const secondaryButton =
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-bold transition-colors cursor-pointer';
+
+export const dangerButton =
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 disabled:bg-slate-300 text-white text-xs font-bold transition-colors cursor-pointer';
+
+export function Card({
+  title,
+  subtitle,
+  icon: Icon,
+  actions,
+  children,
+  className = '',
+  bodyClassName = 'p-4 sm:p-5',
+}: {
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  icon?: LucideIcon;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={`bg-white border border-slate-200 rounded-md shadow-xs ${className}`}>
+      {(title || actions) && (
+        <header className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            {Icon && <Icon className="w-4 h-4 text-[#004D70] shrink-0" />}
+            <div className="min-w-0">
+              {title && <h3 className="text-sm font-bold text-slate-900 truncate">{title}</h3>}
+              {subtitle && <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>}
+            </div>
+          </div>
+          {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+        </header>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </section>
+  );
+}
+
+export function Notice({
+  tone = 'info',
+  children,
+  onRetry,
+  onDismiss,
+}: {
+  tone?: 'info' | 'success' | 'warning' | 'error';
+  children: ReactNode;
+  onRetry?: () => void;
+  onDismiss?: () => void;
+}) {
+  const styles = {
+    info: 'bg-sky-50 border-sky-200 border-l-[#00618B] text-sky-900',
+    success: 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-900',
+    warning: 'bg-amber-50 border-amber-200 border-l-amber-500 text-amber-900',
+    error: 'bg-red-50 border-red-200 border-l-red-600 text-red-800',
+  }[tone];
+  const Icon = tone === 'success' ? CheckCircle2 : tone === 'info' ? Info : AlertTriangle;
+  return (
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`flex items-start gap-2.5 border border-l-4 rounded-md px-3.5 py-2.5 text-xs ${styles}`}>
+      <Icon className="w-4 h-4 shrink-0 mt-px" />
+      <div className="flex-1 min-w-0 leading-relaxed">{children}</div>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="shrink-0 inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline cursor-pointer">
+          <RefreshCw className="w-3 h-3" /> Retry
+        </button>
+      )}
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="shrink-0 opacity-60 hover:opacity-100 cursor-pointer">
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Spinner({ label = 'Loading...' }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500" role="status">
+      <span className="w-4 h-4 border-2 border-slate-300 border-t-[#004D70] rounded-full animate-spin" />
+      {label}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center text-center py-10 px-4">
+      <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+        <Icon className="w-5 h-5 text-slate-400" />
+      </div>
+      <p className="text-sm font-bold text-slate-800">{title}</p>
+      {children && <p className="text-xs text-slate-500 mt-1 max-w-sm leading-relaxed">{children}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function Badge({
+  tone = 'slate',
+  children,
+}: {
+  tone?: 'slate' | 'green' | 'amber' | 'red' | 'blue' | 'violet';
+  children: ReactNode;
+}) {
+  const styles = {
+    slate: 'bg-slate-100 text-slate-600 border-slate-200',
+    green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    amber: 'bg-amber-50 text-amber-800 border-amber-200',
+    red: 'bg-red-50 text-red-700 border-red-200',
+    blue: 'bg-sky-50 text-[#004D70] border-sky-200',
+    violet: 'bg-violet-50 text-violet-700 border-violet-200',
+  }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${styles}`}>
+      {children}
+    </span>
+  );
+}
+
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: ReactNode;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={htmlFor} className="block text-xs font-bold text-slate-700">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="text-[11px] font-semibold text-red-600">{error}</p>
+      ) : hint ? (
+        <p className="text-[11px] text-slate-500">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  description,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="text-xs font-bold text-slate-800">{label}</p>
+        {description && <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{description}</p>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative shrink-0 w-10 h-[22px] rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+          checked ? 'bg-[#004D70]' : 'bg-slate-300'
+        }`}
+      >
+        <span
+          className={`absolute top-[3px] left-[3px] w-4 h-4 bg-white rounded-full shadow transition-transform ${
+            checked ? 'translate-x-[18px]' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  size = 'md',
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    dialogRef.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const width = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' }[size];
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-6 bg-slate-900/50 overflow-y-auto" onMouseDown={onClose}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(event) => event.stopPropagation()}
+        className={`w-full ${width} bg-white rounded-md shadow-xl my-auto`}
+      >
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-extrabold text-slate-900">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-5 max-h-[70vh] overflow-y-auto">{children}</div>
+        {footer && <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 rounded-b-md flex justify-end gap-2 flex-wrap">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function StatTile({
+  icon: Icon,
+  label,
+  value,
+  sub,
+  tone = 'text-[#004D70] bg-[#004D70]/10',
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: string;
+}) {
+  return (
+    <div className="bg-white border border-slate-200 rounded-md p-4 flex items-start gap-3 shadow-xs">
+      <div className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${tone}`}>
+        <Icon className="w-[18px] h-[18px]" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">{label}</p>
+        <p className="text-2xl font-extrabold text-slate-900 leading-tight tabular-nums">{value}</p>
+        {sub && <p className="text-[11px] text-slate-500 truncate">{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function ScoreBar({ value, passMark = 50 }: { value: number; passMark?: number }) {
+  const color = value >= 70 ? 'bg-emerald-500' : value >= passMark ? 'bg-[#00618B]' : 'bg-amber-500';
+  return (
+    <div className="relative h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+      {value > 0 && <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, value)}%` }} />}
+      <span className="absolute top-0 bottom-0 w-px bg-slate-400/70" style={{ left: `${passMark}%` }} aria-hidden="true" />
+    </div>
+  );
+}

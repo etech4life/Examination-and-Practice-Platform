@@ -28,8 +28,14 @@ import {
   GraduationCap,
   IdCard,
   Info,
+  Lightbulb,
+  Timer,
+  CircleDashed,
+  BadgeCheck,
+  Copy,
+  type LucideIcon,
 } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
+import CertificateDocument from '@/components/certificate/CertificateDocument';
 import { authService } from '@/services/authService';
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
 import { getPasswordValidationError } from '@/utils/passwordValidation';
@@ -42,8 +48,64 @@ import {
   type CertificateEligibility,
   type AttemptReview,
   type ReviewQuestion,
+  type ModuleItem,
+  type ExamLaunch,
 } from '@/services/studentService';
+import { examService, type ExamSessionData } from '@/services/examService';
 import type { Student } from '@/types';
+
+const MODE_META: Record<string, { label: string; blurb: string; className: string; icon: LucideIcon }> = {
+  practice: {
+    label: 'Practice',
+    blurb: 'AI hints on, instant worked solutions',
+    className: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    icon: Lightbulb,
+  },
+  mock: {
+    label: 'Mock',
+    blurb: 'Timed, no hints, full integrity monitoring',
+    className: 'bg-amber-50 border-amber-200 text-amber-900',
+    icon: Timer,
+  },
+  exam: {
+    label: 'Final simulation',
+    blurb: 'Full-length, exam-hall conditions',
+    className: 'bg-[#004D70]/10 border-[#004D70]/30 text-[#004D70]',
+    icon: GraduationCap,
+  },
+};
+
+const TRACK_ORDER = ['practice', 'mock', 'exam'];
+
+// Readiness from the module's best graded attempt (pass mark 50%, ready at 70%).
+function moduleReadiness(module: ModuleItem): { label: string; className: string; icon: LucideIcon } {
+  if (!module.attempts) return { label: 'Not started', className: 'bg-slate-50 border-slate-200 text-slate-600', icon: CircleDashed };
+  if (module.best >= 70) return { label: 'Exam ready', className: 'bg-green-50 border-green-200 text-green-800', icon: CheckCircle2 };
+  if (module.best >= 50) return { label: 'On track', className: 'bg-sky-50 border-sky-200 text-[#004D70]', icon: TrendingUp };
+  return { label: 'Needs practice', className: 'bg-amber-50 border-amber-200 text-amber-900', icon: Target };
+}
+
+// Suggested next track: build understanding first, then test under exam conditions.
+function recommendedMode(module: ModuleItem): string {
+  const available = new Set(module.assessments.map((a) => a.mode));
+  const wanted = !module.attempts || module.best < 50 ? 'practice' : module.best < 70 ? 'mock' : 'exam';
+  if (available.has(wanted)) return wanted;
+  return TRACK_ORDER.find((mode) => available.has(mode as ModuleItem['assessments'][number]['mode'])) || '';
+}
+
+function paperToLaunch(exam: PendingExamItem): ExamLaunch {
+  return {
+    kind: 'paper',
+    id: exam.slug || exam.id,
+    courseCode: exam.courseCode,
+    courseTitle: exam.courseTitle,
+    examTitle: exam.examTitle,
+    durationMinutes: exam.durationMinutes,
+    questionCount: exam.questionCount,
+    mode: 'practice',
+    hintsAllowed: true,
+  };
+}
 
 // ---- Formatting helpers for backend values (ISO dates, minutes, statuses) ----
 function formatDate(iso?: string, withTime = false): string {
@@ -90,7 +152,7 @@ export default function StudentDashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const tabRoutes = ['remaining', 'done', 'certificates', 'profile'] as const;
+  const tabRoutes = ['modules', 'remaining', 'done', 'certificates', 'profile'] as const;
   const pathSegment = location.pathname.replace(/\/+$/, '').split('/').pop() || '';
   const queryTab = searchParams.get('tab');
   const activeTab = tabRoutes.includes(pathSegment as (typeof tabRoutes)[number])
@@ -105,7 +167,11 @@ export default function StudentDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedExamBrief, setSelectedExamBrief] = useState<PendingExamItem | null>(null);
+  const [selectedExamBrief, setSelectedExamBrief] = useState<ExamLaunch | null>(null);
+  const [modules, setModules] = useState<ModuleItem[]>([]);
+  const [moduleQuery, setModuleQuery] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [activeSession, setActiveSession] = useState<ExamSessionData | null>(null);
   const [selectedReviewExam, setSelectedReviewExam] = useState<CompletedExamItem | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(
@@ -200,13 +266,18 @@ export default function StudentDashboard() {
           return;
         }
 
-        const [papersRes, analyticsRes, certRes] = await Promise.allSettled([
+        const [papersRes, analyticsRes, certRes, modulesRes, activeRes] = await Promise.allSettled([
           studentService.getPastPapers(),
           studentService.getAnalytics(),
           studentService.getCertificateEligibility(),
+          studentService.getModules(),
+          examService.getActive(),
         ]);
 
         if (!isMounted) return;
+
+        if (modulesRes.status === 'fulfilled') setModules(modulesRes.value);
+        if (activeRes.status === 'fulfilled') setActiveSession(activeRes.value);
 
         if (papersRes.status === 'fulfilled') {
           setPendingExams(
@@ -315,6 +386,33 @@ export default function StudentDashboard() {
     }
   };
 
+  // Print only the certificate, on A4 landscape with no margins.
+  const printCertificate = () => {
+    const pageStyle = document.createElement('style');
+    pageStyle.textContent = '@page { size: A4 landscape; margin: 0; }';
+    document.head.appendChild(pageStyle);
+    document.body.classList.add('printing-certificate');
+    const cleanup = () => {
+      document.body.classList.remove('printing-certificate');
+      pageStyle.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+  };
+
+  const copyVerificationLink = async () => {
+    if (!certificate?.verificationCode) return;
+    const url = `${window.location.origin}/verify/${certificate.verificationCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      setCredentialMessage({ type: 'success', text: `Verification link: ${url}` });
+    }
+  };
+
   const handleSignOutEverywhere = async () => {
     setSigningOut(true);
     try {
@@ -398,6 +496,33 @@ export default function StudentDashboard() {
   const averageScore = analytics?.averageScore ?? analytics?.stats?.averageScore ?? 0;
   const isCertEligible = certificate?.isEligible ?? false;
 
+  const filteredModules = modules.filter((module) => {
+    const q = moduleQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [module.code, module.title, module.description || '', ...module.topics.map((t) => t.title)]
+      .some((text) => text.toLowerCase().includes(q));
+  });
+
+  // The same topic can arrive twice (once from a past paper, once from the
+  // module bank). Merge by module + title, weighting by questions graded.
+  const focusTopics = (() => {
+    const merged = new Map<string, { courseCode: string; title: string; questions: number; weighted: number }>();
+    for (const topic of analytics?.weakTopics || []) {
+      const key = `${topic.courseCode}|${topic.title.trim().toLowerCase()}`;
+      const row = merged.get(key) || { courseCode: topic.courseCode, title: topic.title, questions: 0, weighted: 0 };
+      row.questions += topic.questions;
+      row.weighted += topic.percentage * topic.questions;
+      merged.set(key, row);
+    }
+    return [...merged.values()]
+      .map((row) => ({
+        ...row,
+        percentage: row.questions ? Math.round((row.weighted / row.questions) * 10) / 10 : 0,
+      }))
+      .sort((a, b) => a.percentage - b.percentage)
+      .slice(0, 4);
+  })();
+
   const filteredRemaining = pendingExams.filter((item) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
@@ -456,11 +581,18 @@ export default function StudentDashboard() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => switchTab('remaining')}
+              onClick={() => switchTab('modules')}
               className="px-4 py-2 text-xs font-bold bg-[#00618B] hover:bg-[#004D70] text-white rounded-[2px] transition-colors cursor-pointer inline-flex items-center gap-2"
             >
-              <span>Browse Past Paper Exams</span>
+              <span>My Modules</span>
               <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('remaining')}
+              className="px-4 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-black rounded-[2px] transition-colors cursor-pointer"
+            >
+              Past Papers
             </button>
             <button
               type="button"
@@ -480,6 +612,35 @@ export default function StudentDashboard() {
             {dataError}
           </div>
         )}
+        {activeSession && (
+          <div
+            role="status"
+            className="p-4 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-amber-950">
+                  {activeSession.begun ? 'You have an exam in progress' : 'You opened an exam but have not started it'}
+                </p>
+                <p className="text-xs text-amber-900/80 break-words">
+                  {activeSession.theme.course.code} · {activeSession.theme.assessment.title} ·{' '}
+                  {activeSession.answeredCount}/{activeSession.totalQuestions} answered
+                  {activeSession.begun &&
+                    ` · about ${Math.max(1, Math.ceil(activeSession.remainingSeconds / 60))} min left on the server clock`}
+                </p>
+              </div>
+            </div>
+            <Link
+              to={`/exam/session/${activeSession.id}`}
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-[2px] shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+            >
+              {activeSession.begun ? 'Resume exam' : 'Open exam'}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
+
         {!isActiveStudent && (
           <div className="p-4 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-[2px]">
             Your enrollment status is {enrollmentStyle.label.toLowerCase()}. Past paper exams are only available to
@@ -491,6 +652,7 @@ export default function StudentDashboard() {
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-slate-200 lg:hidden">
           {[
             { id: 'overview', label: 'Dashboard' },
+            { id: 'modules', label: `Modules (${modules.length})` },
             { id: 'remaining', label: `Past Papers (${pastPaperCount})` },
             { id: 'done', label: `Done (${doneCount})` },
             { id: 'certificates', label: 'Certificates' },
@@ -516,16 +678,22 @@ export default function StudentDashboard() {
           <div className="space-y-5">
             {/* 4 Key Institutional Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5">
+              <button
+                type="button"
+                onClick={() => switchTab('modules')}
+                className="text-left bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer"
+              >
                 <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
-                  <span>Past Paper Exams</span>
-                  <FileText className="w-3.5 h-3.5 text-[#00618B]" />
+                  <span>Registered Modules</span>
+                  <BookOpen className="w-3.5 h-3.5 text-[#00618B]" />
                 </div>
                 <p className="text-xl font-extrabold text-black leading-tight">
-                  {isLoading ? '...' : pastPaperCount}
+                  {isLoading ? '...' : modules.length}
                 </p>
-                <p className="text-[11px] text-black/60">Available for Year {activeYear}</p>
-              </div>
+                <p className="text-[11px] text-black/60">
+                  Year {activeYear} · {pastPaperCount} past paper{pastPaperCount === 1 ? '' : 's'}
+                </p>
+              </button>
 
               <div className="bg-white border border-slate-200 border-l-4 border-l-[#004D70] px-4 py-3 rounded-[2px] space-y-0.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
@@ -543,7 +711,7 @@ export default function StudentDashboard() {
               <div className="bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
                   <span>Average Score</span>
-                  <BookOpen className="w-3.5 h-3.5 text-[#00618B]" />
+                  <TrendingUp className="w-3.5 h-3.5 text-[#00618B]" />
                 </div>
                 <p className="text-xl font-extrabold text-black leading-tight">
                   {isLoading ? '...' : `${averageScore}%`}
@@ -579,86 +747,173 @@ export default function StudentDashboard() {
             </div>
 
             {/* Two-Column Overview Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left 7 Columns: Past Paper Exams filtered by active student year */}
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-[2px] flex flex-col">
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-black">
-                      Past Paper Exams — Year {activeYear}
-                    </h2>
-                    <p className="text-xs text-black/60">
-                      Timed computer-based past examination papers for your study level
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => switchTab('remaining')}
-                    className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
-                  >
-                    View all
-                  </button>
-                </div>
-
-                <div className="p-5 flex-1">
-                  {isLoading ? (
-                    <div className="py-10 text-center text-xs text-black/60">
-                      Loading past paper exams for Year {activeYear}...
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left 7 columns: what to practise next */}
+              <div className="lg:col-span-7 space-y-6 min-w-0">
+                {/* Registered modules with one-click tracks */}
+                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-modules">
+                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 id="ov-modules" className="text-base font-extrabold text-black">
+                        Continue with your modules
+                      </h2>
+                      <p className="text-xs text-black/60">
+                        Your Year {activeYear} study plan. Start with Practice, then test yourself in a Mock.
+                      </p>
                     </div>
-                  ) : pendingExams.length > 0 ? (
-                    <div className="divide-y divide-slate-200">
-                      {pendingExams.slice(0, 4).map((exam) => (
-                        <div
-                          key={exam.id}
-                          className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
-                                {exam.courseCode}
-                              </span>
-                              <span className="text-xs font-semibold text-black/60">
-                                {exam.courseTitle} - Year {exam.yearOfStudy || activeYear}
-                              </span>
-                            </div>
-                            <h3 className="text-sm font-bold text-black">{exam.examTitle}</h3>
-                            <p className="text-xs text-black/60">
-                              {exam.questionCount} Questions · {exam.durationMinutes} Minutes Countdown
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => setSelectedExamBrief(exam)}
-                            className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] transition-colors cursor-pointer shrink-0 self-start sm:self-center"
-                          >
-                            Start Exam &gt;
-                          </button>
-                        </div>
-                      ))}
+                    <button
+                      type="button"
+                      onClick={() => switchTab('modules')}
+                      className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
+                    >
+                      All modules
+                    </button>
+                  </div>
+                  {isLoading ? (
+                    <div className="py-10 text-center text-xs text-black/60">Loading your modules…</div>
+                  ) : modules.length === 0 ? (
+                    <div className="py-10 text-center space-y-2 px-5">
+                      <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-sm font-bold text-black">No modules registered for Year {activeYear} yet</p>
                     </div>
                   ) : (
-                    <div className="py-10 text-center space-y-2">
+                    <ul className="divide-y divide-slate-100">
+                      {modules.slice(0, 4).map((module) => {
+                        const practice = module.assessments.find((a) => a.mode === 'practice');
+                        const mock = module.assessments.find((a) => a.mode === 'mock');
+                        const launch = (a: NonNullable<typeof practice>) =>
+                          setSelectedExamBrief({
+                            kind: 'assessment',
+                            id: a.id,
+                            courseCode: module.code,
+                            courseTitle: module.title,
+                            examTitle: a.title,
+                            durationMinutes: a.durationMinutes,
+                            questionCount: a.questionCount,
+                            mode: a.mode,
+                            hintsAllowed: a.hintsAllowed || a.mode === 'practice',
+                          });
+                        return (
+                          <li key={module.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
+                                  {module.code}
+                                </span>
+                                <h3 className="text-sm font-bold text-black truncate">{module.title}</h3>
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                <div className="h-1.5 flex-1 max-w-[180px] bg-slate-100 rounded-full overflow-hidden">
+                                  {module.best > 0 && (
+                                    <div
+                                      className={`h-full rounded-full ${module.best >= 50 ? 'bg-green-600' : 'bg-amber-500'}`}
+                                      style={{ width: `${Math.min(100, module.best)}%` }}
+                                    />
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-black/60 tabular-nums">
+                                  {module.attempts
+                                    ? `Best ${module.best}% · ${module.attempts} attempt${module.attempts === 1 ? '' : 's'}`
+                                    : 'Not attempted yet'}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 shrink-0">
+                              {practice && (
+                                <button
+                                  type="button"
+                                  disabled={!isActiveStudent}
+                                  onClick={() => launch(practice)}
+                                  className="px-3 py-1.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-[11px] font-bold rounded-[2px] cursor-pointer"
+                                >
+                                  Practice
+                                </button>
+                              )}
+                              {mock && (
+                                <button
+                                  type="button"
+                                  disabled={!isActiveStudent}
+                                  onClick={() => launch(mock)}
+                                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-[11px] font-bold rounded-[2px] cursor-pointer"
+                                >
+                                  Mock
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                {/* Past papers */}
+                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-papers">
+                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 id="ov-papers" className="text-base font-extrabold text-black">
+                        Past Paper Exams — Year {activeYear}
+                      </h2>
+                      <p className="text-xs text-black/60">Verified papers, attempted exactly as originally set</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchTab('remaining')}
+                      className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
+                    >
+                      View all
+                    </button>
+                  </div>
+                  {isLoading ? (
+                    <div className="py-10 text-center text-xs text-black/60">Loading past papers…</div>
+                  ) : pendingExams.length > 0 ? (
+                    <ul className="divide-y divide-slate-100">
+                      {pendingExams.slice(0, 3).map((exam) => (
+                        <li key={exam.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <span className="w-9 h-9 rounded-[2px] bg-[#00618B]/10 text-[#00618B] flex items-center justify-center shrink-0">
+                              <FileText className="w-4 h-4" />
+                            </span>
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-[11px] font-bold text-black/55 uppercase tracking-wide">
+                                {exam.courseCode} · {exam.courseTitle}
+                              </p>
+                              <h3 className="text-sm font-bold text-black">{exam.examTitle}</h3>
+                              <p className="text-[11px] text-black/60 inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" /> {exam.durationMinutes} min · {exam.questionCount} questions
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!isActiveStudent}
+                            onClick={() => setSelectedExamBrief(paperToLaunch(exam))}
+                            className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-xs font-bold rounded-[2px] transition-colors cursor-pointer shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+                          >
+                            Start <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="py-10 text-center space-y-2 px-5">
                       <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-sm font-bold text-black">
-                        No Past Paper Exams Found for Year {activeYear}
-                      </p>
+                      <p className="text-sm font-bold text-black">No past papers for Year {activeYear} yet</p>
                       <p className="text-xs text-black/60 max-w-sm mx-auto">
-                        Past paper exams assigned to your registered study year and department will appear here once published.
+                        Verified papers for your programme appear here once published.
                       </p>
                     </div>
                   )}
-                </div>
+                </section>
               </div>
 
-              {/* Right 5 Columns: Done Exams & Quick Actions */}
-              <div className="lg:col-span-5 space-y-6">
-                {/* Done Exams Summary Card */}
-                <div className="bg-white border border-slate-200 rounded-[2px]">
+              {/* Right 5 columns: results and focus */}
+              <div className="lg:col-span-5 space-y-6 min-w-0">
+                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-done">
                   <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                     <div>
-                      <h2 className="text-base font-extrabold text-black">Done Exams</h2>
-                      <p className="text-xs text-black/60">Recent completed tests</p>
+                      <h2 id="ov-done" className="text-base font-extrabold text-black">Recent results</h2>
+                      <p className="text-xs text-black/60">Your latest graded attempts</p>
                     </div>
                     <button
                       type="button"
@@ -668,83 +923,104 @@ export default function StudentDashboard() {
                       View history
                     </button>
                   </div>
-
-                  <div className="p-5">
-                    {isLoading ? (
-                      <div className="py-8 text-center text-xs text-black/60">
-                        Checking completed exam records...
-                      </div>
-                    ) : completedExams.length > 0 ? (
-                      <div className="divide-y divide-slate-200">
-                        {completedExams.slice(0, 3).map((item) => (
-                          <div key={item.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-bold text-black">{item.examTitle}</p>
-                              <p className="text-[11px] text-black/60">
-                                {item.courseCode} · {formatDate(item.completedAt)}
-                              </p>
-                            </div>
-                            <div className="text-right">
-                              <span
-                                className={`text-sm font-extrabold block ${
-                                  item.passed === false ? 'text-red-600' : 'text-[#00618B]'
-                                }`}
-                              >
-                                {item.percentage}%
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => openReview(item)}
-                                className="text-[11px] font-semibold text-black hover:underline cursor-pointer"
-                              >
-                                Review
-                              </button>
-                            </div>
+                  {isLoading ? (
+                    <div className="py-8 text-center text-xs text-black/60">Checking completed exam records…</div>
+                  ) : completedExams.length > 0 ? (
+                    <ul className="divide-y divide-slate-100">
+                      {completedExams.slice(0, 4).map((item) => (
+                        <li key={item.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-black truncate">{item.examTitle}</p>
+                            <p className="text-[11px] text-black/55">
+                              {item.courseCode} · {formatDate(item.completedAt)}
+                              {item.autoSubmitted && ' · auto-submitted'}
+                            </p>
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="py-8 text-center space-y-2">
-                        <CheckCircle2 className="w-7 h-7 text-slate-300 mx-auto" />
-                        <p className="text-xs font-bold text-black">No Completed Exams Yet</p>
-                        <p className="text-[11px] text-black/60">
-                          Your scores and worked solutions will appear here after you submit an exam.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Focus areas: weakest topics from GET /analytics/overview */}
-                {!isLoading && (analytics?.weakTopics?.length ?? 0) > 0 && (
-                  <div className="bg-white border border-slate-200 rounded-[2px]">
-                    <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-                      <Target className="w-4 h-4 text-[#00618B]" />
-                      <div>
-                        <h2 className="text-base font-extrabold text-black">Focus Areas</h2>
-                        <p className="text-xs text-black/60">Topics where your graded answers score lowest</p>
-                      </div>
-                    </div>
-                    <ul className="p-5 space-y-3">
-                      {analytics!.weakTopics!.map((topic) => (
-                        <li key={`${topic.courseCode}-${topic.title}`} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-black truncate">{topic.title}</span>
-                            <span className="font-bold text-red-600 tabular-nums shrink-0">{topic.percentage}%</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`min-w-[52px] text-center px-2 py-1 border text-xs font-extrabold tabular-nums rounded-[2px] ${
+                                item.passed
+                                  ? 'bg-green-50 border-green-200 text-green-800'
+                                  : 'bg-red-50 border-red-200 text-red-700'
+                              }`}
+                              title={item.passed ? 'Passed' : 'Below pass mark'}
+                            >
+                              {item.percentage}%
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openReview(item)}
+                              className="px-2.5 py-1 border border-slate-300 hover:bg-slate-50 text-[11px] font-bold rounded-[2px] cursor-pointer"
+                            >
+                              Review
+                            </button>
                           </div>
-                          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-red-500 rounded-full"
-                              style={{ width: `${Math.max(4, Math.min(100, topic.percentage))}%` }}
-                            />
-                          </div>
-                          <p className="text-[11px] text-black/55">
-                            {topic.courseCode} · {topic.questions} question{topic.questions === 1 ? '' : 's'} answered
-                          </p>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  ) : (
+                    <div className="py-8 text-center space-y-2 px-5">
+                      <CheckCircle2 className="w-7 h-7 text-slate-300 mx-auto" />
+                      <p className="text-xs font-bold text-black">No results yet</p>
+                      <p className="text-[11px] text-black/60">Scores and worked solutions appear here after you submit.</p>
+                    </div>
+                  )}
+                </section>
+
+                {/* Focus areas: weakest topics, merged across papers and module banks */}
+                {!isLoading && focusTopics.length > 0 && (
+                  <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-focus">
+                    <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Target className="w-4 h-4 text-[#00618B]" />
+                        <div>
+                          <h2 id="ov-focus" className="text-base font-extrabold text-black">Focus areas</h2>
+                          <p className="text-xs text-black/60">Your weakest topics. Revise these first.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <ul className="p-5 space-y-4">
+                      {focusTopics.map((topic) => {
+                        const tone =
+                          topic.percentage >= 50 ? 'bg-amber-500' : 'bg-red-500';
+                        return (
+                          <li key={`${topic.courseCode}-${topic.title}`} className="space-y-1.5">
+                            <div className="flex items-baseline justify-between gap-2 text-xs">
+                              <span className="font-bold text-black truncate">{topic.title}</span>
+                              <span
+                                className={`font-bold tabular-nums shrink-0 ${
+                                  topic.percentage >= 50 ? 'text-amber-700' : 'text-red-600'
+                                }`}
+                              >
+                                {topic.percentage}%
+                              </span>
+                            </div>
+                            <div className="relative h-1.5 bg-slate-100 rounded-full">
+                              {topic.percentage > 0 && (
+                                <div
+                                  className={`absolute inset-y-0 left-0 rounded-full ${tone}`}
+                                  style={{ width: `${Math.min(100, topic.percentage)}%` }}
+                                />
+                              )}
+                              <div className="absolute -top-0.5 -bottom-0.5 left-1/2 w-px bg-slate-400" aria-hidden />
+                            </div>
+                            <p className="text-[11px] text-black/55">
+                              {topic.courseCode} · {topic.questions} question{topic.questions === 1 ? '' : 's'} graded
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="px-5 pb-5">
+                      <button
+                        type="button"
+                        onClick={() => switchTab('modules')}
+                        className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-[2px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        Practise these topics <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </section>
                 )}
 
                 {/* Academic Integrity & Guidelines Reminder */}
@@ -754,7 +1030,8 @@ export default function StudentDashboard() {
                     <span>Examination Readiness Rules</span>
                   </div>
                   <p className="text-xs text-black/70 leading-relaxed">
-                    Every practice session runs on a server-synchronized countdown timer with automatic answer saving and integrity checks.
+                    Every session runs on a server-timed countdown with automatic answer saving. Leaving the exam tab
+                    counts as a strike.
                   </p>
                   <Link
                     to="/guidelines"
@@ -766,6 +1043,217 @@ export default function StudentDashboard() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* MY MODULES TAB: GET /courses, filtered by the server to the student's programme and year */}
+        {activeTab === 'modules' && (
+          <div className="space-y-5">
+            {/* Toolbar: summary + search */}
+            <div className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-lg font-extrabold text-black">My Registered Modules</h2>
+                <p className="text-xs text-black/60">
+                  {student?.program || 'Your programme'} · Year {activeYear} · {modules.length} module
+                  {modules.length === 1 ? '' : 's'} from the UR registry
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <ol className="hidden lg:flex items-center gap-1.5 text-[11px] font-semibold text-black/60" aria-label="How to progress">
+                  {['Practice', 'Mock', 'Final'].map((step, i) => (
+                    <li key={step} className="inline-flex items-center gap-1.5">
+                      <span className="w-4 h-4 rounded-full bg-[#004D70] text-white text-[9px] font-bold flex items-center justify-center">
+                        {i + 1}
+                      </span>
+                      {step}
+                      {i < 2 && <ArrowRight className="w-3 h-3 text-black/30" />}
+                    </li>
+                  ))}
+                </ol>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={moduleQuery}
+                    onChange={(e) => setModuleQuery(e.target.value)}
+                    placeholder="Search modules or topics…"
+                    aria-label="Search modules"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-[2px] bg-slate-50 focus:bg-white focus:outline-none focus:border-[#00618B]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {isLoading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true">
+                {[0, 1].map((i) => (
+                  <div key={i} className="h-80 bg-white border border-slate-200 rounded-[2px] animate-pulse" />
+                ))}
+              </div>
+            ) : filteredModules.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-[2px] py-14 text-center space-y-2">
+                <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-black">
+                  {moduleQuery ? 'No modules match your search' : `No modules are registered for Year ${activeYear} yet`}
+                </p>
+                <p className="text-xs text-black/60 max-w-md mx-auto">
+                  {moduleQuery
+                    ? 'Try a module code, title or topic.'
+                    : 'Modules appear once your department publishes them for your study year.'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {filteredModules.map((module) => {
+                  const readiness = moduleReadiness(module);
+                  const recommended = recommendedMode(module);
+                  const tracks = [...module.assessments].sort(
+                    (a, b) => TRACK_ORDER.indexOf(a.mode) - TRACK_ORDER.indexOf(b.mode)
+                  );
+                  return (
+                    <article key={module.id} className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+                      <div className="p-5 space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-black/55">
+                              <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
+                                {module.code}
+                              </span>
+                              {[module.semester && `Semester ${module.semester}`, module.credits && `${module.credits} credits`]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                            <h3 className="text-lg font-extrabold text-black leading-snug">{module.title}</h3>
+                          </div>
+                          <span
+                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-bold uppercase tracking-wide rounded-[2px] ${readiness.className}`}
+                          >
+                            <readiness.icon className="w-3 h-3" />
+                            {readiness.label}
+                          </span>
+                        </div>
+
+                        {module.description && (
+                          <p className="text-xs text-black/65 leading-relaxed">{module.description}</p>
+                        )}
+
+                        {/* Best score bar against the 50% pass line */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-baseline justify-between text-[11px]">
+                            <span className="font-bold text-black/70">Best score</span>
+                            <span className="text-black/55 tabular-nums">
+                              {module.attempts ? (
+                                <>
+                                  <strong className="text-black">{module.best}%</strong> best · {module.average}% average ·{' '}
+                                  {module.attempts} attempt{module.attempts === 1 ? '' : 's'}
+                                </>
+                              ) : (
+                                'No attempts yet'
+                              )}
+                            </span>
+                          </div>
+                          <div className="relative h-2 bg-slate-100 rounded-full">
+                            {module.best > 0 && (
+                              <div
+                                className={`absolute inset-y-0 left-0 rounded-full ${
+                                  module.best >= 70 ? 'bg-green-600' : module.best >= 50 ? 'bg-[#00618B]' : 'bg-amber-500'
+                                }`}
+                                style={{ width: `${Math.min(100, module.best)}%` }}
+                              />
+                            )}
+                            <div className="absolute -top-0.5 -bottom-0.5 left-1/2 w-px bg-slate-400" title="50% pass mark" />
+                          </div>
+                        </div>
+
+                        {module.topics.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {module.topics.slice(0, 6).map((topic) => (
+                              <span
+                                key={topic.key}
+                                className="px-2 py-0.5 bg-slate-50 border border-slate-200 text-[10px] font-semibold text-black/65 rounded-full"
+                              >
+                                {topic.title}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Tracks as a progression */}
+                      <ol className="border-t border-slate-200 bg-slate-50/60 p-3 space-y-2">
+                        {tracks.length === 0 && (
+                          <li className="px-2 py-2 text-xs text-black/55">No tracks published for this module yet.</li>
+                        )}
+                        {tracks.map((assessment, index) => {
+                          const meta = MODE_META[assessment.mode] || MODE_META.practice;
+                          const isNext = assessment.mode === recommended;
+                          const TrackIcon = meta.icon;
+                          return (
+                            <li
+                              key={assessment.id}
+                              className={`flex items-center gap-3 p-3 bg-white border rounded-[2px] ${
+                                isNext ? 'border-[#00618B] ring-1 ring-[#00618B]/30' : 'border-slate-200'
+                              }`}
+                            >
+                              <span
+                                className={`w-9 h-9 rounded-[2px] flex items-center justify-center shrink-0 border ${meta.className}`}
+                                aria-hidden
+                              >
+                                <TrackIcon className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10px] font-bold text-black/40">STEP {index + 1}</span>
+                                  <span className="text-xs font-bold text-black">{assessment.title}</span>
+                                  {isNext && (
+                                    <span className="px-1.5 py-0.5 bg-[#00618B] text-white text-[9px] font-bold uppercase tracking-wide rounded-[2px]">
+                                      Recommended
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-black/55 mt-0.5 flex flex-wrap items-center gap-x-2">
+                                  <span className="inline-flex items-center gap-1">
+                                    <Clock className="w-3 h-3" />
+                                    {assessment.durationMinutes} min
+                                  </span>
+                                  <span>{assessment.questionCount} questions</span>
+                                  <span className="hidden sm:inline">· {meta.blurb}</span>
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!isActiveStudent}
+                                onClick={() =>
+                                  setSelectedExamBrief({
+                                    kind: 'assessment',
+                                    id: assessment.id,
+                                    courseCode: module.code,
+                                    courseTitle: module.title,
+                                    examTitle: assessment.title,
+                                    durationMinutes: assessment.durationMinutes,
+                                    questionCount: assessment.questionCount,
+                                    mode: assessment.mode,
+                                    hintsAllowed: assessment.hintsAllowed || assessment.mode === 'practice',
+                                  })
+                                }
+                                aria-label={`Start ${assessment.title} for ${module.code}`}
+                                className={`px-3.5 py-2 text-[11px] font-bold rounded-[2px] shrink-0 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                  isNext
+                                    ? 'bg-[#00618B] hover:bg-[#004D70] text-white'
+                                    : 'bg-white border border-slate-300 hover:bg-slate-50 text-black'
+                                }`}
+                              >
+                                Start <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -824,7 +1312,7 @@ export default function StudentDashboard() {
 
                       <button
                         type="button"
-                        onClick={() => setSelectedExamBrief(exam)}
+                        onClick={() => setSelectedExamBrief(paperToLaunch(exam))}
                         className="w-full py-2.5 px-4 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
                       >
                         <span>Start Exam</span>
@@ -939,72 +1427,116 @@ export default function StudentDashboard() {
 
         {/* CERTIFICATES TAB */}
         {activeTab === 'certificates' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Certificate Eligibility Details */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 p-6 rounded-[2px] space-y-5">
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
-                  Readiness Credential
-                </span>
-                <h2 className="text-lg font-extrabold text-black">
-                  Exam Readiness Certificate
-                </h2>
-                <p className="text-xs text-black/70 leading-relaxed">
-                  Students who consistently demonstrate readiness across their module practice assessments earn a verifiable University of Rwanda readiness certificate.
-                </p>
-              </div>
-
-              <div className="space-y-3 pt-2 border-t border-slate-200">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-black">
-                    Requirements{certificate?.academicYear ? ` · ${certificate.academicYear}` : ''}
-                  </h3>
-                  {checksTotal > 0 && (
-                    <span className="text-[11px] font-bold text-[#00618B] tabular-nums">
-                      {checksMet}/{checksTotal} met
+          <div className="space-y-6">
+            {/* Status and actions */}
+            <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-5">
+                <div className="flex items-start gap-4 min-w-0 flex-1">
+                  <div
+                    className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center ${
+                      certificate?.alreadyIssued
+                        ? 'bg-green-50 text-green-700'
+                        : isCertEligible
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-[#00618B]/10 text-[#00618B]'
+                    }`}
+                  >
+                    {certificate?.alreadyIssued ? <BadgeCheck className="w-6 h-6" /> : <Award className="w-6 h-6" />}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
+                      Exam Readiness Certificate{certificate?.academicYear ? ` · ${certificate.academicYear}` : ''}
                     </span>
+                    <h2 className="text-lg font-extrabold text-black leading-snug">
+                      {isLoading
+                        ? 'Checking your eligibility...'
+                        : certificate?.alreadyIssued
+                          ? 'Your certificate has been issued'
+                          : isCertEligible
+                            ? 'You have met every requirement'
+                            : `${checksMet} of ${checksTotal || 6} requirements met`}
+                    </h2>
+                    <p className="text-xs text-black/65 leading-relaxed max-w-2xl">
+                      {certificate?.alreadyIssued
+                        ? `Issued ${formatDate(certificate.issuedAt)}. Anyone can confirm it is genuine with the verification code, so you can share it with employers or other institutions.`
+                        : isCertEligible
+                          ? 'Claim your certificate to have it signed and recorded by the University. The evidence below is frozen at the moment of issue.'
+                          : 'Complete your module practice, mock and final-simulation assessments with strong results to unlock a verifiable University of Rwanda certificate.'}
+                    </p>
+                    {!certificate?.alreadyIssued && checksTotal > 0 && (
+                      <div className="pt-2 flex items-center gap-3 max-w-md">
+                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${isCertEligible ? 'bg-green-600' : 'bg-[#00618B]'}`}
+                            style={{ width: `${Math.round((checksMet / checksTotal) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] font-bold tabular-nums text-black/60">
+                          {checksMet}/{checksTotal}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
+                  {certificate?.alreadyIssued ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={printCertificate}
+                        className="px-4 py-2.5 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" />
+                        Print or save as PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={copyVerificationLink}
+                        className="px-4 py-2.5 bg-white border border-slate-300 hover:border-[#00618B] hover:text-[#00618B] text-black text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                      >
+                        {linkCopied ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                        {linkCopied ? 'Link copied' : 'Copy verification link'}
+                      </button>
+                      {certificate.verificationCode && (
+                        <Link
+                          to={`/verify/${certificate.verificationCode}`}
+                          target="_blank"
+                          rel="noopener"
+                          className="px-4 py-2.5 bg-white border border-slate-300 hover:border-[#00618B] hover:text-[#00618B] text-black text-xs font-bold rounded-[2px] flex items-center gap-2"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          Verify
+                        </Link>
+                      )}
+                    </>
+                  ) : isCertEligible ? (
+                    <button
+                      type="button"
+                      onClick={handleClaimCredential}
+                      disabled={claimingCredential}
+                      className="px-5 py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Award className="w-4 h-4" />
+                      {claimingCredential ? 'Issuing certificate...' : 'Claim my certificate'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => switchTab('modules')}
+                      className="px-5 py-2.5 bg-[#004D70] hover:bg-[#00618B] text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                    >
+                      Continue with my modules
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
-                {isLoading ? (
-                  <p className="text-xs text-black/60">Checking your eligibility...</p>
-                ) : checksTotal > 0 ? (
-                  <ul className="space-y-2 text-xs">
-                    {certificate!.checks.map((check) => {
-                      const unit = typeof check.target === 'number' && /percentage|passRate/i.test(check.key)
-                        ? '%'
-                        : check.key === 'studyMinutes'
-                          ? ' min'
-                          : '';
-                      return (
-                        <li
-                          key={check.key}
-                          className="flex items-center justify-between gap-3 p-3 bg-slate-50 border border-slate-200 rounded-[2px]"
-                        >
-                          <span className="flex items-center gap-2 text-black/80">
-                            {check.met ? (
-                              <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
-                            ) : (
-                              <CircleX className="w-4 h-4 text-slate-400 shrink-0" />
-                            )}
-                            {check.label}
-                          </span>
-                          <span className={`font-bold tabular-nums shrink-0 ${check.met ? 'text-green-700' : 'text-black/70'}`}>
-                            {typeof check.target === 'number'
-                              ? `${check.value}${unit} / ${check.target}${unit}`
-                              : check.value}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="text-xs text-black/60">Eligibility could not be loaded. Please refresh the page.</p>
-                )}
               </div>
 
               {credentialMessage && (
                 <div
-                  className={`p-3 text-xs font-semibold border rounded-[2px] ${
+                  role="status"
+                  className={`px-5 sm:px-6 py-3 text-xs font-semibold border-t ${
                     credentialMessage.type === 'error'
                       ? 'bg-red-50 border-red-200 text-red-700'
                       : 'bg-green-50 border-green-200 text-green-700'
@@ -1013,78 +1545,112 @@ export default function StudentDashboard() {
                   {credentialMessage.text}
                 </div>
               )}
+            </div>
 
-              {certificate?.alreadyIssued ? (
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="w-full py-2.5 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Print Certificate</span>
-                </button>
-              ) : isCertEligible ? (
-                <button
-                  type="button"
-                  onClick={handleClaimCredential}
-                  disabled={claimingCredential}
-                  className="w-full py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-xs font-bold rounded-[2px] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Award className="w-4 h-4" />
-                  <span>{claimingCredential ? 'Issuing credential...' : 'Claim Your Credential'}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => switchTab('remaining')}
-                  className="w-full py-2.5 bg-[#004D70] hover:bg-[#00618B] text-white text-xs font-bold rounded-[2px] cursor-pointer"
-                >
-                  Complete Past Paper Exams to Unlock
-                </button>
+            {/* Certificate */}
+            <div className="bg-slate-100 border border-slate-200 rounded-[2px] p-3 sm:p-6 lg:p-8">
+              <div className="max-w-5xl mx-auto shadow-[0_12px_40px_-12px_rgba(0,56,82,0.35)] ur-certificate-print">
+                <CertificateDocument
+                  fullName={displayName}
+                  registrationNumber={student?.registrationNumber}
+                  program={student?.program}
+                  yearOfStudy={student?.yearOfStudy}
+                  college={student?.college}
+                  academicYear={certificate?.academicYear || (student?.academicYear ? String(student.academicYear) : undefined)}
+                  metrics={
+                    certificate?.metrics || {
+                      gradedAttempts: 0,
+                      averagePercentage: 0,
+                      bestPercentage: 0,
+                      passRate: 0,
+                      studyMinutes: 0,
+                    }
+                  }
+                  code={certificate?.verificationCode}
+                  issuedAt={certificate?.issuedAt}
+                  expiresAt={certificate?.expiresAt}
+                  issued={Boolean(certificate?.alreadyIssued)}
+                />
+              </div>
+              {!certificate?.alreadyIssued && (
+                <p className="mt-3 text-center text-[11px] text-black/55">
+                  Specimen preview. The watermark is removed and a verification code is assigned once the certificate is issued.
+                </p>
               )}
             </div>
 
-            {/* Institutional Certificate Preview */}
-            <div className="lg:col-span-7 bg-white border-4 border-[#004D70] p-6 sm:p-10 rounded-[2px] flex flex-col justify-between text-center space-y-6">
-              <div className="space-y-3">
-                <img
-                  src={urLogo}
-                  alt="University of Rwanda Crest"
-                  className="h-14 w-14 mx-auto object-contain"
-                />
-                <p className="text-xs font-bold uppercase tracking-widest text-[#00618B]">
-                  University of Rwanda
-                </p>
-                <h3 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight">
-                  Certificate of Digital Exam Readiness
-                </h3>
+            {/* Requirements */}
+            <div className="bg-white border border-slate-200 rounded-[2px] p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-black">Requirements</h3>
+                  <p className="text-xs text-black/60">
+                    Measured from your graded sessions this academic year. All must be met.
+                  </p>
+                </div>
+                {checksTotal > 0 && (
+                  <span className="text-[11px] font-bold text-[#00618B] tabular-nums">
+                    {checksMet}/{checksTotal} met
+                  </span>
+                )}
               </div>
 
-              <div className="space-y-2 py-4 border-y border-slate-200">
-                <p className="text-xs text-black/60 uppercase tracking-wider">Awarded To</p>
-                <p className="text-lg sm:text-xl font-extrabold text-black">{displayName}</p>
-                <p className="text-xs tabular-nums text-[#004D70] font-semibold">
-                  Registration Number: {student?.registrationNumber || 'Pending Verification'}
-                </p>
-                {student?.program && <p className="text-xs text-black/70">{student.program}</p>}
-                {student?.college && <p className="text-xs text-black/55">{student.college}</p>}
-              </div>
+              {isLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {[0, 1, 2].map((key) => (
+                    <div key={key} className="h-20 bg-slate-100 rounded-[2px] animate-pulse" />
+                  ))}
+                </div>
+              ) : checksTotal > 0 ? (
+                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {certificate!.checks.map((check) => {
+                    const unit = /percentage|passRate/i.test(check.key) ? '%' : check.key === 'studyMinutes' ? ' min' : '';
+                    const numeric = typeof check.target === 'number' && typeof check.value === 'number';
+                    const progress = numeric
+                      ? Math.min(100, Math.round(((check.value as number) / (check.target as number)) * 100))
+                      : check.met
+                        ? 100
+                        : 0;
+                    return (
+                      <li
+                        key={check.key}
+                        className={`p-4 border rounded-[2px] ${check.met ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-white'}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="text-xs font-semibold text-black/80 leading-snug">{check.label}</span>
+                          {check.met ? (
+                            <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" aria-label="Met" />
+                          ) : (
+                            <CircleDashed className="w-4 h-4 text-slate-400 shrink-0" aria-label="Not yet met" />
+                          )}
+                        </div>
+                        <p className="mt-2 text-lg font-extrabold tabular-nums text-black">
+                          {numeric ? `${check.value}${unit}` : check.value}
+                          {numeric && (
+                            <span className="text-xs font-semibold text-black/50">
+                              {' '}/ {check.target}{unit} required
+                            </span>
+                          )}
+                        </p>
+                        <div className="mt-2 h-1 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${check.met ? 'bg-green-600' : 'bg-[#00618B]'}`}
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-xs text-black/60">Eligibility could not be loaded. Please refresh the page.</p>
+              )}
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-black/60">
-                <span>
-                  Verification Code:{' '}
-                  <strong className="text-black tabular-nums">
-                    {certificate?.verificationCode || 'Issued once all requirements are met'}
-                  </strong>
-                </span>
-                <span>
-                  {certificate?.alreadyIssued
-                    ? `Issued ${formatDate(certificate.issuedAt)}`
-                    : isCertEligible
-                      ? 'Ready to claim'
-                      : 'Not yet issued'}
-                </span>
-              </div>
+              <p className="flex items-start gap-2 text-[11px] text-black/55 leading-relaxed pt-1">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                Certificates are signed by the platform and recorded against your registration number. The public
+                verification page confirms the holder, evidence and validity without exposing any other personal data.
+              </p>
             </div>
           </div>
         )}
@@ -1423,12 +1989,20 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
+              {selectedExamBrief.mode && (
+                <p className="text-black/75">
+                  <span className="font-bold text-black">{MODE_META[selectedExamBrief.mode]?.label || 'Practice'}:</span>{' '}
+                  {selectedExamBrief.hintsAllowed ? 'AI Socratic hints are available.' : 'No hints.'}{' '}
+                  {selectedExamBrief.kind === 'paper' && 'Questions appear exactly as set in the original paper.'}
+                </p>
+              )}
+
               <div className="space-y-1.5 text-black/75 leading-relaxed">
-                <p className="font-bold text-black">Exam Hall Instructions:</p>
-                <ul className="space-y-1">
-                  <li>- Each question has its own countdown timer alongside the total exam timer.</li>
-                  <li>- Copying, screenshots, and right-clicking are restricted during the exam.</li>
-                  <li>- Switching browser tabs or leaving the exam window triggers integrity warnings.</li>
+                <p className="font-bold text-black">Exam hall rules:</p>
+                <ul className="space-y-1 list-disc pl-4">
+                  <li>The clock runs on the university server and starts when you press Start on the next screen.</li>
+                  <li>Answers save automatically. If you lose connection, reopen the exam to continue.</li>
+                  <li>Leaving the exam tab is a strike. Repeated strikes submit the exam automatically.</li>
                 </ul>
               </div>
 
@@ -1441,12 +2015,15 @@ export default function StudentDashboard() {
                   Cancel
                 </button>
                 <Link
-                  to={`/exam/${selectedExamBrief.id}`}
-                  state={{ exam: selectedExamBrief }}
+                  to={
+                    selectedExamBrief.kind === 'assessment'
+                      ? `/exam/assessment/${encodeURIComponent(selectedExamBrief.id)}`
+                      : `/exam/${encodeURIComponent(selectedExamBrief.id)}`
+                  }
                   onClick={() => setSelectedExamBrief(null)}
                   className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px]"
                 >
-                  Start Exam
+                  Continue
                 </Link>
               </div>
             </div>

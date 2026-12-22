@@ -12,6 +12,7 @@ import {
   User,
   LogOut,
   ChevronDown,
+  BookOpen,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { authService } from '@/services/authService';
@@ -83,7 +84,7 @@ export default function LandingNavbar() {
 
   // Helper to check active workspace tab
   const pathSegment = location.pathname.replace(/\/+$/, '').split('/').pop() || '';
-  const tabRoutes = ['remaining', 'done', 'certificates', 'profile'];
+  const tabRoutes = ['modules', 'remaining', 'done', 'certificates', 'profile'];
   const isWorkspacePath =
     location.pathname === '/' ||
     location.pathname === '/dashboard' ||
@@ -111,7 +112,8 @@ export default function LandingNavbar() {
 
   const studentNavItems = [
     { id: 'overview', label: 'Dashboard', to: tabPath('overview'), icon: LayoutDashboard },
-    { id: 'remaining', label: 'Past Paper Exams', to: tabPath('remaining'), icon: FileText },
+    { id: 'modules', label: 'My Modules', to: tabPath('modules'), icon: BookOpen },
+    { id: 'remaining', label: 'Past Papers', to: tabPath('remaining'), icon: FileText },
     { id: 'done', label: 'Done Exams', to: tabPath('done'), icon: CheckCircle2 },
     { id: 'certificates', label: 'Certificates', to: tabPath('certificates'), icon: Award },
   ];

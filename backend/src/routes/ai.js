@@ -5,11 +5,10 @@ import { authenticate } from '../middleware/auth.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
 import { generateHint, llmEnabled } from '../services/aiService.js';
 import { env } from '../config/env.js';
+import { currentSettings } from '../services/settingsService.js';
 
 const router = express.Router();
 router.use(authenticate);
-
-const MAX_HINTS_PER_SESSION = 12;
 
 router.get('/status', (_req, res) => {
   res.json({
@@ -46,8 +45,15 @@ router.post(
     if (!hintsAllowed) {
       throw new ApiError(403, 'Hints are disabled during mock examinations and final simulations.');
     }
-    if (session.hintsUsed >= MAX_HINTS_PER_SESSION) {
-      throw new ApiError(429, 'Hint limit reached for this session. Keep working through the method.');
+    // Per-session cap set by administrators in Rules & Security.
+    const maxHints = currentSettings().maxHintsPerSession;
+    if (session.hintsUsed >= maxHints) {
+      throw new ApiError(
+        429,
+        maxHints === 0
+          ? 'AI hints are switched off for all assessments.'
+          : 'Hint limit reached for this session. Keep working through the method.'
+      );
     }
 
     const question = session.questions.find((entry) => entry.instanceId === instanceId);
@@ -75,7 +81,7 @@ router.post(
       source,
       hintLevel,
       hintsUsed: session.hintsUsed,
-      hintsRemaining: Math.max(0, MAX_HINTS_PER_SESSION - session.hintsUsed),
+      hintsRemaining: Math.max(0, maxHints - session.hintsUsed),
     });
   })
 );

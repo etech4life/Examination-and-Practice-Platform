@@ -6,6 +6,7 @@ import { authenticate, requireRole } from '../middleware/auth.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
 import { round1 } from '../utils/math.js';
 import { getOverview } from '../services/analyticsService.js';
+import staffAdminRoutes from './staffAdmin.js';
 
 const router = express.Router();
 
@@ -99,7 +100,7 @@ router.get(
 
     const students = await Student.find(filter)
       .sort({ program: 1, yearOfStudy: 1, fullName: 1 })
-      .select('registrationNumber fullName email program department yearOfStudy enrollmentStatus academicYear lastLoginAt')
+      .select('registrationNumber fullName email program department college yearOfStudy enrollmentStatus academicYear lastLoginAt lockedUntil failedLoginAttempts')
       .lean();
 
     const stats = await ExamSession.aggregate([
@@ -119,10 +120,16 @@ router.get(
     const statsById = new Map(stats.map((row) => [String(row._id), row]));
 
     res.json({
-      students: students.map(({ _id, ...student }) => {
+      students: students.map(({ _id, lockedUntil, failedLoginAttempts, ...student }) => {
         const row = statsById.get(String(_id));
+        const locked = Boolean(lockedUntil && new Date(lockedUntil) > new Date());
         return {
           ...student,
+          account: {
+            locked,
+            lockedUntil: locked ? lockedUntil : null,
+            failedLoginAttempts: failedLoginAttempts || 0,
+          },
           performance: {
             attempts: row?.attempts || 0,
             average: row ? round1(row.average || 0) : 0,
@@ -152,6 +159,82 @@ router.get(
 
     const analytics = await getOverview(student._id);
     res.json({ student: student.toProfile(), ...analytics });
+  })
+);
+
+// Integrity review: recent sessions with tab switches, integrity
+// auto-submission or other logged client events, newest first.
+router.get(
+  '/integrity',
+  asyncHandler(async (req, res) => {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const scopedStudents = isAdmin(req.student)
+      ? null
+      : await Student.find({ role: 'student', ...studentScope(req.student) }).distinct('_id');
+
+    // ?include=active also returns every in-progress session (live monitor).
+    const includeActive = req.query.include === 'active';
+    const sessions = await ExamSession.find({
+      ...(scopedStudents ? { student: { $in: scopedStudents } } : {}),
+      $or: [
+        { tabSwitchCount: { $gt: 0 } },
+        { 'integrityEvents.type': { $in: ['integrity_auto_submit', 'window_blur', 'fullscreen_exit', 'screenshot_key', 'devtools_key'] } },
+        ...(includeActive ? [{ status: 'in_progress' }] : []),
+      ],
+    })
+      .sort({ updatedAt: -1 })
+      .limit(limit)
+      .select(
+        'student course assessment mode status begun endsAt durationSeconds tabSwitchCount integrityEvents percentage submittedAt startedAt autoSubmitted questions.instanceId answers.value'
+      )
+      .populate([
+        { path: 'student', select: 'registrationNumber fullName program yearOfStudy' },
+        { path: 'course', select: 'code title' },
+        { path: 'assessment', select: 'title mode' },
+      ])
+      .lean();
+
+    res.json({
+      sessions: sessions.map((session) => {
+        const counts = {};
+        for (const event of session.integrityEvents || []) {
+          counts[event.type] = (counts[event.type] || 0) + 1;
+        }
+        return {
+          id: session._id,
+          student: session.student
+            ? {
+                registrationNumber: session.student.registrationNumber,
+                fullName: session.student.fullName,
+                program: session.student.program,
+                yearOfStudy: session.student.yearOfStudy,
+              }
+            : null,
+          courseCode: session.course?.code || '',
+          assessmentTitle: session.assessment?.title || '',
+          mode: session.mode,
+          status: session.status,
+          tabSwitchCount: session.tabSwitchCount,
+          autoSubmittedForIntegrity: Boolean(counts.integrity_auto_submit),
+          eventCounts: counts,
+          percentage: session.status === 'in_progress' ? null : session.percentage,
+          answeredCount: (session.answers || []).filter((answer) => String(answer.value || '').trim()).length,
+          totalQuestions: (session.questions || []).length,
+          remainingSeconds:
+            session.status !== 'in_progress'
+              ? 0
+              : session.begun === false
+                ? session.durationSeconds
+                : Math.max(0, Math.ceil((new Date(session.endsAt).getTime() - Date.now()) / 1000)),
+          begun: session.begun !== false,
+          startedAt: session.startedAt,
+          submittedAt: session.submittedAt || null,
+          recentEvents: (session.integrityEvents || [])
+            .slice(-8)
+            .map((event) => ({ type: event.type, at: event.at, message: event.meta?.message || '' })),
+        };
+      }),
+    });
   })
 );
 
@@ -225,5 +308,8 @@ router.get(
     });
   })
 );
+
+// Management endpoints (assessments, question bank, rules, account actions).
+router.use(staffAdminRoutes);
 
 export default router;

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronDown, LogOut, User, Bell, Menu } from 'lucide-react';
+import { ChevronDown, LogOut, User, Menu, ShieldCheck } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import { staffService } from '@/services/staffService';
 import type { Staff } from '@/types';
@@ -12,9 +12,10 @@ interface StaffTopNavProps {
 export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const staff: Staff | null = staffService.getStoredStaff();
+  const isAdmin = staff?.role === 'admin';
 
   const displayName =
     staff?.fullName ||
@@ -38,10 +39,19 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const handleSignOut = () => {
-    staffService.staffLogout();
-    navigate('/staff/login');
+  // Revokes the token on the server before leaving, so it cannot be reused.
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    await staffService.staffLogout();
+    navigate('/staff/login?reason=signed_out', { replace: true });
   };
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setProfileOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [profileOpen]);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-[#004D70] border-b border-[#003852] flex items-center px-3 sm:px-5 gap-2.5 sm:gap-4">
@@ -68,30 +78,16 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
         </div>
       </div>
 
-      {/* Global search - 50% border radius (rounded-full) and transparent background */}
-      <div className="flex-1 max-w-md mx-auto hidden md:block">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/60 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search modules, students, exams..."
-            className="w-full pl-9 pr-4 py-1.5 bg-transparent border border-white/25 rounded-full text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-white/60 focus:bg-white/5 transition-all"
-          />
-        </div>
-      </div>
-
       {/* Right controls */}
       <div className="ml-auto flex items-center gap-2 shrink-0">
-        {/* Notifications */}
-        <button
-          type="button"
-          className="p-1.5 rounded-md hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
-          aria-label="Notifications"
+        <span
+          className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider ${
+            isAdmin ? 'bg-violet-400/20 border-violet-200/40 text-violet-50' : 'bg-white/10 border-white/25 text-white/85'
+          }`}
         >
-          <Bell className="w-4 h-4" />
-        </button>
+          <ShieldCheck className="w-3 h-3" />
+          {isAdmin ? 'Administrator' : 'Lecturer'}
+        </span>
 
         {/* Profile dropdown */}
         <div className="relative" ref={dropdownRef}>
@@ -118,9 +114,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
             <div className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-slate-200 rounded-md shadow-lg py-1 z-50">
               <div className="px-3.5 py-2.5 border-b border-slate-100">
                 <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
-                <p className="text-[10px] text-slate-500 truncate">
-                  {staff?.email || staff?.role || 'Examination Officer'}
-                </p>
+                <p className="text-[10px] text-slate-500 truncate">{staff?.email}</p>
               </div>
               <button
                 type="button"
@@ -131,15 +125,16 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
                 className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 <User className="w-3.5 h-3.5 text-slate-400" />
-                Staff Profile
+                My Profile
               </button>
               <button
                 type="button"
-                onClick={handleSignOut}
+                onClick={() => void handleSignOut()}
+                disabled={signingOut}
                 className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-red-600 hover:bg-red-50 transition-colors cursor-pointer border-t border-slate-100"
               >
                 <LogOut className="w-3.5 h-3.5 text-red-500" />
-                Sign Out
+                {signingOut ? 'Signing out...' : 'Sign out'}
               </button>
             </div>
           )}

@@ -10,6 +10,7 @@ import {
   StaffLoginPage,
   StaffDashboardPage,
 } from '@/pages';
+import VerifyCertificatePage from '@/pages/VerifyCertificatePage';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -33,8 +34,13 @@ export default function App() {
         <Route path="/profile" element={<DashboardPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/dashboard/:tab" element={<DashboardPage />} />
+        <Route path="/modules" element={<DashboardPage />} />
+        <Route path="/exam/assessment/:assessmentId" element={<ExamPage />} />
+        <Route path="/exam/session/:sessionId" element={<ExamPage />} />
         <Route path="/exam/:examId" element={<ExamPage />} />
         <Route path="/guidelines" element={<GuidelinesPage />} />
+        <Route path="/verify" element={<VerifyCertificatePage />} />
+        <Route path="/verify/:code" element={<VerifyCertificatePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/staff/login" element={<StaffLoginPage />} />

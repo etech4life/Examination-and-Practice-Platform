@@ -1,14 +1,22 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, AlertCircle, Mail, Lock, RotateCcw } from 'lucide-react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, ArrowLeft, AlertCircle, Mail, Lock, RotateCcw, Info } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import campusImage from '@/assets/image/image_1.jpg';
 import { staffService } from '@/services/staffService';
 
 type Screen = 'credentials' | 'otp';
 
+const SIGNED_OUT_NOTICES: Record<string, string> = {
+  expired: 'Your staff session has expired. Please sign in again.',
+  elsewhere: 'Your account was signed in on another device, so this session was closed.',
+  signed_out: 'You have been signed out securely.',
+};
+
 export default function StaffLoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const signedOutNotice = SIGNED_OUT_NOTICES[searchParams.get('reason') || ''] || null;
 
   // Screen state
   const [screen, setScreen] = useState<Screen>('credentials');
@@ -109,7 +117,7 @@ export default function StaffLoginPage() {
       const result = await staffService.verifyOtp(staffId, code);
       const staffProfile = result.staff || result.student || {};
       staffService.saveStaffSession(result.token, staffProfile);
-      navigate('/staff/dashboard');
+      navigate('/staff/dashboard', { replace: true });
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
       const serverMsg = errorObj?.response?.data?.message;
@@ -208,6 +216,13 @@ export default function StaffLoginPage() {
                   Enter your institutional email and staff password to continue.
                 </p>
               </div>
+
+              {!errorMessage && signedOutNotice && (
+                <div role="status" className="flex items-start gap-2.5 bg-sky-50 border border-sky-200 border-l-4 border-l-[#00618B] rounded-[2px] px-3.5 py-3 mb-4">
+                  <Info className="w-4 h-4 text-[#00618B] shrink-0 mt-0.5" />
+                  <p className="text-xs font-medium text-sky-900">{signedOutNotice}</p>
+                </div>
+              )}
 
               {errorMessage && (
                 <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-[2px] px-3.5 py-3 mb-4">

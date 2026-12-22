@@ -1,172 +1,208 @@
 import apiClient from './api';
-import type { PastPaperRecord } from './studentService';
-import type { QuestionWithAnswer, ExamResult } from '@/types';
 
-// The backend sends options as { key, text }; plain strings are also accepted.
-export type BackendOption = string | { key: string; text: string };
+// ---- Shapes returned by backend/src/services/sessionService.js#sanitizeSession ----
 
-export interface BackendExamQuestion {
-  instanceId: string;
-  type: 'mcq' | 'truefalse' | 'numeric' | 'short' | 'essay';
-  prompt: string;
-  options?: BackendOption[];
-  marks?: number;
-  topic?: string;
-  topicTitle?: string;
-  // Present only after submission (review mode).
-  feedback?: { correct?: boolean; awarded?: number; max?: number } | null;
+export type QuestionType = 'mcq' | 'truefalse' | 'numeric' | 'short' | 'essay';
+
+export interface ExamOption {
+  key: string;
+  text: string;
 }
 
-export interface BackendExamSession {
+export interface ExamQuestionFeedback {
+  correct: boolean;
+  awarded: number;
+  max: number;
+  aiFeedback?: string;
+  aiScore?: number;
+}
+
+export interface ExamQuestion {
+  instanceId: string;
+  type: QuestionType;
+  prompt: string;
+  options: ExamOption[];
+  marks: number;
+  topic?: string;
+  topicTitle?: string;
+  difficulty?: string;
+  mutated?: boolean;
+  answer: string;
+  answered: boolean;
+  // Review mode only (after submission).
+  correctAnswer?: string;
+  explanation?: string;
+  feedback?: ExamQuestionFeedback | null;
+}
+
+export interface TopicBreakdownRow {
+  topic: string;
+  title: string;
+  awarded: number;
+  max: number;
+  questions: number;
+  percentage: number;
+}
+
+export interface ExamSessionData {
   id: string;
-  durationSeconds?: number;
-  remainingSeconds?: number;
-  totalQuestions?: number;
-  questions?: BackendExamQuestion[];
-  answers?: Array<{ instanceId: string; value: string }>;
-  currentIndex?: number;
-  // Set once the session is submitted; scores live here, not at the top level.
-  result?: {
-    score?: number;
-    maxScore?: number;
-    percentage?: number;
-    passed?: boolean;
-    submittedAt?: string;
+  status: 'in_progress' | 'submitted' | 'expired';
+  mode: 'practice' | 'mock' | 'exam';
+  begun: boolean;
+  startedAt: string;
+  endsAt: string;
+  serverNow: string;
+  durationSeconds: number;
+  remainingSeconds: number;
+  currentIndex: number;
+  hintsUsed: number;
+  tabSwitchCount: number;
+  maxTabSwitches: number;
+  /** Set by administrators: submit at the limit, or only flag the session. */
+  integrityAction?: 'auto_submit' | 'flag_only';
+  integrityNotice?: string;
+  maxHints?: number;
+  answeredCount: number;
+  totalQuestions: number;
+  questions: ExamQuestion[];
+  theme: {
+    course: { id?: string; code?: string; title?: string; program?: string; yearOfStudy?: number };
+    assessment: {
+      id?: string;
+      title?: string;
+      mode?: string;
+      durationMinutes?: number;
+      passMark?: number;
+      hintsAllowed?: boolean;
+    };
+  };
+  review: boolean;
+  result: {
+    score: number;
+    maxScore: number;
+    percentage: number;
+    passed: boolean;
+    submittedAt: string;
+    autoSubmitted: boolean;
+    topicBreakdown: Record<string, TopicBreakdownRow>;
   } | null;
 }
 
-function unwrapSession(data: unknown): BackendExamSession {
-  if (!data || typeof data !== 'object') {
-    throw new Error('The exam API returned an invalid session.');
-  }
+export interface IntegrityResponse {
+  action: 'flagged' | 'logged' | 'auto_submitted' | 'already_submitted' | 'ignored';
+  message?: string;
+  tabSwitchCount?: number;
+  remainingStrikes?: number;
+  maxTabSwitches?: number;
+  session?: ExamSessionData;
+}
 
-  const response = data as { session?: BackendExamSession; data?: BackendExamSession };
-  const session = response.session || response.data || (data as BackendExamSession);
-  if (!session.id) {
-    throw new Error('The exam API response is missing the session ID.');
+export interface SaveAnswerResponse {
+  savedAt?: string;
+  remainingSeconds: number;
+  expired?: boolean;
+  session?: ExamSessionData;
+}
+
+export interface HintResponse {
+  hint: string;
+  source: string;
+  hintLevel: number;
+  hintsUsed: number;
+  hintsRemaining: number;
+}
+
+/** Error raised when the student already has a different exam in progress. */
+export class ActiveSessionError extends Error {
+  activeSessionId: string;
+  constructor(message: string, activeSessionId: string) {
+    super(message);
+    this.activeSessionId = activeSessionId;
   }
+}
+
+function unwrapSession(data: unknown): ExamSessionData {
+  const session = (data as { session?: ExamSessionData })?.session;
+  if (!session?.id) throw new Error('The exam server returned an invalid session.');
   return session;
 }
 
-export function mapBackendQuestions(questions: BackendExamQuestion[]): QuestionWithAnswer[] {
-  return questions.map((question, index) => {
-    if (!question.instanceId) {
-      throw new Error(`The exam API question ${index + 1} is missing its instance ID.`);
-    }
-
-    const options = question.options || [];
-    return {
-      id: question.instanceId,
-      number: index + 1,
-      text: question.prompt,
-      answerType:
-        options.length > 0
-          ? 'choice'
-          : question.type === 'numeric'
-            ? 'numeric'
-            : 'text',
-      // The option key (e.g. "A", "true") is what the backend grades against,
-      // so it must be the value sent back as the answer.
-      options: options.map((option, optionIndex) =>
-        typeof option === 'string'
-          ? { id: option, label: String.fromCharCode(65 + optionIndex), text: option }
-          : { id: option.key, label: option.key.length <= 2 ? option.key.toUpperCase() : String.fromCharCode(65 + optionIndex), text: option.text }
-      ),
-      marks: question.marks || 0,
-      section: question.topicTitle || question.topic,
-    };
-  });
+function rethrowActiveSession(error: unknown): never {
+  const data = (error as { response?: { status?: number; data?: { code?: string; message?: string; details?: { activeSessionId?: string } } } })
+    ?.response;
+  if (data?.status === 409 && data.data?.code === 'ACTIVE_SESSION' && data.data.details?.activeSessionId) {
+    throw new ActiveSessionError(data.data.message || 'You already have an exam in progress.', data.data.details.activeSessionId);
+  }
+  throw error;
 }
 
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return (
+    (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+    (error instanceof Error ? error.message : fallback)
+  );
+}
+
+const enc = encodeURIComponent;
+
 export const examService = {
-  async getPastPapers(): Promise<PastPaperRecord[]> {
-    const response = await apiClient.get('/past-papers');
-    const papers = Array.isArray(response.data)
-      ? response.data
-      : response.data?.pastPapers || response.data?.data;
-    if (!Array.isArray(papers)) {
-      throw new Error('The exam API returned an invalid past-paper list.');
+  async startPastPaper(slug: string): Promise<ExamSessionData> {
+    try {
+      const response = await apiClient.post(`/past-papers/${enc(slug)}/start`);
+      return unwrapSession(response.data);
+    } catch (error) {
+      return rethrowActiveSession(error);
     }
-    return papers;
   },
 
-  async getPastPaper(slug: string): Promise<PastPaperRecord> {
-    const response = await apiClient.get(`/past-papers/${encodeURIComponent(slug)}`);
-    const paper = response.data?.pastPaper || response.data?.data || response.data;
-    if (!paper || typeof paper !== 'object') {
-      throw new Error('The exam API returned an invalid past paper.');
+  async startAssessment(assessmentId: string): Promise<ExamSessionData> {
+    try {
+      const response = await apiClient.post('/exams/start', { assessmentId });
+      return unwrapSession(response.data);
+    } catch (error) {
+      return rethrowActiveSession(error);
     }
-    return paper as PastPaperRecord;
   },
 
-  async startExamSession(paperSlug: string): Promise<BackendExamSession> {
-    const response = await apiClient.post(
-      `/past-papers/${encodeURIComponent(paperSlug)}/start`
-    );
+  async getActive(): Promise<ExamSessionData | null> {
+    const response = await apiClient.get('/exams/active');
+    const session = response.data?.session as ExamSessionData | null;
+    return session && session.status === 'in_progress' ? session : null;
+  },
+
+  async getSession(sessionId: string): Promise<ExamSessionData> {
+    const response = await apiClient.get(`/exams/${enc(sessionId)}`);
     return unwrapSession(response.data);
   },
 
-  async beginExamSession(sessionId: string): Promise<void> {
-    await apiClient.post(`/exams/${encodeURIComponent(sessionId)}/begin`);
-  },
-
-  async getExamSession(sessionId: string): Promise<BackendExamSession> {
-    const response = await apiClient.get(`/exams/${encodeURIComponent(sessionId)}`);
+  /** Starts the server clock once the candidate has read the instructions. */
+  async begin(sessionId: string): Promise<ExamSessionData> {
+    const response = await apiClient.post(`/exams/${enc(sessionId)}/begin`);
     return unwrapSession(response.data);
   },
 
-  async submitAnswer(
-    sessionId: string,
-    instanceId: string,
-    value: string,
-    currentIndex: number
-  ): Promise<void> {
-    await apiClient.patch(`/exams/${encodeURIComponent(sessionId)}/answer`, {
-      instanceId,
-      value,
-      currentIndex,
-    });
+  async clock(sessionId: string): Promise<{ serverNow: string; remainingSeconds: number; status: string }> {
+    const response = await apiClient.get(`/exams/${enc(sessionId)}/clock`);
+    return response.data;
   },
 
-  async reportIntegrityViolation(
-    sessionId: string,
-    eventType: string,
-    details: string
-  ): Promise<void> {
-    await apiClient.post(`/exams/${encodeURIComponent(sessionId)}/integrity`, {
-      type: eventType,
-      message: details,
-    });
+  async saveAnswer(sessionId: string, instanceId: string, value: string, currentIndex: number): Promise<SaveAnswerResponse> {
+    const response = await apiClient.patch(`/exams/${enc(sessionId)}/answer`, { instanceId, value, currentIndex });
+    return response.data;
   },
 
-  async submitExam(
-    sessionId: string,
-    paperTitle: string,
-    answers: Array<{ instanceId: string; value: string }>
-  ): Promise<ExamResult> {
-    const response = await apiClient.post(
-      `/exams/${encodeURIComponent(sessionId)}/submit`,
-      { answers }
-    );
-    const session = unwrapSession(response.data);
-    const result = session.result || {};
-    const questions = session.questions || [];
-    const durationSeconds = session.durationSeconds || 0;
-    const remainingSeconds = session.remainingSeconds || 0;
+  async reportIntegrity(sessionId: string, type: string, message: string): Promise<IntegrityResponse> {
+    const response = await apiClient.post(`/exams/${enc(sessionId)}/integrity`, { type, message });
+    return response.data;
+  },
 
-    return {
-      id: session.id,
-      sessionId: session.id,
-      examType: 'past-paper',
-      paperTitle,
-      score: result.score || 0,
-      totalMarks: result.maxScore || 0,
-      percentage: result.percentage || 0,
-      timeTaken: Math.max(0, durationSeconds - remainingSeconds),
-      completedAt: result.submittedAt || new Date().toISOString(),
-      answers: [],
-      questionCount: session.totalQuestions || questions.length,
-      correctCount: questions.filter((question) => question.feedback?.correct).length,
-    };
+  async submit(sessionId: string, answers: Array<{ instanceId: string; value: string }>): Promise<ExamSessionData> {
+    const response = await apiClient.post(`/exams/${enc(sessionId)}/submit`, { answers });
+    return unwrapSession(response.data);
+  },
+
+  async requestHint(sessionId: string, instanceId: string, hintLevel: number): Promise<HintResponse> {
+    const response = await apiClient.post('/ai/hint', { sessionId, instanceId, hintLevel });
+    return response.data;
   },
 };

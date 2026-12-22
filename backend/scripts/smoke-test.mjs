@@ -8,7 +8,13 @@
 //   MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test API_URL=http://localhost:5055/api npm run smoke
 import mongoose from 'mongoose';
 
-const BASE = process.env.API_URL || 'http://localhost:5000/api';
+// No default: falling back to the dev server's port would run these
+// mutations against whatever database that server uses.
+const BASE = process.env.API_URL || '';
+if (!BASE) {
+  console.error('[smoke] Refusing to run: set API_URL to the test server (e.g. http://localhost:5055/api).');
+  process.exit(1);
+}
 const MONGO = process.env.MONGODB_URI || '';
 const dbName = (MONGO.split('/').pop() || '').split('?')[0];
 if (!/test/i.test(dbName)) {
@@ -122,6 +128,13 @@ const sizeCheck = await (async () => {
   return len;
 })();
 check('integrity message is length-capped', sizeCheck < 5000, `stored integrityEvents = ${sizeCheck} chars`);
+check('tab_hidden counts as a strike', r.data?.action === 'flagged' && r.data.tabSwitchCount === 1, JSON.stringify(r.data));
+r = await api('POST', `/exams/${session.id}/integrity`, { token, body: { type: 'tab_hidden' } });
+check('duplicate strike within 2 s is not double-counted', r.data?.tabSwitchCount === 1, `count=${r.data?.tabSwitchCount}`);
+r = await api('POST', `/exams/${session.id}/integrity`, { token, body: { type: 'window_blur' } });
+check('window_blur is logged, not a strike', r.data?.action === 'logged' && r.data.tabSwitchCount === 1, JSON.stringify(r.data));
+r = await api('POST', `/exams/${session.id}/integrity`, { token, body: { type: 'integrity_auto_submit' } });
+check('client cannot forge server integrity events -> 400', r.status === 400, `status ${r.status}`);
 
 r = await api('POST', `/exams/${session.id}/submit`, { token, body: {} });
 check('submit', r.status === 200 && r.data.session.review && r.data.session.result);
@@ -235,8 +248,38 @@ r = await api('GET', '/staff/students/253492025', { token: staffToken });
 check('staff student outside scope -> 404', r.status === 404, `status ${r.status}`);
 r = await api('GET', '/staff/courses', { token: staffToken });
 check('staff course analytics', r.status === 200 && r.data.courses.length > 0 && r.data.courses.some((c) => c.attempts > 0), `${r.data?.courses?.length} courses`);
+r = await api('GET', '/staff/integrity', { token: staffToken });
+check('staff integrity review lists flagged sessions', r.status === 200 && r.data.sessions.some((s) => s.tabSwitchCount > 0 && s.student?.registrationNumber), `${r.data?.sessions?.length} sessions`);
+const plainStudent = await api('POST', '/auth/verify', { body: { registrationNumber: '253492025', password: 'DemoPass5' } });
+r = await api('GET', '/staff/integrity', { token: plainStudent.data?.token });
+check('students cannot read integrity review -> 403', r.status === 403, `status ${r.status}`);
 r = await api('POST', '/auth/staff/otp/verify', { body: { staffId, code: otp.code } });
 check('OTP is single-use', r.status === 401);
+
+// ---------- staff management: assessments, question bank, rules ----------
+r = await api('GET', '/staff/modules', { token: staffToken });
+const staffModules = r.data?.modules || [];
+check('lecturer modules scoped to programme', staffModules.length > 0 && staffModules.every((m) => m.program === 'BSc Software Engineering'));
+const mgmtModule = staffModules.find((m) => m.code === 'SE3101') || staffModules[0];
+r = await api('POST', '/staff/assessments', { token: staffToken, body: { courseId: mgmtModule.id, title: 'Smoke draft', mode: 'mock', durationMinutes: 20, questionCount: 3, passMark: 50 } });
+const draftId = r.data?.assessment?.id;
+check('create draft assessment', r.status === 201 && r.data.assessment.published === false);
+r = await api('PATCH', `/staff/assessments/${draftId}`, { token: staffToken, body: { durationMinutes: 999 } });
+check('assessment validation -> 400', r.status === 400);
+r = await api('POST', `/staff/modules/${mgmtModule.id}/questions`, { token: staffToken, body: { questions: [{ type: 'mcq', prompt: 'Pick the even number', options: ['3', '4'], correctAnswer: 'C', topic: 'Smoke' }] } });
+check('invalid question import rejected with row', r.status === 422 && r.data?.details?.errors?.[0]?.row === 1);
+r = await api('POST', `/staff/modules/${mgmtModule.id}/questions`, { token: staffToken, body: { questions: [{ type: 'truefalse', prompt: 'The smoke test imports questions.', correctAnswer: 'true', topic: 'Smoke' }] } });
+check('question import', r.status === 201 && r.data.created === 1);
+r = await api('DELETE', `/staff/assessments/${draftId}`, { token: staffToken });
+check('delete unused draft', r.status === 200);
+r = await api('GET', '/staff/settings', { token: staffToken });
+check('lecturer reads rules read-only', r.status === 200 && r.data.canEdit === false);
+r = await api('PUT', '/staff/settings', { token: staffToken, body: { maxTabSwitches: 5 } });
+check('lecturer cannot change rules -> 403', r.status === 403);
+r = await api('POST', '/staff/students/253492025/unlock', { token: staffToken });
+check('lecturer cannot unlock accounts -> 403', r.status === 403);
+r = await api('GET', '/staff/modules', { token: plainStudent.data?.token });
+check('students cannot manage modules -> 403', r.status === 403);
 
 // ---------- profile photo (uses 233462023 only) ----------
 r = await api('POST', '/auth/verify', { body: { registrationNumber: '233462023', password: 'DemoPass2' } });
@@ -308,6 +351,27 @@ const stillIn = await api('GET', '/auth/me', { token: rsToken });
 check('change-password -> 200, session kept', r.status === 200 && stillIn.status === 200);
 r = await api('POST', '/auth/verify', { body: { registrationNumber: RS_REG, password: 'Third#Pass77' } });
 check('changed password signs in', r.status === 200);
+
+// ---------- per-account lockout (uses 253482025 only) ----------
+// Every attempt comes from a different client IP (X-Forwarded-For; the API
+// trusts one proxy hop), as a distributed attacker would do to slip past the
+// per-IP rate limit. The per-account lock must still trigger.
+const LOCK_REG = '253482025';
+let ipSeq = 10;
+const fromNewIp = () => ({ 'X-Forwarded-For': `198.51.100.${ipSeq++}` });
+for (let i = 1; i <= 4; i += 1) {
+  r = await api('POST', '/auth/verify', { body: { registrationNumber: LOCK_REG, password: `wrong-${i}` }, headers: fromNewIp() });
+}
+check('failed sign-ins warn about remaining attempts', r.status === 401 && /1 attempt left/.test(r.data?.message), r.data?.message);
+r = await api('POST', '/auth/verify', { body: { registrationNumber: LOCK_REG, password: 'wrong-5' }, headers: fromNewIp() });
+check('5th failure locks the account', r.status === 401 && /locked/i.test(r.data?.message), r.data?.message);
+r = await api('POST', '/auth/verify', { body: { registrationNumber: LOCK_REG, password: 'DemoPass4' }, headers: fromNewIp() });
+check('correct PIN refused while locked -> 423', r.status === 423 && r.data?.code === 'ACCOUNT_LOCKED', `status ${r.status}`);
+await mongoose.connection.db.collection('students').updateOne({ registrationNumber: LOCK_REG }, { $set: { lockedUntil: new Date(Date.now() - 1000) } });
+r = await api('POST', '/auth/verify', { body: { registrationNumber: LOCK_REG, password: 'DemoPass4' }, headers: fromNewIp() });
+check('sign-in works after the lock expires', r.status === 200);
+const lockDoc = await mongoose.connection.db.collection('students').findOne({ registrationNumber: LOCK_REG });
+check('successful sign-in resets the failure counter', lockDoc.failedLoginAttempts === 0 && !lockDoc.lockedUntil);
 
 await mongoose.disconnect();
 console.log(results.join('\n'));

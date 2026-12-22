@@ -29,6 +29,22 @@ export const students = [
     password: '3535',
   },
   {
+    // Completed every practice, mock and final simulation in all Year 4
+    // modules: meets every certificate criterion. PIN 2468.
+    registrationNumber: '223512022',
+    studentId: 'UR-223512022',
+    fullName: 'IRAKOZE Sandrine',
+    email: 'sandrine.irakoze@student.ur.ac.rw',
+    program: 'BSc Software Engineering',
+    department: 'Software Engineering',
+    college: 'College of Science and Technology',
+    campus: 'Kigali',
+    yearOfStudy: 4,
+    academicYear: '2025/2026',
+    enrollmentStatus: 'active',
+    password: '2468',
+  },
+  {
     registrationNumber: '233462023',
     studentId: 'UR-233462023',
     fullName: 'MUKAMANA Alice',
@@ -127,5 +143,22 @@ export const students = [
     enrollmentStatus: 'active',
     role: 'lecturer',
     password: 'StaffPass2',
+  },
+  {
+    // Institution-wide administrator: edits exam rules and can unlock or
+    // sign out student accounts. Signs in at /staff/login (email + OTP).
+    registrationNumber: 'ADMIN001',
+    studentId: 'ADMIN-001',
+    fullName: 'KAYITESI Aline',
+    email: 'aline.kayitesi@ur.ac.rw',
+    program: 'BSc Software Engineering',
+    department: 'Examinations Office',
+    college: 'College of Science and Technology',
+    campus: 'Kigali',
+    yearOfStudy: 1,
+    academicYear: '2025/2026',
+    enrollmentStatus: 'active',
+    role: 'admin',
+    password: 'AdminPass1',
   },
 ];

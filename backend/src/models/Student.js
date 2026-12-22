@@ -33,6 +33,10 @@ const studentSchema = new mongoose.Schema(
     },
     tokenVersion: { type: Number, default: 0 },
     lastLoginAt: { type: Date },
+    // Per-account brute-force protection (independent of per-IP rate limits,
+    // which a distributed attacker can sidestep).
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
     passwordHash: { type: String, required: true },
     // Small data URL (<= 200 KB). Not selected by default so roster and list
     // queries stay light; GET /auth/me loads it explicitly.

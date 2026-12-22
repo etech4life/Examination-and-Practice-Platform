@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
+import { staffService } from '@/services/staffService';
 
 interface NavItem {
   label: string;
@@ -17,14 +18,29 @@ interface NavItem {
   tab: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', icon: LayoutDashboard, tab: 'overview' },
-  { label: 'Manage Exams', icon: BookOpen, tab: 'exams' },
-  { label: 'Upload & Create', icon: UploadCloud, tab: 'upload' },
-  { label: 'Rules & Security', icon: ShieldCheck, tab: 'rules' },
-  { label: 'Live Monitoring', icon: Activity, tab: 'monitor' },
-  { label: 'Students', icon: Users, tab: 'students' },
-  { label: 'Profile', icon: User, tab: 'profile' },
+const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: 'Teaching',
+    items: [
+      { label: 'Overview', icon: LayoutDashboard, tab: 'overview' },
+      { label: 'Assessments', icon: BookOpen, tab: 'exams' },
+      { label: 'Question Bank', icon: UploadCloud, tab: 'upload' },
+    ],
+  },
+  {
+    label: 'Integrity',
+    items: [
+      { label: 'Live Monitoring', icon: Activity, tab: 'monitor' },
+      { label: 'Rules & Security', icon: ShieldCheck, tab: 'rules' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { label: 'Students', icon: Users, tab: 'students' },
+      { label: 'My Profile', icon: User, tab: 'profile' },
+    ],
+  },
 ];
 
 interface StaffSidebarProps {
@@ -38,6 +54,7 @@ export default function StaffSidebar({
 }: StaffSidebarProps) {
   const location = useLocation();
   const currentTab = location.pathname.split('/').pop() || 'overview';
+  const staff = staffService.getStoredStaff();
 
   return (
     <>
@@ -79,16 +96,13 @@ export default function StaffSidebar({
           </button>
         </div>
 
-        {/* Section label */}
-        <div className="px-3.5 pt-4 pb-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
-            Management
-          </span>
-        </div>
-
         {/* Navigation items */}
-        <nav className="flex-1 px-2 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ label, icon: Icon, tab }) => {
+        <nav className="flex-1 px-2 pb-3 overflow-y-auto" aria-label="Staff console">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="px-1.5 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/40">{group.label}</p>
+              <div className="space-y-0.5">
+          {group.items.map(({ label, icon: Icon, tab }) => {
             const isActive =
               tab === 'overview'
                 ? location.pathname === '/staff/dashboard' || currentTab === 'overview'
@@ -128,14 +142,16 @@ export default function StaffSidebar({
               </NavLink>
             );
           })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        {/* Footer */}
+        {/* Footer: who is signed in, and with which role */}
         <div className="px-3.5 py-3 border-t border-white/10 shrink-0">
-          <p className="text-[10px] text-white/40 leading-snug">
-            UR Examination
-            <br />
-            Staff Console
+          <p className="text-[11px] font-semibold text-white/85 truncate">{staff?.fullName || 'Staff member'}</p>
+          <p className="text-[10px] text-white/50">
+            {staff?.role === 'admin' ? 'Administrator · all programmes' : 'Lecturer · own programme'}
           </p>
         </div>
       </aside>

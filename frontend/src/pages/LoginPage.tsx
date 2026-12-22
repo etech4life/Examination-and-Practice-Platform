@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
@@ -12,6 +12,11 @@ import {
   User,
   Lock,
   ShieldCheck,
+  Info,
+  Clock,
+  CloudUpload,
+  Sparkles,
+  FileCheck2,
 } from 'lucide-react';
 import urLogo from '@/assets/university-of-rwanda-logo.png';
 import campusImage from '@/assets/image/image_1.jpg';
@@ -23,7 +28,28 @@ const REG_LENGTH = 9;
 const REMEMBER_KEY = 'ur_remembered_reg';
 
 type Field = 'reg' | 'pin';
-type Notice = { tone: 'error' | 'warning'; title: string; message: string; staffLink?: boolean };
+type Notice = { tone: 'error' | 'warning' | 'info'; title: string; message: string; staffLink?: boolean; resetLink?: boolean };
+
+// Shown when api.ts sends the student back here after a 401.
+const SIGNED_OUT_NOTICES: Record<string, Notice> = {
+  elsewhere: {
+    tone: 'info',
+    title: 'You were signed out',
+    message: 'Your registration number was used to sign in on another device. Sign in again to continue here.',
+  },
+  expired: {
+    tone: 'info',
+    title: 'Your session has ended',
+    message: 'For your security, sessions expire after a period of time. Sign in again to continue.',
+  },
+};
+
+const FEATURES = [
+  { icon: Clock, title: 'Server-timed exams', text: 'Real exam-hall countdowns' },
+  { icon: CloudUpload, title: 'Answers autosaved', text: 'Resume after a dropped connection' },
+  { icon: FileCheck2, title: 'Verified past papers', text: 'Matched to your modules' },
+  { icon: Sparkles, title: 'AI study hints', text: 'Guidance, never the answer' },
+];
 
 function readRememberedReg(): string {
   try {
@@ -35,6 +61,7 @@ function readRememberedReg(): string {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const regRef = useRef<HTMLInputElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
 
@@ -46,7 +73,11 @@ export default function LoginPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({});
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(
+    () => SIGNED_OUT_NOTICES[searchParams.get('reason') || ''] || null
+  );
+  // Non-blocking tip (not an error) when a browser autofills a saved email.
+  const [autofillTip, setAutofillTip] = useState(false);
 
   // Start where the student needs to type.
   useEffect(() => {
@@ -75,17 +106,21 @@ export default function LoginPage() {
     if (/[a-z@]/i.test(raw)) {
       // A browser filled in a saved email login from another site. Its password
       // belongs to that account too, so clear the PIN it fills right after.
+      // The student did nothing wrong, so this is a tip, not a red error.
       setTimeout(() => setPin(''), 60);
-      setFieldErrors({ reg: 'That looks like an email. Enter your 9-digit registration number.' });
-    } else if (fieldErrors.reg) {
+      setAutofillTip(true);
       setFieldErrors((prev) => ({ ...prev, reg: undefined }));
+      return;
     }
+    if (digits) setAutofillTip(false);
+    if (fieldErrors.reg) setFieldErrors((prev) => ({ ...prev, reg: undefined }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
     setFieldErrors({});
+    setAutofillTip(false);
 
     if (!registrationNumber) return showFieldError('reg', 'Enter your student registration number.');
     if (registrationNumber.length !== REG_LENGTH) {
@@ -130,6 +165,15 @@ export default function LoginPage() {
           title: isStaff ? 'Use the staff sign-in' : 'Access blocked',
           message: serverMessage || 'Your enrollment is not active.',
           staffLink: isStaff,
+        });
+      } else if (status === 423) {
+        setPin('');
+        setNotice({
+          tone: 'warning',
+          title: 'Account temporarily locked',
+          message:
+            `${serverMessage || 'Too many incorrect PINs.'} If you have forgotten your PIN, reset it to unlock your account now.`,
+          resetLink: true,
         });
       } else if (status === 429) {
         setNotice({
@@ -189,35 +233,52 @@ export default function LoginPage() {
         </div>
 
         {/* Center narrative info */}
-        <div className="relative z-10 my-auto py-4 space-y-3 max-w-xl">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight">
+        <div className="relative z-10 my-auto py-6 lg:py-4 space-y-4 lg:space-y-5 max-w-xl">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-semibold text-white/90 backdrop-blur-sm">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Verified against the UR student registry
+          </span>
+          <h2 className="text-2xl sm:text-3xl md:text-4xl xl:text-5xl font-extrabold text-white leading-[1.1] tracking-tight">
             Prepare for Your
             <br />
-            UR Exams Online.
+            <span className="text-sky-200">UR Exams</span> Online.
           </h2>
-          <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-            Sign in with your student registration number and PIN to access authentic past examination papers,
-            timed practice tests, and step by step worked solutions for your modules.
+          <p className="hidden sm:block text-sm text-white/85 leading-relaxed max-w-lg">
+            Practise with authentic past papers and timed tests for the modules on your study plan, then review step
+            by step worked solutions.
           </p>
 
-          <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-white/90">
-            <span>6 UR Colleges</span>
-            <span>-</span>
-            <span>Real Exam Timers</span>
-            <span>-</span>
-            <span>Answers Autosaved</span>
-          </div>
+          {/* Feature tiles (desktop/tablet only so the form stays above the fold on phones) */}
+          <ul className="hidden sm:grid grid-cols-2 gap-2.5 pt-1 max-w-lg">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li
+                key={title}
+                className="flex items-start gap-2.5 p-3 rounded-lg bg-white/[0.07] border border-white/15 backdrop-blur-sm"
+              >
+                <span className="w-8 h-8 rounded-md bg-white/15 flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4 text-white" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold text-white">{title}</span>
+                  <span className="block text-[11px] text-white/70 leading-snug">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Bottom helpdesk direct line */}
         <div className="relative z-10 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
-          <div className="flex items-center gap-1.5">
-            <Phone className="w-3.5 h-3.5 text-white" />
-            <span>+250 796 194 401</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Mail className="w-3.5 h-3.5 text-white" />
-            <span>exams.support@ur.ac.rw</span>
+          <span className="text-white/60">Need help signing in?</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <a href="tel:+250796194401" className="flex items-center gap-1.5 hover:text-white transition-colors">
+              <Phone className="w-3.5 h-3.5 text-white" />
+              <span>+250 796 194 401</span>
+            </a>
+            <a href="mailto:exams.support@ur.ac.rw" className="flex items-center gap-1.5 hover:text-white transition-colors">
+              <Mail className="w-3.5 h-3.5 text-white" />
+              <span>exams.support@ur.ac.rw</span>
+            </a>
           </div>
         </div>
       </div>
@@ -253,15 +314,19 @@ export default function LoginPage() {
           {/* Account-level notice (blocked access, rate limit, network) */}
           {notice && (
             <div
-              role="alert"
-              className={`flex gap-2.5 p-3 rounded-lg border text-xs ${
+              role={notice.tone === 'info' ? 'status' : 'alert'}
+              className={`flex gap-2.5 p-3 rounded-lg border border-l-4 text-xs ${
                 notice.tone === 'warning'
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-red-50 border-red-200 text-red-900'
+                  ? 'bg-amber-50 border-amber-200 border-l-amber-500 text-amber-900'
+                  : notice.tone === 'info'
+                    ? 'bg-sky-50 border-sky-200 border-l-[#00618B] text-[#003852]'
+                    : 'bg-red-50 border-red-200 border-l-red-500 text-red-900'
               }`}
             >
               {notice.tone === 'warning' ? (
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              ) : notice.tone === 'info' ? (
+                <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#00618B]" />
               ) : (
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
               )}
@@ -271,6 +336,11 @@ export default function LoginPage() {
                 {notice.staffLink && (
                   <Link to="/staff/login" className="inline-block pt-0.5 font-bold text-[#00618B] hover:underline">
                     Go to staff sign-in
+                  </Link>
+                )}
+                {notice.resetLink && (
+                  <Link to="/forgot-password" className="inline-block pt-0.5 font-bold text-[#00618B] hover:underline">
+                    Reset my PIN
                   </Link>
                 )}
               </div>
@@ -316,9 +386,23 @@ export default function LoginPage() {
               <p
                 id="regNumberHint"
                 aria-live="polite"
-                className={`text-[11px] ${fieldErrors.reg ? 'text-red-600 font-medium' : 'text-black/55'}`}
+                className={`flex items-start gap-1 text-[11px] ${
+                  fieldErrors.reg ? 'text-red-600 font-medium' : autofillTip ? 'text-amber-700 font-medium' : 'text-black/55'
+                }`}
               >
-                {fieldErrors.reg || 'The 9-digit number on your UR student card.'}
+                {fieldErrors.reg ? (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                    {fieldErrors.reg}
+                  </>
+                ) : autofillTip ? (
+                  <>
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
+                    Your browser filled in a saved email, so we cleared it. Type your 9-digit registration number.
+                  </>
+                ) : (
+                  'The 9-digit number on your UR student card.'
+                )}
               </p>
             </div>
 
@@ -366,7 +450,10 @@ export default function LoginPage() {
               </div>
               <p id="pinHint" aria-live="polite" className="text-[11px] min-h-[1em]">
                 {fieldErrors.pin ? (
-                  <span className="text-red-600 font-medium">{fieldErrors.pin}</span>
+                  <span className="flex items-start gap-1 text-red-600 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                    {fieldErrors.pin}
+                  </span>
                 ) : capsLockOn ? (
                   <span className="text-amber-700 font-medium">Caps Lock is on. PINs are case-sensitive.</span>
                 ) : null}
@@ -386,7 +473,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] active:bg-[#003852] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#00618B]"
+              className="w-full py-3 lg:py-2.5 rounded-lg bg-[#00618B] hover:bg-[#004D70] active:bg-[#003852] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#00618B]"
             >
               {isLoading ? (
                 <>

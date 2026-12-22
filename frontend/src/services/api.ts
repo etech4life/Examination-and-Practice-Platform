@@ -59,7 +59,9 @@ apiClient.interceptors.response.use(
         localStorage.removeItem('student_profile');
         window.dispatchEvent(new Event('auth-change'));
         if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
+          // Tell the sign-in page why the session ended.
+          const reason = error.response?.data?.code === 'SESSION_LOCKED' ? 'elsewhere' : 'expired';
+          window.location.href = `/login?reason=${reason}`;
         }
       }
     }

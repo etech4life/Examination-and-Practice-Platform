@@ -3,12 +3,12 @@ import { ExamSession } from '../models/ExamSession.js';
 import { Question } from '../models/Question.js';
 import { Assessment } from '../models/Assessment.js';
 import { Course } from '../models/Course.js';
-import { env } from '../config/env.js';
 import { ApiError } from '../utils/errors.js';
 import { renderQuestion } from '../utils/mutation.js';
 import { clamp, round1 } from '../utils/math.js';
 import { gradeNumeric, gradeObjective, gradeShort } from './grading.js';
 import { gradeEssay } from './aiService.js';
+import { currentSettings } from './settingsService.js';
 
 function shuffle(list) {
   const copy = [...list];
@@ -285,7 +285,10 @@ export function sanitizeSession(session) {
     currentIndex: session.currentIndex,
     hintsUsed: session.hintsUsed,
     tabSwitchCount: session.tabSwitchCount,
-    maxTabSwitches: env.maxTabSwitches,
+    maxTabSwitches: currentSettings().maxTabSwitches,
+    integrityAction: currentSettings().integrityAction,
+    integrityNotice: currentSettings().integrityNotice,
+    maxHints: currentSettings().maxHintsPerSession,
     answeredCount: questions.filter((question) => question.answered).length,
     totalQuestions: questions.length,
     questions,

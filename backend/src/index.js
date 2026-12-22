@@ -22,6 +22,7 @@ import literacyRoutes from './routes/literacy.js';
 import landingRoutes from './routes/landing.js';
 import staffRoutes from './routes/staff.js';
 import { sweepExpiredSessions } from './services/sessionService.js';
+import { loadSettings } from './services/settingsService.js';
 
 const app = express();
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -150,6 +151,7 @@ let sweeper;
 
 async function start() {
   await connectDatabase();
+  await loadSettings();
   sweeper = setInterval(sweepExpiredSessions, 15000);
   if (typeof sweeper.unref === 'function') sweeper.unref();
 

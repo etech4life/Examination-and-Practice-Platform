@@ -52,13 +52,25 @@ In production a single Node service serves both the API (`/api/*`) and the built
 | Staff auth | `POST /api/auth/staff/login`, `POST /api/auth/staff/otp/verify` |
 | Courses | `GET /api/courses` |
 | Past papers | `GET /api/past-papers`, `GET /api/past-papers/:slug`, `POST /api/past-papers/:slug/start` |
-| Exam sessions | `POST /api/exams/:id/begin`, `GET /api/exams/:id`, `PATCH /api/exams/:id/answer`, `POST /api/exams/:id/integrity`, `POST /api/exams/:id/submit` |
+| Exam sessions | `POST /api/exams/start`, `GET /api/exams/active`, `POST /api/exams/:id/begin`, `GET /api/exams/:id`, `GET /api/exams/:id/clock`, `PATCH /api/exams/:id/answer`, `POST /api/exams/:id/integrity`, `POST /api/exams/:id/submit` |
+| AI | `GET /api/ai/status`, `POST /api/ai/hint` (practice mode only) |
 | Analytics | `GET /api/analytics/overview` |
 | Credentials | `GET /api/credentials/eligibility`, `GET /api/credentials/verify/:code` |
-| Staff | `GET /api/staff/overview`, `GET /api/staff/students`, `GET /api/staff/students/:registrationNumber`, `GET /api/staff/courses` |
+| Staff | `GET /api/staff/overview`, `GET /api/staff/students`, `GET /api/staff/students/:registrationNumber`, `GET /api/staff/courses`, `GET /api/staff/integrity?include=active` |
+| Staff management | `GET /api/staff/modules`, `GET/POST /api/staff/assessments`, `PATCH/DELETE /api/staff/assessments/:id`, `GET/POST /api/staff/modules/:courseId/questions` (bulk import, all-or-nothing), `PATCH /api/staff/questions/:id` |
+| Admin only | `PUT /api/staff/settings` (exam rules; `GET` is open to all staff), `POST /api/staff/students/:reg/unlock`, `POST /api/staff/students/:reg/revoke-sessions` |
 | Health | `GET /api/health` |
 
 The full, current list is in Swagger (`/api/docs`).
+
+### Exam flow and security model
+
+1. **Sign-in.** Registration number + PIN, verified against the UR registry. After 5 wrong PINs the account locks for 15 minutes (HTTP 423), whatever IP the attempts come from. A successful sign-in or password reset clears the counter. Each registration number holds one session at a time.
+2. **Registered modules.** `GET /api/courses` returns only the modules of the student's programme and year, each with a practice track (AI hints), a mock and a final simulation. Verified past papers are listed separately.
+3. **Start → instructions → begin.** Starting creates the session but **not** the clock. The clock starts on `POST /exams/:id/begin`, after the candidate accepts the rules. Only one exam can be open at a time; a second start returns `409 ACTIVE_SESSION` with the open session's id so the UI can offer to resume it.
+4. **Server clock.** The UI shows the server's `remainingSeconds` and re-syncs every 30 s, so device clock changes and refreshes do not matter. Expired sessions are graded by a background sweep even if the browser never returns.
+5. **Integrity.** Only `tab_hidden` counts as a strike (repeats within 2 s count once). After `MAX_TAB_SWITCHES` strikes (default 3) the server auto-submits. Focus loss, leaving full screen, copy/paste, screenshot and DevTools keys are logged, not counted. Clients cannot send server-only event types. Staff see live sessions and an event log under **Live Monitoring**.
+6. **Review.** Answers, explanations, AI feedback and the per-topic breakdown are only sent after submission.
 
 ---
 
@@ -122,7 +134,7 @@ npm run dev
 - Frontend: `http://localhost:3000` (Vite proxies `/api` to the backend)
 - Backend: `http://localhost:5000`, Swagger at `http://localhost:5000/api/docs`
 
-Demo accounts (after seeding): student `223452022` / `DemoPass1`; staff `STAFF001` with password `StaffPass1` (the sign-in code is emailed, or printed in the backend log when email is not configured).
+Demo accounts (after seeding): student `223452022` / `DemoPass1`; lecturer `jean.uwizeyimana@ur.ac.rw` / `StaffPass1` (own programme only); administrator `aline.kayitesi@ur.ac.rw` / `AdminPass1` (all programmes, exam rules, account actions). Staff sign in at `/staff/login`; the 6-digit code is emailed, or printed in the backend log when email is not configured. Student `223512022` / `2468` has completed every assessment and can claim the certificate.
 
 ### Production build
 

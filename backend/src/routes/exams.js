@@ -3,7 +3,7 @@ import { Assessment } from '../models/Assessment.js';
 import { Course } from '../models/Course.js';
 import { ExamSession } from '../models/ExamSession.js';
 import { PastPaper } from '../models/PastPaper.js';
-import { env } from '../config/env.js';
+import { currentSettings } from '../services/settingsService.js';
 import { authenticate } from '../middleware/auth.js';
 import { ApiError, asyncHandler, requireFields } from '../utils/errors.js';
 import {
@@ -21,6 +21,21 @@ const router = express.Router();
 router.use(authenticate);
 
 const MAX_INTEGRITY_EVENTS = 200;
+const STRIKE_DEBOUNCE_MS = 2000;
+// Events the exam client may report. Only `tab_hidden` counts as a strike;
+// the rest are logged for staff review. Server-generated reasons
+// (server_time_expiry, integrity_auto_submit...) cannot be forged by clients.
+const CLIENT_INTEGRITY_EVENTS = new Set([
+  'tab_hidden',
+  'window_blur',
+  'fullscreen_exit',
+  'copy_attempt',
+  'paste_attempt',
+  'context_menu',
+  'screenshot_key',
+  'devtools_key',
+  'print_attempt',
+]);
 
 async function findOwnedSession(sessionId, studentId) {
   if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
@@ -284,28 +299,46 @@ router.post(
   '/:sessionId/integrity',
   asyncHandler(async (req, res) => {
     const type = String(req.body?.type || 'tab_hidden').slice(0, 40);
+    if (!CLIENT_INTEGRITY_EVENTS.has(type)) {
+      throw new ApiError(400, 'Unknown integrity event type.');
+    }
     const session = await findOwnedSession(req.params.sessionId, req.student._id);
 
     if (session.status !== 'in_progress') {
       await populateSession(session);
       return res.json({ action: 'already_submitted', session: sanitizeSession(session) });
     }
+    if (session.begun === false) {
+      return res.json({ action: 'ignored', tabSwitchCount: session.tabSwitchCount });
+    }
+
+    // One switch away can fire several browser events (visibilitychange plus
+    // a retry after a network blip). Count at most one strike per window.
+    const now = Date.now();
+    const lastStrike = [...session.integrityEvents]
+      .reverse()
+      .find((event) => event.type === 'tab_hidden');
+    const isDuplicateStrike =
+      type === 'tab_hidden' && lastStrike && now - new Date(lastStrike.at).getTime() < STRIKE_DEBOUNCE_MS;
 
     // Cap message size and event count: this is client-supplied and would
     // otherwise let one session grow toward MongoDB's 16 MB document limit.
-    if (session.integrityEvents.length < MAX_INTEGRITY_EVENTS) {
+    if (!isDuplicateStrike && session.integrityEvents.length < MAX_INTEGRITY_EVENTS) {
       session.integrityEvents.push({
         type,
-        at: new Date(),
+        at: new Date(now),
         meta: { message: String(req.body.message || '').slice(0, 300) },
       });
     }
 
-    if (type === 'tab_hidden') {
+    if (type === 'tab_hidden' && !isDuplicateStrike) {
       session.tabSwitchCount += 1;
     }
 
-    if (session.tabSwitchCount >= env.maxTabSwitches) {
+    // Rules are admin-configurable (Rules & Security): the limit, and whether
+    // reaching it auto-submits or only flags the session for review.
+    const { maxTabSwitches, integrityAction } = currentSettings();
+    if (integrityAction === 'auto_submit' && session.tabSwitchCount >= maxTabSwitches) {
       await finalizeSession(session, {
         autoSubmitted: true,
         reason: 'integrity_auto_submit',
@@ -323,8 +356,9 @@ router.post(
     res.json({
       action: type === 'tab_hidden' ? 'flagged' : 'logged',
       tabSwitchCount: session.tabSwitchCount,
-      remainingStrikes: Math.max(0, env.maxTabSwitches - session.tabSwitchCount),
-      maxTabSwitches: env.maxTabSwitches,
+      remainingStrikes: Math.max(0, maxTabSwitches - session.tabSwitchCount),
+      maxTabSwitches,
+      integrityAction,
     });
   })
 );
