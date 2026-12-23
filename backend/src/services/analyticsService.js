@@ -9,6 +9,8 @@ async function loadSessions(studentId, extraFilter = {}, limit = 0) {
   let query = ExamSession.find({
     student: studentId,
     status: { $in: ['submitted', 'expired'] },
+    // Results a teacher has not released yet never reach student analytics.
+    released: { $ne: false },
     ...extraFilter,
   })
     .populate('course', 'code title accent topics program yearOfStudy')
@@ -17,6 +19,12 @@ async function loadSessions(studentId, extraFilter = {}, limit = 0) {
 
   if (limit) query = query.limit(limit);
   return query.lean();
+}
+
+// Only the modules the student actually sat: never other schools' catalogues.
+function coursesOf(sessions) {
+  const ids = [...new Set(sessions.map((session) => String(session.course?._id || session.course)).filter(Boolean))];
+  return Course.find({ _id: { $in: ids } }).lean();
 }
 
 function buildTopicRows(sessions, courseByCode) {
@@ -61,10 +69,8 @@ function buildTopicRows(sessions, courseByCode) {
 }
 
 export async function getOverview(studentId) {
-  const [sessions, courses] = await Promise.all([
-    loadSessions(studentId),
-    Course.find({}).lean(),
-  ]);
+  const sessions = await loadSessions(studentId);
+  const courses = await coursesOf(sessions);
   const courseByCode = new Map(courses.map((course) => [course.code, course]));
   const topicRows = buildTopicRows(sessions, courseByCode);
 
@@ -107,7 +113,37 @@ export async function getOverview(studentId) {
       mode: session.mode,
     }));
 
-  const recentAttempts = sessions.slice(0, 20).map((session) => ({
+  // Submitted papers whose results are held still appear, without marks.
+  const held = await ExamSession.find({
+    student: studentId,
+    status: { $in: ['submitted', 'expired'] },
+    released: false,
+  })
+    .populate('course', 'code title accent')
+    .populate('assessment', 'title mode')
+    .sort({ submittedAt: -1 })
+    .limit(20)
+    .lean();
+  const heldAttempts = held.map((session) => ({
+    id: session._id,
+    courseCode: session.course?.code,
+    courseTitle: session.course?.title,
+    accent: session.course?.accent,
+    assessmentTitle: session.assessment?.title,
+    mode: session.mode,
+    withheld: true,
+    markingStatus: session.markingStatus,
+    percentage: null,
+    score: null,
+    maxScore: session.maxScore,
+    passed: null,
+    status: session.status,
+    autoSubmitted: session.autoSubmitted,
+    submittedAt: session.submittedAt,
+    timeUsedSeconds: session.submittedAt ? sessionSecondsUsed(session) : null,
+  }));
+
+  const releasedAttempts = sessions.slice(0, 20).map((session) => ({
     timeUsedSeconds: session.submittedAt ? sessionSecondsUsed(session) : null,
     id: session._id,
     courseCode: session.course?.code,
@@ -123,6 +159,9 @@ export async function getOverview(studentId) {
     autoSubmitted: session.autoSubmitted,
     submittedAt: session.submittedAt,
   }));
+  const recentAttempts = [...heldAttempts, ...releasedAttempts]
+    .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0))
+    .slice(0, 20);
 
   return {
     stats: {
@@ -148,11 +187,12 @@ export async function getOverview(studentId) {
 }
 
 export async function getDiagnostics(studentId) {
-  const [sessions, courses, assessments] = await Promise.all([
-    loadSessions(studentId, {}, 25),
-    Course.find({}).lean(),
-    Assessment.find({ published: true }).lean(),
-  ]);
+  const sessions = await loadSessions(studentId, {}, 25);
+  const courses = await coursesOf(sessions);
+  const assessments = await Assessment.find({
+    published: true,
+    course: { $in: courses.map((course) => course._id) },
+  }).lean();
   const courseByCode = new Map(courses.map((course) => [course.code, course]));
   const topicRows = buildTopicRows(sessions, courseByCode);
 
@@ -209,17 +249,21 @@ export async function getCourseHistory(studentId, courseId) {
     .sort({ createdAt: -1 })
     .lean();
 
-  return sessions.map((session) => ({
+  return sessions.map((session) => {
+    const withheld = session.status !== 'in_progress' && session.released === false;
+    return {
     id: session._id,
     assessmentTitle: session.assessment?.title || 'Assessment',
     mode: session.mode,
     status: session.status,
-    score: session.score,
+    withheld,
+    score: withheld ? null : session.score,
     maxScore: session.maxScore,
-    percentage: session.percentage,
-    passed: session.passed,
+    percentage: withheld ? null : session.percentage,
+    passed: withheld ? null : session.passed,
     autoSubmitted: session.autoSubmitted,
     startedAt: session.startedAt,
     submittedAt: session.submittedAt,
-  }));
+    };
+  });
 }

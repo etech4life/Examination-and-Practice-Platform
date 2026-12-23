@@ -59,6 +59,7 @@ export async function seedAttempt({ student, course, assessment, daysAgo, ratio,
 
   const session = new ExamSession({
     student: student._id,
+    institution: student.institution,
     course: course._id,
     assessment: assessment._id,
     mode: assessment.mode,

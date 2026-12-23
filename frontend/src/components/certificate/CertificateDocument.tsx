@@ -1,7 +1,9 @@
-import urLogo from '@/assets/university-of-rwanda-logo.png';
 import type { CertificateMetrics } from '@/services/studentService';
+import { initialsOf, labelsOf, type Institution } from '@/services/platformService';
+import { SchoolLogo } from '@/components/brand/Brand';
 
-// Formal UR exam-readiness certificate. Every size is in container-width units
+// Formal exam-readiness certificate, issued in the name of the learner's school
+// and powered by the platform. Every size is in container-width units
 // (cqw), so the layout is identical in the dashboard preview and on an A4
 // landscape print. Before issue it renders as a watermarked specimen.
 
@@ -17,6 +19,10 @@ export interface CertificateDocumentProps {
   issuedAt?: string;
   expiresAt?: string;
   issued: boolean;
+  /** Issuing school (name, logo, wording). */
+  institution: Pick<Institution, 'name' | 'shortName' | 'logo' | 'primaryColor' | 'labels'> | null;
+  /** Platform name, printed as "powered by". */
+  platformName: string;
 }
 
 const NAVY = '#003852';
@@ -39,20 +45,27 @@ function Corner({ className }: { className: string }) {
   );
 }
 
-function Seal({ issued }: { issued: boolean }) {
-  const ring = 'UNIVERSITY OF RWANDA \u2022 EXAMLAB \u2022 VERIFIED RECORD \u2022 ';
+function Seal({ issued, schoolName, shortName, logo, platformName }: { issued: boolean; schoolName: string; shortName: string; logo: string; platformName: string }) {
+  const ring = `${shortName.toUpperCase()} \u2022 ${platformName.toUpperCase()} \u2022 VERIFIED RECORD \u2022 `;
   return (
-    <svg viewBox="0 0 120 120" className="w-[11cqw] h-[11cqw]" role="img" aria-label="University of Rwanda ExamLab seal">
+    <svg viewBox="0 0 120 120" className="w-[11cqw] h-[11cqw]" role="img" aria-label={`${schoolName} seal`}>
       <defs>
-        <path id="ur-seal-ring" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
+        <path id="cert-seal-ring" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
       </defs>
       <circle cx="60" cy="60" r="57" fill="none" stroke={issued ? GOLD : '#94A3B8'} strokeWidth="2.5" />
       <circle cx="60" cy="60" r="52" fill="none" stroke={issued ? GOLD : '#94A3B8'} strokeWidth="0.8" />
       <circle cx="60" cy="60" r="35" fill="none" stroke={issued ? GOLD : '#94A3B8'} strokeWidth="0.8" />
-      <text fill={issued ? NAVY : '#64748B'} fontSize="8.4" fontWeight="700" letterSpacing="1.6" fontFamily="Poppins, sans-serif">
-        <textPath href="#ur-seal-ring">{ring}</textPath>
+      <text fill={issued ? NAVY : '#64748B'} fontSize="8.4" fontWeight="700" letterSpacing="1.6" fontFamily="Inter, sans-serif">
+        {/* textLength keeps any school or platform name on one full ring */}
+        <textPath href="#cert-seal-ring" textLength="272" lengthAdjust="spacingAndGlyphs">{ring}</textPath>
       </text>
-      <image href={urLogo} x="36" y="36" width="48" height="48" opacity={issued ? 1 : 0.5} />
+      {logo ? (
+        <image href={logo} x="36" y="36" width="48" height="48" opacity={issued ? 1 : 0.5} />
+      ) : (
+        <text x="60" y="66" textAnchor="middle" fontSize="17" fontWeight="800" fill={issued ? NAVY : '#64748B'} fontFamily="Inter, sans-serif">
+          {initialsOf(schoolName)}
+        </text>
+      )}
     </svg>
   );
 }
@@ -69,7 +82,12 @@ export default function CertificateDocument({
   issuedAt,
   expiresAt,
   issued,
+  institution,
+  platformName,
 }: CertificateDocumentProps) {
+  const schoolName = institution?.name || 'Partner institution';
+  const shortName = institution?.shortName || schoolName;
+  const labels = labelsOf(institution as Institution | null);
   const verifyUrl = code ? `${window.location.origin}/verify/${code}` : '';
   const evidence = [
     { label: 'Graded sessions', value: String(metrics.gradedAttempts) },
@@ -93,12 +111,14 @@ export default function CertificateDocument({
           }}
           aria-hidden="true"
         />
-        <img
-          src={urLogo}
-          alt=""
-          aria-hidden="true"
-          className="absolute left-1/2 top-[55%] -translate-x-1/2 -translate-y-1/2 w-[34cqw] opacity-[0.045] pointer-events-none"
-        />
+        {institution?.logo && (
+          <img
+            src={institution.logo}
+            alt=""
+            aria-hidden="true"
+            className="absolute left-1/2 top-[55%] -translate-x-1/2 -translate-y-1/2 w-[34cqw] opacity-[0.045] pointer-events-none"
+          />
+        )}
 
         <Corner className="top-[2.2cqw] left-[2.2cqw]" />
         <Corner className="top-[2.2cqw] right-[2.2cqw] rotate-90" />
@@ -120,12 +140,12 @@ export default function CertificateDocument({
 
         <div className="relative z-10 h-full flex flex-col items-center text-center px-[8cqw] pt-[4.4cqw] pb-[3.6cqw]">
           {/* Institution */}
-          <img src={urLogo} alt="University of Rwanda crest" className="w-[7cqw] h-[7cqw] object-contain" />
-          <p className="mt-[0.9cqw] font-extrabold tracking-[0.32em] text-[1.75cqw]" style={{ color: NAVY }}>
-            UNIVERSITY OF RWANDA
+          <SchoolLogo institution={institution} className="w-[7cqw] h-[7cqw] text-[2.6cqw]" rounded="rounded-[0.6cqw]" />
+          <p className="mt-[0.9cqw] font-extrabold uppercase tracking-[0.32em] text-[1.75cqw]" style={{ color: NAVY }}>
+            {schoolName}
           </p>
           <p className="mt-[0.2cqw] font-semibold uppercase tracking-[0.18em] text-[0.95cqw]" style={{ color: BLUE }}>
-            {college || 'College of Science and Technology'} &nbsp;&middot;&nbsp; UR ExamLab
+            {college ? <>{college} &nbsp;&middot;&nbsp; </> : null}Powered by {platformName}
           </p>
 
           {/* Title */}
@@ -155,14 +175,14 @@ export default function CertificateDocument({
             {fullName}
           </p>
           <p className="mt-[0.7cqw] font-semibold tabular-nums text-[1.1cqw]" style={{ color: BLUE }}>
-            Reg. No. {registrationNumber || '—'}
+            {labels.studentId} {registrationNumber || '—'}
             {program ? ` \u00b7 ${program}` : ''}
-            {yearOfStudy ? ` \u00b7 Year ${yearOfStudy}` : ''}
+            {yearOfStudy ? ` \u00b7 ${labels.level} ${yearOfStudy}` : ''}
           </p>
           <p className="mt-[1.1cqw] max-w-[62cqw] leading-relaxed text-[1.3cqw] text-black/75" style={{ fontFamily: SERIF }}>
             has demonstrated sustained readiness for computer-based examinations by completing the
             module practice, mock and final-simulation assessments under timed, server-controlled and
-            integrity-monitored conditions, meeting every criterion set by the University.
+            integrity-monitored conditions, meeting every criterion set by {shortName}.
           </p>
 
           {/* Evidence */}
@@ -192,12 +212,12 @@ export default function CertificateDocument({
                 Date of issue
               </p>
               <p className="text-[0.8cqw] text-black/55">
-                {issued && expiresAt ? `Valid until ${longDate(expiresAt)}` : 'Issued by UR ExamLab'}
+                {issued && expiresAt ? `Valid until ${longDate(expiresAt)}` : `Issued by ${shortName}`}
               </p>
             </div>
 
             <div className="flex justify-center">
-              <Seal issued={issued} />
+              <Seal issued={issued} schoolName={schoolName} shortName={shortName} logo={institution?.logo || ''} platformName={platformName} />
             </div>
 
             <div className="text-right">

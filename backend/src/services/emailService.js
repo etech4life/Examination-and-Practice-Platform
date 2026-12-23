@@ -27,12 +27,12 @@ const OTP_EMAIL_COPY = {
   'staff-login': {
     heading: 'Staff Sign In',
     intro: 'Your one-time sign-in code is:',
-    subject: 'Your UR ExamLab Staff Sign-In Code',
+    subject: `Your ${env.brand.name} staff sign-in code`,
   },
   'password-reset': {
     heading: 'Password Reset',
-    intro: 'Use this code to reset your UR ExamLab password:',
-    subject: 'Your UR ExamLab Password Reset Code',
+    intro: `Use this code to reset your ${env.brand.name} password:`,
+    subject: `Your ${env.brand.name} password reset code`,
   },
 };
 
@@ -60,23 +60,23 @@ export async function sendOTPEmail(to, code, rawName = 'Staff', purpose = 'staff
             </svg>
           </div>
         </div>
-        <h1 style="color: #138abb; font-size: 24px; margin: 0 0 16px; text-align: center;">UR ExamLab — ${copy.heading}</h1>
+        <h1 style="color: #138abb; font-size: 24px; margin: 0 0 16px; text-align: center;">${escapeHtml(env.brand.name)} — ${copy.heading}</h1>
         <p style="font-size: 16px; color: #43515b; margin-bottom: 24px;">Hello <strong>${name}</strong>,</p>
         <p style="font-size: 16px; color: #43515b; margin-bottom: 24px;">${copy.intro}</p>
         <div style="text-align: center; margin: 32px 0;">
           <span style="display: inline-block; font-family: 'SF Mono', 'Consolas', monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; color: #138abb; background: #eaf6fb; padding: 16px 32px; border-radius: 8px; border: 2px solid #138abb;">${code}</span>
         </div>
         <p style="font-size: 14px; color: #68767f; margin-bottom: 8px;">This code expires in <strong>10 minutes</strong> and can only be used once.</p>
-        <p style="font-size: 14px; color: #68767f; margin-bottom: 24px;">If you didn't request this code, please ignore this email or contact IT support.</p>
+        <p style="font-size: 14px; color: #68767f; margin-bottom: 24px;">If you didn't request this code, please ignore this email or contact your school's IT support.</p>
         <hr style="border: none; border-top: 1px solid #dce2e5; margin: 24px 0;" />
-        <p style="font-size: 12px; color: #98a4aa; text-align: center; margin: 0;">University of Rwanda · ExamLab · 2025/2026</p>
+        <p style="font-size: 12px; color: #98a4aa; text-align: center; margin: 0;">${escapeHtml(env.brand.name)} · ${escapeHtml(env.brand.tagline)}</p>
       </div>
     </body>
     </html>
   `;
 
   const text = `
-UR ExamLab — ${copy.heading}
+${env.brand.name} — ${copy.heading}
 
 Hello ${rawName},
 
@@ -84,9 +84,9 @@ ${copy.intro} ${code}
 
 This code expires in 10 minutes and can only be used once.
 
-If you didn't request this code, please ignore this email or contact IT support.
+If you didn't request this code, please ignore this email or contact your school's IT support.
 
-University of Rwanda · ExamLab · 2025/2026
+${env.brand.name} · ${env.brand.tagline}
   `.trim();
 
   const tx = getTransporter();
@@ -95,7 +95,7 @@ University of Rwanda · ExamLab · 2025/2026
     return { success: true, preview: true };
   }
 
-  const from = process.env.EMAIL_FROM || 'UR ExamLab <noreply@ur-examlab.ac.rw>';
+  const from = process.env.EMAIL_FROM || `${env.brand.name} <${env.brand.supportEmail}>`;
   await tx.sendMail({ from, to, subject: copy.subject, text, html });
   return { success: true };
 }

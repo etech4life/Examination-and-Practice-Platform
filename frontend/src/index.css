@@ -1,13 +1,35 @@
 @import "tailwindcss";
 
+/* Design tokens modelled on dts-rw.com: Inter type, cyan / navy / green palette,
+   8px controls, 16px cards, soft layered shadows. */
 @theme {
-  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  
-  --color-ur-primary: #00618B;
-  --color-ur-primary-dark: #004D70;
-  --color-ur-royal: #0C4BAC;
-  --color-ur-navy: #0A2540;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Brand */
+  --color-ur-primary: #23A8DE;       /* fills, borders, rings */
+  --color-ur-primary-light: #5CC7F0;
+  --color-ur-primary-hover: #1D96CA;
+  --color-ur-primary-soft: #E6F6FB;
+  --color-ur-ink: #0E7FB5;           /* primary as text on light backgrounds (readable) */
+  --color-ur-primary-dark: #142851;  /* navy: hovers, headings, dark bars */
+  --color-ur-royal: #1A3570;
+  --color-ur-navy: #0F1F3D;          /* footer, sidebars */
+  --color-ur-navy-deep: #0D1B38;
+  --color-ur-accent: #39B24C;        /* green call-to-action */
+  --color-ur-accent-hover: #2E8F3D;
+  --color-ur-warning: #F59E0B;
+  --color-ur-bg: #F5F7FA;
+  --color-ur-border: #EEF0F4;
+  --color-ur-muted: #6B7280;
+
+  /* "Black" text across the app becomes DTS's soft ink */
+  --color-black: #1A1A2E;
+
+  --radius-card: 16px;
+  --shadow-card: 0 1px 3px #00000014, 0 1px 2px #0000000a;
+  --shadow-card-hover: 0 10px 25px -5px #00000014, 0 8px 10px -6px #0000000a;
+  --shadow-float: 0 20px 40px -12px #14285126;
 }
 
 html, body {
@@ -17,8 +39,95 @@ html, body {
   max-width: 100%;
   overflow-x: clip;
   font-family: var(--font-sans);
-  color: #000000;
+  color: #1A1A2E;
   background-color: #ffffff;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* DTS headings: heavy weight, tight tracking */
+h1, h2, h3 {
+  letter-spacing: -0.025em;
+}
+
+/* Signature cyan -> green -> amber rule under top bars */
+.dts-rule {
+  position: relative;
+}
+.dts-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: linear-gradient(90deg, #23A8DE 0%, #39B24C 60%, #F59E0B 100%);
+  pointer-events: none;
+}
+.dts-rule-top::before {
+  content: "";
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, #23A8DE 0%, #39B24C 60%, #F59E0B 100%);
+}
+
+/* Gradient wordmark text (cyan -> green) */
+.dts-gradient-text {
+  background: linear-gradient(90deg, #5CC7F0 0%, #39B24C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Slowly drifting colour wash (used over photos on the sign-in panel) */
+@keyframes gradient-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.animate-gradient-pan {
+  background-size: 300% 300%;
+  animation: gradient-pan 14s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-gradient-pan { animation: none; }
+}
+
+/* Endless horizontal scroll (content is rendered twice; pauses on hover) */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+}
+.marquee-pause:hover .animate-marquee,
+.marquee-pause:focus-within .animate-marquee {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+}
+
+::selection {
+  background: #23A8DE33;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes kenburns-zoom {

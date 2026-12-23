@@ -27,7 +27,7 @@ import {
   Spinner,
   StatTile,
 } from '../ui';
-import { formatDateTime } from '../format';
+import { formatDateTime, levelText } from '../format';
 
 export default function OverviewPanel() {
   const [overview, setOverview] = useState<StaffOverviewData | null>(null);
@@ -75,46 +75,48 @@ export default function OverviewPanel() {
       {error && <Notice tone="warning" onRetry={load}>{error}</Notice>}
 
       {/* Welcome strip */}
-      <div className="bg-[#003852] text-white rounded-md p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-br from-ur-navy-deep via-ur-primary-dark to-ur-royal text-white rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-ur-primary/30 blur-3xl" />
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
-            {isAdmin ? 'Administrator · institution-wide' : `Lecturer · ${cohort.scope || 'your programme'}`}
+          <p className="relative text-[11px] font-bold uppercase tracking-[0.12em] text-ur-primary-light">
+            {isAdmin ? 'Administrator · whole school' : `Lecturer · ${cohort.scope || 'your programme'}`}
           </p>
-          <h2 className="text-lg font-extrabold mt-0.5">
+          <h2 className="relative text-2xl font-extrabold tracking-[-0.02em] mt-1">
             Welcome back{overview?.staff?.fullName ? `, ${overview.staff.fullName}` : ''}
           </h2>
-          <p className="text-xs text-white/70 mt-1">
+          <p className="relative text-sm text-white/70 mt-1.5 flex items-center gap-2">
+            {live.length > 0 && <span className="h-2 w-2 rounded-full bg-ur-accent animate-pulse" />}
             {live.length
-              ? `${live.length} student${live.length === 1 ? ' is' : 's are'} sitting an assessment right now.`
-              : 'No assessments are in progress right now.'}
+              ? `${live.length} sitting an assessment now`
+              : 'No assessments in progress'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/staff/dashboard/exams" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white text-[#003852] text-xs font-bold hover:bg-slate-100">
-            <BookOpen className="w-3.5 h-3.5" /> Manage assessments
+        <div className="relative flex flex-wrap gap-2">
+          <Link to="/staff/dashboard/exams" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-ur-accent text-white text-[13px] font-semibold hover:bg-ur-accent-hover hover:-translate-y-px transition-all">
+            <BookOpen className="w-4 h-4" /> Assessments
           </Link>
-          <Link to="/staff/dashboard/upload" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-white/30 text-white text-xs font-bold hover:bg-white/10">
-            <FileQuestion className="w-3.5 h-3.5" /> Question bank
+          <Link to="/staff/dashboard/upload" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
+            <FileQuestion className="w-4 h-4" /> Question bank
           </Link>
-          <Link to="/staff/dashboard/monitor" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-white/30 text-white text-xs font-bold hover:bg-white/10">
-            <Activity className="w-3.5 h-3.5" /> Live monitor
-            {live.length > 0 && <span className="ml-0.5 px-1.5 rounded bg-emerald-400 text-[#003852] tabular-nums">{live.length}</span>}
+          <Link to="/staff/dashboard/monitor" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
+            <Activity className="w-4 h-4" /> Live monitor
+            {live.length > 0 && <span className="ml-0.5 px-1.5 rounded-full bg-ur-accent text-white tabular-nums">{live.length}</span>}
           </Link>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <StatTile icon={Users} label="Active students" value={cohort.activeStudents ?? 0} sub={`${cohort.students ?? 0} on the roster`} tone="text-emerald-700 bg-emerald-50" />
-        <StatTile icon={BookOpen} label="Modules" value={cohort.courses ?? 0} sub={isAdmin ? 'All programmes' : cohort.scope} />
-        <StatTile icon={GraduationCap} label="Graded attempts" value={cohort.gradedAttempts ?? 0} sub={`Average score ${cohort.averageScore ?? 0}%`} tone="text-violet-700 bg-violet-50" />
-        <StatTile icon={TrendingUp} label="Pass rate" value={`${cohort.passRate ?? 0}%`} sub="Across all graded attempts" tone="text-[#00618B] bg-sky-50" />
+        <StatTile icon={Users} label="Active students" value={cohort.activeStudents ?? 0} sub={`${cohort.students ?? 0} on the roster`} tone="text-ur-accent" />
+        <StatTile icon={BookOpen} label="Modules" value={cohort.courses ?? 0} sub={isAdmin ? 'Whole school' : cohort.scope} />
+        <StatTile icon={GraduationCap} label="Graded attempts" value={cohort.gradedAttempts ?? 0} sub={`Average score ${cohort.averageScore ?? 0}%`} tone="text-violet-600" />
+        <StatTile icon={TrendingUp} label="Pass rate" value={`${cohort.passRate ?? 0}%`} sub="All graded attempts" tone="text-ur-ink" />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 items-start">
         <Card
           className="xl:col-span-3"
           title="Module performance"
-          subtitle="Lowest averages first: where teaching support helps most"
+          subtitle="Lowest averages first"
           icon={Target}
           bodyClassName="p-0"
         >
@@ -125,18 +127,18 @@ export default function OverviewPanel() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {attention.map((course) => (
-                <li key={course.id} className="px-4 sm:px-5 py-3.5">
+                <li key={course.id} className="px-5 sm:px-6 py-4 hover:bg-ur-bg/60 transition-colors">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        <span className="font-mono text-[#004D70]">{course.code}</span> · {course.title}
+                      <p className="text-sm font-bold text-black truncate">
+                        <span className="text-ur-ink">{course.code}</span> · {course.title}
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Year {course.yearOfStudy} · {course.students} student{course.students === 1 ? '' : 's'} · {course.attempts} attempt{course.attempts === 1 ? '' : 's'}
+                        {levelText(course.yearOfStudy)} · {course.students} student{course.students === 1 ? '' : 's'} · {course.attempts} attempt{course.attempts === 1 ? '' : 's'}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-extrabold tabular-nums text-slate-900">{course.average}%</p>
+                      <p className="text-lg font-extrabold tracking-tight tabular-nums text-ur-primary-dark">{course.average}%</p>
                       <p className="text-[10px] text-slate-500 tabular-nums">{course.passRate}% pass</p>
                     </div>
                   </div>
@@ -147,7 +149,7 @@ export default function OverviewPanel() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 self-center">Weakest</span>
                       {course.weakestTopics.map((topic) => (
-                        <span key={topic.topic} className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900">
+                        <span key={topic.topic} className="px-2 py-0.5 rounded-full bg-amber-50 text-[10px] font-semibold text-amber-800">
                           {topic.title} · {topic.percentage}%
                         </span>
                       ))}
@@ -158,7 +160,7 @@ export default function OverviewPanel() {
             </ul>
           )}
           {untouched.length > 0 && (
-            <p className="px-4 sm:px-5 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+            <p className="px-5 sm:px-6 py-3 border-t border-ur-border text-xs text-ur-muted">
               No attempts yet in: {untouched.map((course) => course.code).join(', ')}
             </p>
           )}
@@ -169,7 +171,7 @@ export default function OverviewPanel() {
             title="Recent integrity flags"
             icon={ShieldAlert}
             actions={
-              <Link to="/staff/dashboard/monitor" className="text-[11px] font-bold text-[#004D70] hover:underline inline-flex items-center gap-1">
+              <Link to="/staff/dashboard/monitor" className="text-xs font-semibold text-ur-ink hover:underline inline-flex items-center gap-1">
                 Review all <ArrowRight className="w-3 h-3" />
               </Link>
             }
@@ -182,11 +184,11 @@ export default function OverviewPanel() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {flagged.map((session) => (
-                  <li key={session.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                  <li key={session.id} className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-ur-bg/60 transition-colors">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{session.student?.fullName || 'Unknown student'}</p>
+                      <p className="text-[13px] font-bold text-black truncate">{session.student?.fullName || 'Unknown student'}</p>
                       <p className="text-[11px] text-slate-500 truncate">
-                        <span className="font-mono">{session.courseCode}</span> · {formatDateTime(session.submittedAt)}
+                        <span className="font-semibold">{session.courseCode}</span> · {formatDateTime(session.submittedAt)}
                       </p>
                     </div>
                     {session.autoSubmittedForIntegrity ? (
@@ -202,16 +204,6 @@ export default function OverviewPanel() {
             )}
           </Card>
 
-          <Card title="Your responsibilities" icon={GraduationCap}>
-            <ul className="space-y-2 text-xs text-slate-600">
-              <li className="flex gap-2"><span className="text-[#004D70] font-bold">1.</span> Keep each module's question bank large enough for its assessments (Question Bank).</li>
-              <li className="flex gap-2"><span className="text-[#004D70] font-bold">2.</span> Publish assessments only when ready; drafts stay hidden from students.</li>
-              <li className="flex gap-2"><span className="text-[#004D70] font-bold">3.</span> Review integrity flags after each sitting (Live Monitoring).</li>
-              {isAdmin && (
-                <li className="flex gap-2"><span className="text-[#004D70] font-bold">4.</span> Set platform exam rules and manage locked accounts (Rules &amp; Security, Students).</li>
-              )}
-            </ul>
-          </Card>
         </div>
       </div>
     </div>

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   AlertCircle,
-  Phone,
   Mail,
   Lock,
   Eye,
@@ -11,7 +10,8 @@ import {
   CheckCircle2,
   ShieldCheck,
 } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
+import { useBrand } from '@/hooks/useBrand';
+import { PlatformLogo } from '@/components/brand/Brand';
 import campusImage from '@/assets/image/image_1.jpg';
 import { authService } from '@/services/authService';
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
@@ -22,6 +22,7 @@ type RecoveryStep = 'email' | 'otp' | 'newPassword' | 'done';
 const OTP_LENGTH = 6;
 
 export default function ForgotPasswordPage() {
+  const brand = useBrand();
   const [step, setStep] = useState<RecoveryStep>('email');
 
   const [email, setEmail] = useState('');
@@ -217,30 +218,18 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen lg:h-screen w-full max-w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
       {/* Left side: Institutional visual banner */}
-      <div className="relative lg:w-3/5 bg-[#004D70] text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between shrink-0 overflow-hidden">
+      <div className="relative lg:w-3/5 bg-ur-primary-dark text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between shrink-0 overflow-hidden">
         <img
           src={campusImage}
-          alt="University of Rwanda Campus"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#002738]/95 via-[#004D70]/88 to-[#002738]/70" />
+        <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-ur-navy-deep/95 via-ur-primary-dark/88 to-ur-navy-deep/70" />
 
         {/* Top brand header */}
         <div className="relative z-10 flex items-center gap-3">
-          <img
-            src={urLogo}
-            alt="University of Rwanda Emblem"
-            className="h-11 w-11 sm:h-12 sm:w-12 object-contain"
-          />
-          <div>
-            <span className="text-sm sm:text-base font-bold uppercase tracking-wider block text-white leading-tight">
-              University of Rwanda
-            </span>
-            <span className="text-xs text-white/80 font-medium">
-              Online Exam Practice Platform
-            </span>
-          </div>
+          <PlatformLogo name={brand.name} tagline="Online exam practice" tone="light" />
         </div>
 
         {/* Center narrative */}
@@ -251,7 +240,7 @@ export default function ForgotPasswordPage() {
             Student Account.
           </h2>
           <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-            Verify your registered University of Rwanda email with a 6-digit code to set a new
+            Verify the email registered with your school with a 6-digit code to set a new
             password and continue preparing with your module past papers.
           </p>
 
@@ -266,14 +255,13 @@ export default function ForgotPasswordPage() {
 
         {/* Bottom helpdesk direct line */}
         <div className="relative z-10 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
-          <div className="flex items-center gap-1.5">
-            <Phone className="w-3.5 h-3.5 text-white" />
-            <span>+250 796 194 401</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Mail className="w-3.5 h-3.5 text-white" />
-            <span>exams.support@ur.ac.rw</span>
-          </div>
+          <span className="text-white/60">Email not recognised? Your school’s examinations office can update it.</span>
+          {brand.supportEmail && (
+            <a href={`mailto:${brand.supportEmail}`} className="flex items-center gap-1.5 hover:text-white">
+              <Mail className="w-3.5 h-3.5 text-white" />
+              <span>{brand.supportEmail}</span>
+            </a>
+          )}
         </div>
       </div>
 
@@ -283,7 +271,7 @@ export default function ForgotPasswordPage() {
         <div className="flex items-center justify-between pb-2 lg:pb-1.5 shrink-0">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold text-[#00618B] hover:text-[#004D70] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold text-ur-ink hover:text-ur-primary-dark transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Sign In</span>
@@ -309,9 +297,9 @@ export default function ForgotPasswordPage() {
                     <span
                       className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
                         isActive
-                          ? 'bg-[#00618B] text-white'
+                          ? 'bg-ur-primary text-white'
                           : isCompleted
-                          ? 'bg-[#004D70] text-white'
+                          ? 'bg-ur-primary-dark text-white'
                           : 'bg-slate-200 text-slate-600'
                       }`}
                     >
@@ -320,9 +308,9 @@ export default function ForgotPasswordPage() {
                     <span
                       className={
                         isActive
-                          ? 'text-[#00618B]'
+                          ? 'text-ur-ink'
                           : isCompleted
-                          ? 'text-[#004D70]'
+                          ? 'text-ur-primary-dark'
                           : 'text-black/45'
                       }
                     >
@@ -348,8 +336,8 @@ export default function ForgotPasswordPage() {
 
           {/* Status info banner */}
           {statusMessage && !errorMessage && step !== 'done' && (
-            <div className="p-3 lg:p-2.5 rounded-lg bg-slate-50 border-l-4 border-[#00618B] text-xs text-black space-y-0.5">
-              <p className="leading-relaxed text-[#004D70] font-medium">{statusMessage}</p>
+            <div className="p-3 lg:p-2.5 rounded-lg bg-slate-50 border-l-4 border-ur-primary text-xs text-black space-y-0.5">
+              <p className="leading-relaxed text-ur-primary-dark font-medium">{statusMessage}</p>
             </div>
           )}
 
@@ -383,9 +371,9 @@ export default function ForgotPasswordPage() {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. student@ur.ac.rw"
+                      placeholder="e.g. your.name@school.ac.rw"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                   </div>
                 </div>
@@ -393,7 +381,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
@@ -442,7 +430,7 @@ export default function ForgotPasswordPage() {
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
                         onPaste={handleOtpPaste}
                         aria-label={`Verification code digit ${index + 1}`}
-                        className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-black transition-all"
+                        className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-black transition-all"
                       />
                     ))}
                   </div>
@@ -464,7 +452,7 @@ export default function ForgotPasswordPage() {
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resendCooldown > 0 || isLoading}
-                    className="font-bold text-[#00618B] hover:text-[#004D70] disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
+                    className="font-bold text-ur-ink hover:text-ur-primary-dark disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
                   >
                     {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
                   </button>
@@ -473,7 +461,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading || otpDigits.join('').length !== OTP_LENGTH}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
@@ -496,7 +484,7 @@ export default function ForgotPasswordPage() {
                   Create New Password
                 </h1>
                 <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter a new password for your University of Rwanda exam account.
+                  Enter a new password for your {brand.name} exam account.
                 </p>
               </div>
 
@@ -520,7 +508,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Min 8 characters"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                     <button
                       type="button"
@@ -552,7 +540,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                   </div>
                 </div>
@@ -562,7 +550,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
@@ -580,7 +568,7 @@ export default function ForgotPasswordPage() {
           {/* COMPLETION SCREEN */}
           {step === 'done' && (
             <div className="p-6 bg-slate-50 border border-slate-200 rounded-lg text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-[#00618B] text-white flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-ur-primary text-white flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div className="space-y-1">
@@ -594,7 +582,7 @@ export default function ForgotPasswordPage() {
               </div>
               <Link
                 to="/login"
-                className="w-full py-3 lg:py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white font-bold text-sm shadow-sm transition-colors inline-flex items-center justify-center"
+                className="w-full py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-sm shadow-sm transition-colors inline-flex items-center justify-center"
               >
                 Sign In Now
               </Link>
@@ -607,7 +595,7 @@ export default function ForgotPasswordPage() {
               <span>Remembered your password? </span>
               <Link
                 to="/login"
-                className="font-bold text-[#00618B] hover:text-[#004D70] hover:underline"
+                className="font-bold text-ur-ink hover:text-ur-primary-dark hover:underline"
               >
                 Sign in here
               </Link>
@@ -617,7 +605,7 @@ export default function ForgotPasswordPage() {
 
         {/* Bottom institutional regulation footer */}
         <div className="pt-1.5 text-center text-[10px] text-black/60 shrink-0">
-          Official Examination Portal · Managed under University of Rwanda Academic Regulations.
+          {brand.name} · Each school’s examination regulations apply to its own learners.
         </div>
       </div>
     </div>

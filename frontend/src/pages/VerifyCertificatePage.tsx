@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BadgeCheck, CircleX, Loader2, Search, ShieldCheck } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
 import apiClient from '@/services/api';
+import { useBrand } from '@/hooks/useBrand';
+import { PlatformMark, SchoolLogo } from '@/components/brand/Brand';
+import { labelsOf, type Institution } from '@/services/platformService';
 
 // Public page: employers and institutions confirm a certificate is genuine.
 // Backed by GET /credentials/verify/:code, which recomputes the signature.
@@ -20,7 +22,9 @@ interface VerifyResult {
     level?: string;
     issuedAt: string;
     expiresAt?: string;
-    issuer?: { name?: string };
+    issuer?: { name?: string; platform?: string };
+    platform?: string;
+    institution?: Pick<Institution, 'code' | 'name' | 'shortName' | 'type' | 'logo' | 'primaryColor' | 'city' | 'country' | 'labels'> | null;
     evidence?: { gradedAttempts?: number; averagePercentage?: number; passRate?: number; bestPercentage?: number };
     student?: { fullName: string; registrationNumber: string; program?: string; yearOfStudy?: number; college?: string } | null;
   };
@@ -33,6 +37,7 @@ function longDate(iso?: string) {
 export default function VerifyCertificatePage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
+  const brand = useBrand();
   const [input, setInput] = useState(code);
   // Keyed by the code it answers, so a stale answer never shows for a new code.
   const [outcome, setOutcome] = useState<{ code: string; result: VerifyResult | null; error: string } | null>(null);
@@ -66,6 +71,9 @@ export default function VerifyCertificatePage() {
   };
 
   const credential = result?.credential;
+  const school = credential?.institution || null;
+  const schoolName = school?.name || credential?.issuer?.name || 'the issuing school';
+  const labels = labelsOf(school as Institution | null);
   const checks = result
     ? [
         { label: 'Signature matches the issued record', ok: result.signatureValid },
@@ -76,18 +84,18 @@ export default function VerifyCertificatePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-black">
-      <header className="bg-[#003852] text-white">
+      <header className="bg-ur-navy text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
-          <img src={urLogo} alt="" className="w-10 h-10 rounded-full bg-white p-0.5" />
+          <PlatformMark className="w-10 h-10" />
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">University of Rwanda</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">{brand.name}</p>
             <h1 className="text-sm sm:text-base font-extrabold">Certificate Verification</h1>
           </div>
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <form onSubmit={submit} className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
+        <form onSubmit={submit} className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
           <label htmlFor="verify-code" className="sr-only">Verification code</label>
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-black/40 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -96,14 +104,14 @@ export default function VerifyCertificatePage() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="e.g. UR-EXAM-2025-2026-1A2B3C4D"
-              className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-[2px] text-sm font-semibold tracking-wide uppercase focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/20"
+              className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold tracking-wide uppercase focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/20"
               autoComplete="off"
               spellCheck={false}
             />
           </div>
           <button
             type="submit"
-            className="px-5 py-2.5 bg-[#00618B] hover:bg-[#004D70] text-white text-sm font-bold rounded-[2px] flex items-center justify-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 bg-ur-primary hover:bg-ur-primary-dark text-white text-sm font-bold rounded-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
             Verify
@@ -111,19 +119,19 @@ export default function VerifyCertificatePage() {
         </form>
 
         {loading && (
-          <div className="bg-white border border-slate-200 rounded-[2px] p-8 flex items-center justify-center gap-3 text-sm text-black/60">
-            <Loader2 className="w-5 h-5 animate-spin text-[#00618B]" />
-            Checking the University record...
+          <div className="bg-white border border-slate-200 rounded-lg p-8 flex items-center justify-center gap-3 text-sm text-black/60">
+            <Loader2 className="w-5 h-5 animate-spin text-ur-ink" />
+            Checking the issuing school’s record...
           </div>
         )}
 
         {!loading && error && (
-          <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-[2px] p-4 text-sm text-red-800">{error}</div>
+          <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-4 text-sm text-red-800">{error}</div>
         )}
 
         {!loading && !error && result && (
           <section
-            className={`bg-white border rounded-[2px] overflow-hidden ${result.valid ? 'border-green-300' : 'border-red-300'}`}
+            className={`bg-white border rounded-lg overflow-hidden ${result.valid ? 'border-green-300' : 'border-red-300'}`}
             aria-live="polite"
           >
             <div className={`p-5 sm:p-6 flex items-start gap-4 ${result.valid ? 'bg-green-50' : 'bg-red-50'}`}>
@@ -142,12 +150,23 @@ export default function VerifyCertificatePage() {
 
             {credential && (
               <div className="p-5 sm:p-6 space-y-5">
+                <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <SchoolLogo institution={school ? { ...school, logo: school.logo || '' } : null} className="w-11 h-11" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-black/50">Issued by</p>
+                    <p className="font-extrabold text-black truncate">{schoolName}</p>
+                    <p className="text-[11px] text-black/55">
+                      {[school?.city, school?.country].filter(Boolean).join(', ')}
+                      {school?.city || school?.country ? ' · ' : ''}Verified on {credential.platform || brand.name}
+                    </p>
+                  </div>
+                </div>
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
                   {[
                     ['Holder', credential.student?.fullName],
-                    ['Registration number', credential.student?.registrationNumber],
-                    ['Programme', [credential.student?.program, credential.student?.yearOfStudy && `Year ${credential.student.yearOfStudy}`].filter(Boolean).join(' · ')],
-                    ['College', credential.student?.college],
+                    [labels.studentId, credential.student?.registrationNumber],
+                    [labels.group, [credential.student?.program, credential.student?.yearOfStudy && `${labels.level} ${credential.student.yearOfStudy}`].filter(Boolean).join(' · ')],
+                    [labels.division, credential.student?.college],
                     ['Certificate', credential.title],
                     ['Code', credential.code],
                     ['Issued', longDate(credential.issuedAt)],
@@ -161,7 +180,7 @@ export default function VerifyCertificatePage() {
                 </dl>
 
                 {credential.evidence && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-[2px] overflow-hidden">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-lg overflow-hidden">
                     {[
                       ['Graded sessions', credential.evidence.gradedAttempts],
                       ['Average', `${credential.evidence.averagePercentage ?? 0}%`],
@@ -169,7 +188,7 @@ export default function VerifyCertificatePage() {
                       ['Best result', `${credential.evidence.bestPercentage ?? 0}%`],
                     ].map(([label, value]) => (
                       <div key={label as string} className="bg-white p-3 text-center">
-                        <p className="text-lg font-extrabold tabular-nums text-[#003852]">{value}</p>
+                        <p className="text-lg font-extrabold tabular-nums text-ur-navy">{value}</p>
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-black/50">{label}</p>
                       </div>
                     ))}
@@ -195,12 +214,12 @@ export default function VerifyCertificatePage() {
 
         {!code && !loading && (
           <p className="text-sm text-black/60 text-center">
-            Enter the verification code printed at the bottom right of a UR Exam Readiness Certificate.
+            Enter the verification code printed at the bottom right of an Exam Readiness Certificate issued on {brand.name}.
           </p>
         )}
 
         <p className="text-center text-xs text-black/50">
-          <Link to="/" className="font-semibold text-[#00618B] hover:underline">UR ExamLab home</Link>
+          <Link to="/" className="font-semibold text-ur-ink hover:underline">{brand.name} home</Link>
         </p>
       </main>
     </div>

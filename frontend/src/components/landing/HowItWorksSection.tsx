@@ -1,113 +1,92 @@
 import { Link } from 'react-router-dom';
+import { ArrowRight, Building2, Timer, BarChart3, Check } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 interface StepItem {
-  step: string;
+  icon: LucideIcon;
   title: string;
   description: string;
   details: string[];
 }
 
-// Three preparation steps for students
 const STEPS: StepItem[] = [
   {
-    step: '01',
-    title: 'Choose Your College & Course',
+    icon: Building2,
+    title: 'Choose your school and sign in',
     description:
-      'Pick your UR college, department, and course module. Find real past exam papers from 2018 to 2025 that match your course outline.',
-    details: [
-      'Real past exam papers from previous years',
-      'Organized by semester and course code',
-      'Updated regularly for all departments',
-    ],
+      'Pick your university or secondary school, then sign in with the student ID and PIN your school gave you.',
+    details: ['Modules matched to your programme and level', 'Past papers published by your own teachers'],
   },
   {
-    step: '02',
-    title: 'Practice with a Real Exam Timer',
+    icon: Timer,
+    title: 'Practise with a real exam timer',
     description:
-      'Take exams with a live countdown clock and a simple question screen, just like in the real University of Rwanda computer exam hall.',
-    details: [
-      'Live countdown clock to track your remaining time',
-      'Your answers save automatically if your internet cuts',
-      'Clean screen with zero distractions',
-    ],
+      'Take module tests and past papers on a clean exam screen with a server-controlled countdown, like a computer-based exam hall.',
+    details: ['Answers save automatically', 'Resume after a dropped connection'],
   },
   {
-    step: '03',
-    title: 'See Your Score & Clear Answers',
+    icon: BarChart3,
+    title: 'Review your answers and improve',
     description:
-      'Submit your practice exam to see your score immediately, along with simple step by step explanations for each question.',
-    details: [
-      'Instant score as soon as you submit',
-      'Step by step explanations for every question',
-      'See which topics you need to review more',
-    ],
+      'See your score as soon as you submit, read step-by-step explanations, and find the topics to revise next.',
+    details: ['Per-topic breakdown', 'Certificate when you complete your modules'],
   },
 ];
 
 export default function HowItWorksSection() {
   return (
-    <section className="py-10 sm:py-12 lg:py-14 bg-white text-black border-t border-slate-100">
+    <section id="how-it-works" className="scroll-mt-28 py-14 sm:py-16 lg:py-20 bg-slate-50 text-black">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section title and description */}
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-black tracking-tight">
-            How It Works
+        <div className="max-w-2xl">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">How it works</p>
+          <h2 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight">
+            From sign-in to exam-ready in three steps
           </h2>
-          <p className="text-xs sm:text-sm md:text-base text-black font-normal leading-relaxed">
-            Three simple steps to practice and prepare for your University of Rwanda exams.
+          <p className="mt-3 text-sm sm:text-base text-black/70 leading-relaxed">
+            The same simple flow at university or secondary school.
           </p>
         </div>
 
-        {/* Three borderless step cards with circular number badges */}
-        <div className="mt-6 sm:mt-7 grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
-          {STEPS.map((item) => (
-            <div
-              key={item.step}
-              className="bg-slate-50 p-6 sm:p-7 flex flex-col justify-between"
-            >
-              <div className="space-y-4">
-                {/* Step number badge: clean circle with standard sans font */}
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#004D70] text-white font-sans font-bold text-sm">
-                    {item.step}
-                  </span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
-                    Step {item.step}
-                  </span>
-                </div>
-
-                <h3 className="text-base sm:text-lg font-bold text-black leading-snug">
+        <ol className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
+          {STEPS.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.title} className="relative rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 shadow-xs">
+                <Icon className="w-9 h-9 text-ur-ink" strokeWidth={1.6} aria-hidden="true" />
+                <h3 className="mt-5 text-base sm:text-lg font-bold leading-snug">
+                  <span className="sr-only">Step {index + 1}: </span>
                   {item.title}
                 </h3>
-
-                <p className="text-xs sm:text-sm text-black font-normal leading-relaxed">
-                  {item.description}
-                </p>
-
-                {/* Key feature list (borderless) */}
-                <ul className="space-y-2 pt-1">
+                <p className="mt-2 text-sm text-black/70 leading-relaxed">{item.description}</p>
+                <ul className="mt-4 space-y-2">
                   {item.details.map((detail) => (
-                    <li
-                      key={detail}
-                      className="flex items-start gap-2 text-xs text-black font-medium"
-                    >
-                      <span className="text-[#00618B] font-bold select-none shrink-0">-</span>
-                      <span>{detail}</span>
+                    <li key={detail} className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-black/80">
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-px" />
+                      {detail}
                     </li>
                   ))}
                 </ul>
-              </div>
-            </div>
-          ))}
-        </div>
+                {index < STEPS.length - 1 && (
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="hidden md:block absolute top-1/2 -right-[1.05rem] lg:-right-[1.2rem] -translate-y-1/2 w-5 h-5 text-slate-300"
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
 
-        {/* Call to action button */}
-        <div className="mt-6 sm:mt-8 text-center">
+        <div className="mt-10 flex flex-col sm:flex-row items-center gap-3">
           <Link
             to="/login"
-            className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white font-bold text-xs sm:text-sm shadow-md transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-sm shadow-sm transition-colors"
           >
-            Start Practicing Today
+            Start practising
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <Link to="/guidelines" className="text-sm font-semibold text-ur-ink hover:underline px-2">
+            Read the exam guidelines
           </Link>
         </div>
       </div>

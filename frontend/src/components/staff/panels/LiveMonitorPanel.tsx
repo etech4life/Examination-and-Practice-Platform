@@ -101,7 +101,7 @@ export default function LiveMonitorPanel() {
                 <tr className={lvl === 'Flagged' ? 'bg-red-50/40' : 'hover:bg-slate-50/70'}>
                   <td className="px-4 py-3">
                     <p className="font-bold text-slate-900">{s.student?.fullName || 'Unknown'}</p>
-                    <p className="font-mono text-[11px] text-[#004D70]">{s.student?.registrationNumber || '—'}</p>
+                    <p className="font-mono text-[11px] text-ur-primary-dark">{s.student?.registrationNumber || '—'}</p>
                   </td>
                   <td className="px-4 py-3 max-w-[240px]">
                     <p className="font-semibold text-slate-800 truncate">{s.assessmentTitle}</p>
@@ -123,7 +123,7 @@ export default function LiveMonitorPanel() {
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-[#004D70] rounded-full" style={{ width: `${pct}%` }} />
+                        <div className="h-full bg-ur-primary-dark rounded-full" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="text-slate-500 tabular-nums">{s.answeredCount}/{s.totalQuestions}</span>
                     </div>
@@ -138,7 +138,7 @@ export default function LiveMonitorPanel() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     {s.recentEvents.length > 0 && (
-                      <button type="button" onClick={() => setExpanded(open ? null : s.id)} aria-expanded={open} className="text-[11px] font-bold text-[#004D70] hover:underline cursor-pointer whitespace-nowrap">
+                      <button type="button" onClick={() => setExpanded(open ? null : s.id)} aria-expanded={open} className="text-[11px] font-bold text-ur-primary-dark hover:underline cursor-pointer whitespace-nowrap">
                         {open ? 'Hide log' : `Event log (${s.recentEvents.length})`}
                       </button>
                     )}
@@ -204,7 +204,7 @@ export default function LiveMonitorPanel() {
         icon={ShieldAlert}
         actions={
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} className="accent-[#004D70] w-4 h-4" />
+            <input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} className="accent-ur-primary-dark w-4 h-4" />
             Flagged only
           </label>
         }

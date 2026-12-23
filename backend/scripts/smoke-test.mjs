@@ -319,7 +319,7 @@ r = await api('POST', '/auth/forgot-password', { body: { email: RS_EMAIL.toUpper
 check('forgot-password known email -> identical message', r.status === 200 && r.data.message === genericMsg);
 const resetOtp = await mongoose.connection.db
   .collection('otps')
-  .findOne({ identifier: RS_REG, type: 'password-reset', consumed: false }, { sort: { createdAt: -1 } });
+  .findOne({ identifier: String((await mongoose.connection.db.collection('students').findOne({ registrationNumber: RS_REG }))._id), type: 'password-reset', consumed: false }, { sort: { createdAt: -1 } });
 check('reset code issued (6 digits)', /^\d{6}$/.test(resetOtp?.code || ''));
 r = await api('POST', '/auth/verify-otp', { body: { email: RS_EMAIL, otp: resetOtp.code === '000000' ? '111111' : '000000' } });
 check('wrong reset code -> 401', r.status === 401);

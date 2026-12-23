@@ -2,13 +2,15 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
-import { verifyRegistrationNumber } from '../services/urRegistry.js';
+import { verifyRegistrationNumber } from '../services/registryService.js';
+import { getInstitution, publicInstitution, resolveActiveInstitution } from '../services/institutionService.js';
 import { authenticate } from '../middleware/auth.js';
 import { ApiError, asyncHandler, requireFields } from '../utils/errors.js';
 import { Student } from '../models/Student.js';
 import { requestOTP, verifyOTP } from '../services/otpService.js';
 import crypto from 'node:crypto';
 import { hashPassword } from '../utils/password.js';
+import { assertImageDataUrl } from '../utils/images.js';
 import { assertPasswordPolicy } from '../utils/passwordPolicy.js';
 import { assertNotLocked, clearFailedLogins, recordFailedLogin, LOCK_MINUTES } from '../utils/loginGuard.js';
 
@@ -40,6 +42,22 @@ const passwordChangeLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many password change attempts. Try again in 15 minutes.' },
 });
+
+const STAFF_ROLES = ['lecturer', 'admin', 'superadmin'];
+
+// A suspended school's staff cannot sign in. Platform super-admins have no
+// school. Returns the institution (or null for a super-admin).
+async function assertStaffInstitutionActive(staff) {
+  if (staff.role === 'superadmin') return null;
+  const institution = staff.institution ? await getInstitution(staff.institution) : null;
+  if (!institution) throw new ApiError(403, 'This account is not linked to a school. Contact the platform team.');
+  if (institution.status !== 'active') {
+    throw new ApiError(403, `${institution.name} is currently suspended on this platform.`, {
+      code: 'INSTITUTION_SUSPENDED',
+    });
+  }
+  return institution;
+}
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -97,7 +115,11 @@ router.post(
   handshakeLimiter,
   asyncHandler(async (req, res) => {
     requireFields(req.body, ['registrationNumber', 'password']);
-    const student = await verifyRegistrationNumber(req.body.registrationNumber);
+    // Students pick their school on the sign-in page; older clients that send
+    // no school fall back to the default institution.
+    const institution = await resolveActiveInstitution(req.body.institutionCode || env.defaultInstitution);
+    const { student, mode } = await verifyRegistrationNumber(institution, req.body.registrationNumber);
+    const idLabel = (institution.labels?.studentId || 'registration number').toLowerCase();
 
     // Staff accounts must sign in through the email + OTP two-factor flow.
     if (student.role && student.role !== 'student') {
@@ -111,8 +133,8 @@ router.post(
       throw new ApiError(
         401,
         remaining > 0
-          ? `Incorrect registration number or PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} left before the account is locked.`
-          : `Incorrect registration number or PIN. The account is now locked for ${LOCK_MINUTES} minutes.`
+          ? `Incorrect ${idLabel} or PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} left before the account is locked.`
+          : `Incorrect ${idLabel} or PIN. The account is now locked for ${LOCK_MINUTES} minutes.`
       );
     }
 
@@ -135,8 +157,9 @@ router.post(
     res.json({
       token,
       student: student.toProfile(),
+      institution: publicInstitution(institution),
       access: {
-        mode: env.urRegistryApi ? 'institutional-api' : 'local-registry-mirror',
+        mode,
         singleSession: true,
         notice:
           'A registration number can only hold one active session. Signing in here locked any previous session.',
@@ -153,7 +176,9 @@ router.post(
     const email = String(req.body.email).trim().toLowerCase();
     const password = String(req.body.password);
 
-    const staff = await Student.findOne({ email, role: { $in: ['lecturer', 'admin'] } });
+    // Staff emails are unique across the platform (enforced when accounts are
+    // created), so the email alone identifies the account and its school.
+    const staff = await Student.findOne({ email, role: { $in: STAFF_ROLES } });
     if (!staff) {
       throw new ApiError(401, 'Invalid email or password.');
     }
@@ -165,17 +190,19 @@ router.post(
     if (staff.enrollmentStatus !== 'active') {
       throw new ApiError(403, 'Staff account is not active.');
     }
+    await assertStaffInstitutionActive(staff);
     if (staff.failedLoginAttempts) {
       clearFailedLogins(staff);
       await staff.save();
     }
 
-    await requestOTP(staff.registrationNumber, staff.email, staff.fullName, 'staff-login');
+    // The OTP is keyed on the account id: staff numbers repeat across schools.
+    await requestOTP(String(staff._id), staff.email, staff.fullName, 'staff-login');
 
     res.json({
       message: 'OTP sent to your registered email.',
       emailMasked: maskEmail(staff.email),
-      staffId: staff.registrationNumber,
+      staffId: String(staff._id),
     });
   })
 );
@@ -185,8 +212,11 @@ router.post(
   otpVerifyLimiter,
   asyncHandler(async (req, res) => {
     requireFields(req.body, ['staffId', 'code']);
-    const staffId = String(req.body.staffId).trim().toUpperCase();
+    const staffId = String(req.body.staffId).trim();
     const code = String(req.body.code).trim();
+    if (!/^[a-f0-9]{24}$/i.test(staffId)) {
+      throw new ApiError(400, 'Your sign-in request has expired. Start again with your email and password.');
+    }
 
     const result = await verifyOTP(staffId, code, 'staff-login');
     if (!result.valid) {
@@ -198,10 +228,11 @@ router.post(
       throw new ApiError(401, messages[result.reason] || 'Verification failed.');
     }
 
-    const staff = await Student.findOne({ registrationNumber: staffId, role: { $in: ['lecturer', 'admin'] } });
+    const staff = await Student.findOne({ _id: staffId, role: { $in: STAFF_ROLES } });
     if (!staff) {
       throw new ApiError(404, 'Staff member not found.');
     }
+    const institution = await assertStaffInstitutionActive(staff);
 
     staff.tokenVersion += 1;
     staff.lastLoginAt = new Date();
@@ -221,8 +252,9 @@ router.post(
     res.json({
       token,
       student: staff.toProfile(),
+      institution: institution ? publicInstitution(institution) : null,
       access: {
-        mode: 'staff',
+        mode: staff.role === 'superadmin' ? 'platform' : 'staff',
         singleSession: true,
         notice: 'Staff session created. Previous sessions for this staff ID are now locked.',
       },
@@ -235,20 +267,16 @@ router.get(
   authenticate,
   asyncHandler(async (req, res) => {
     const photo = await Student.findById(req.student._id).select('+profilePicture').lean();
-    res.json({ student: { ...req.student.toProfile(), profilePicture: photo?.profilePicture || null } });
+    res.json({
+      student: { ...req.student.toProfile(), profilePicture: photo?.profilePicture || null },
+      institution: req.institution ? publicInstitution(req.institution) : null,
+    });
   })
 );
 
 // ---------- Profile photo ----------
 // The registry owns every other profile field; the photo is the only thing a
 // student can change. Stored as a small data URL so no file storage is needed.
-const PHOTO_MAX_BYTES = 200 * 1024;
-const PHOTO_SIGNATURES = {
-  jpeg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  png: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
-  webp: (b) => b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP',
-};
-
 const photoLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -263,11 +291,7 @@ router.put(
   photoLimiter,
   asyncHandler(async (req, res) => {
     requireFields(req.body, ['image']);
-    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(req.body.image));
-    if (!match) throw new ApiError(400, 'Upload a JPG, PNG or WebP image.');
-    const bytes = Buffer.from(match[2], 'base64');
-    if (bytes.length > PHOTO_MAX_BYTES) throw new ApiError(400, 'The photo must be 200 KB or smaller.');
-    if (!PHOTO_SIGNATURES[match[1]](bytes)) throw new ApiError(400, 'That file is not a valid image.');
+    assertImageDataUrl(req.body.image, { label: 'photo' });
 
     const updatedAt = new Date();
     await Student.updateOne(
@@ -301,7 +325,7 @@ router.post(
     const email = normalizeEmail(req.body.email);
     const student = await findActiveStudentByEmail(email);
     if (student) {
-      await requestOTP(student.registrationNumber, student.email, student.fullName, 'password-reset');
+      await requestOTP(String(student._id), student.email, student.fullName, 'password-reset');
     }
     res.json({
       message:
@@ -324,7 +348,7 @@ router.post(
     const student = await findActiveStudentByEmail(email);
     if (!student) throw new ApiError(401, 'Invalid or expired code. Request a new one.');
 
-    const result = await verifyOTP(student.registrationNumber, code, 'password-reset');
+    const result = await verifyOTP(String(student._id), code, 'password-reset');
     if (!result.valid) {
       const messages = {
         expired: 'This code has expired. Request a new one.',

@@ -34,3 +34,6 @@ Thumbs.db
 backend/.env
 .mongo-data/
 .opencode
+
+# Local database backups
+db-backups/

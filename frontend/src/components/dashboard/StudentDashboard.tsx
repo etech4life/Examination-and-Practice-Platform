@@ -33,9 +33,14 @@ import {
   CircleDashed,
   BadgeCheck,
   Copy,
+  KeyRound,
+  CalendarClock,
+  RotateCcw,
   type LucideIcon,
 } from 'lucide-react';
 import CertificateDocument from '@/components/certificate/CertificateDocument';
+import { useBrand, useInstitution } from '@/hooks/useBrand';
+import { labelsOf } from '@/services/platformService';
 import { authService } from '@/services/authService';
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
 import { getPasswordValidationError } from '@/utils/passwordValidation';
@@ -70,18 +75,29 @@ const MODE_META: Record<string, { label: string; blurb: string; className: strin
   exam: {
     label: 'Final simulation',
     blurb: 'Full-length, exam-hall conditions',
-    className: 'bg-[#004D70]/10 border-[#004D70]/30 text-[#004D70]',
+    className: 'bg-ur-primary-dark/10 border-ur-primary-dark/30 text-ur-primary-dark',
     icon: GraduationCap,
   },
 };
 
 const TRACK_ORDER = ['practice', 'mock', 'exam'];
 
+const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+// Opening window and attempts, in one short line (null when always open).
+function availabilityText(a: ModuleItem['assessments'][number]): string | null {
+  if (a.availability === 'upcoming' && a.opensAt) return `Opens ${shortWhen(a.opensAt)}`;
+  if (a.availability === 'closed') return a.closesAt ? `Closed ${shortWhen(a.closesAt)}` : 'Closed';
+  if (a.availability === 'used') return 'No attempts left';
+  if (a.closesAt) return `Open until ${shortWhen(a.closesAt)}`;
+  return null;
+}
+
 // Readiness from the module's best graded attempt (pass mark 50%, ready at 70%).
 function moduleReadiness(module: ModuleItem): { label: string; className: string; icon: LucideIcon } {
   if (!module.attempts) return { label: 'Not started', className: 'bg-slate-50 border-slate-200 text-slate-600', icon: CircleDashed };
   if (module.best >= 70) return { label: 'Exam ready', className: 'bg-green-50 border-green-200 text-green-800', icon: CheckCircle2 };
-  if (module.best >= 50) return { label: 'On track', className: 'bg-sky-50 border-sky-200 text-[#004D70]', icon: TrendingUp };
+  if (module.best >= 50) return { label: 'On track', className: 'bg-sky-50 border-sky-200 text-ur-primary-dark', icon: TrendingUp };
   return { label: 'Needs practice', className: 'bg-amber-50 border-amber-200 text-amber-900', icon: Target };
 }
 
@@ -130,7 +146,7 @@ const ENROLLMENT_STYLES: Record<string, { label: string; className: string }> = 
   active: { label: 'Active', className: 'bg-green-50 border-green-200 text-green-700' },
   inactive: { label: 'Inactive', className: 'bg-red-50 border-red-200 text-red-700' },
   suspended: { label: 'Suspended', className: 'bg-red-50 border-red-200 text-red-700' },
-  graduated: { label: 'Graduated', className: 'bg-slate-100 border-slate-200 text-[#004D70]' },
+  graduated: { label: 'Graduated', className: 'bg-slate-100 border-slate-200 text-ur-primary-dark' },
 };
 
 const ERROR_TEXT = (err: unknown, fallback: string) =>
@@ -160,6 +176,10 @@ export default function StudentDashboard() {
     : queryTab || 'overview';
 
   const [student, setStudent] = useState<Student | null>(() => authService.getStoredStudent());
+  const brand = useBrand();
+  const institution = useInstitution();
+  const labels = labelsOf(institution);
+  const schoolShort = institution?.shortName || 'your school';
   const [pendingExams, setPendingExams] = useState<PendingExamItem[]>([]);
   const [completedExams, setCompletedExams] = useState<CompletedExamItem[]>([]);
   const [analytics, setAnalytics] = useState<StudentAnalytics | null>(null);
@@ -242,7 +262,7 @@ export default function StudentDashboard() {
       }
 
       try {
-        // The API scopes papers to the authenticated student's registered programme and year.
+        // The API scopes papers to the authenticated student's school, programme and level.
         let activeStudent = cachedStudent;
         try {
           const liveProfile = await authService.getProfile();
@@ -473,6 +493,8 @@ export default function StudentDashboard() {
 
   const displayName = authService.getStudentDisplayName(student);
   const activeYear = Number(student?.yearOfStudy) || 1;
+  // "Year 4" at a university, "Senior 5" at a secondary school.
+  const yearLabel = `${labels.level} ${activeYear}`;
   const enrollmentStatus = student?.enrollmentStatus || (student?.isActive === false ? 'inactive' : 'active');
   const enrollmentStyle = ENROLLMENT_STYLES[enrollmentStatus] || ENROLLMENT_STYLES.inactive;
   const isActiveStudent = enrollmentStatus === 'active';
@@ -485,7 +507,7 @@ export default function StudentDashboard() {
       .slice(0, 2)
       .map((part) => part[0])
       .join('')
-      .toUpperCase() || 'UR';
+      .toUpperCase() || 'ME';
   const pastPaperCount =
     pendingExams.length ||
     analytics?.totalRemaining ||
@@ -544,12 +566,13 @@ export default function StudentDashboard() {
   };
 
   return (
-    <div className="w-full max-w-full overflow-x-clip bg-slate-50 min-h-[calc(100vh-140px)] text-black font-sans pb-14">
+    <div className="w-full max-w-full overflow-x-clip bg-ur-bg min-h-[calc(100vh-140px)] text-black font-sans pb-14">
       {/* Top Institutional Welcome Strip */}
-      <section className="bg-white border-b border-slate-200 px-4 sm:px-8 py-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-full bg-[#004D70] text-white font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-slate-200">
+      <section className="relative overflow-hidden bg-gradient-to-br from-ur-navy-deep via-ur-primary-dark to-ur-royal text-white px-4 sm:px-8 py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-10 h-72 w-72 rounded-full bg-ur-primary/30 blur-3xl" />
+        <div className="relative max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-5 min-w-0">
+          <div className="flex items-start sm:items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-full bg-ur-primary text-white font-extrabold text-base flex items-center justify-center shrink-0 overflow-hidden ring-4 ring-white/15">
               {student?.profilePicture ? (
                 <img
                   src={student.profilePicture}
@@ -561,17 +584,17 @@ export default function StudentDashboard() {
               )}
             </div>
             <div className="space-y-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight break-words">
+              <h1 className="text-2xl sm:text-[1.75rem] font-extrabold text-white tracking-[-0.03em] break-words">
                 Welcome back, {displayName}
               </h1>
-              <p className="text-xs sm:text-sm text-black/70 break-words">
+              <p className="text-xs sm:text-sm text-white/70 break-words">
                 Reg No:{' '}
-                <span className="font-semibold text-black tabular-nums">
+                <span className="font-semibold text-white tabular-nums">
                   {student?.registrationNumber || 'N/A'}
                 </span>
                 {student?.program && (
                   <>
-                    {' '}· {student.program} · Year {activeYear}
+                    {' '}· {student.program} · {yearLabel}
                   </>
                 )}
               </p>
@@ -582,7 +605,7 @@ export default function StudentDashboard() {
             <button
               type="button"
               onClick={() => switchTab('modules')}
-              className="px-4 py-2 text-xs font-bold bg-[#00618B] hover:bg-[#004D70] text-white rounded-[2px] transition-colors cursor-pointer inline-flex items-center gap-2"
+              className="px-4 py-2.5 text-[13px] font-semibold bg-ur-accent hover:bg-ur-accent-hover hover:-translate-y-px text-white rounded-lg transition-all cursor-pointer inline-flex items-center gap-2"
             >
               <span>My Modules</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -590,14 +613,14 @@ export default function StudentDashboard() {
             <button
               type="button"
               onClick={() => switchTab('remaining')}
-              className="px-4 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-black rounded-[2px] transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-[13px] font-semibold border-[1.5px] border-white/35 text-white hover:bg-white hover:text-ur-primary-dark rounded-lg transition-colors cursor-pointer"
             >
               Past Papers
             </button>
             <button
               type="button"
               onClick={() => switchTab('profile')}
-              className="px-4 py-2 text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 text-black rounded-[2px] transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-[13px] font-semibold border-[1.5px] border-white/35 text-white hover:bg-white hover:text-ur-primary-dark rounded-lg transition-colors cursor-pointer"
             >
               My Profile
             </button>
@@ -608,14 +631,14 @@ export default function StudentDashboard() {
       {/* Main Content Container */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-6 min-w-0">
         {dataError && (
-          <div className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-700 rounded-[2px]">
+          <div className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-700 rounded-lg">
             {dataError}
           </div>
         )}
         {activeSession && (
           <div
             role="status"
-            className="p-4 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="p-4 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-2.5 min-w-0">
               <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -633,7 +656,7 @@ export default function StudentDashboard() {
             </div>
             <Link
               to={`/exam/session/${activeSession.id}`}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-[2px] shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
             >
               {activeSession.begun ? 'Resume exam' : 'Open exam'}
               <ArrowRight className="w-3.5 h-3.5" />
@@ -642,9 +665,9 @@ export default function StudentDashboard() {
         )}
 
         {!isActiveStudent && (
-          <div className="p-4 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-[2px]">
+          <div className="p-4 bg-red-50 border border-red-300 text-xs font-bold text-red-700 rounded-lg">
             Your enrollment status is {enrollmentStyle.label.toLowerCase()}. Past paper exams are only available to
-            actively enrolled UR students.
+            actively enrolled students of {institution?.name || 'your school'}.
           </div>
         )}
 
@@ -662,9 +685,9 @@ export default function StudentDashboard() {
               key={tab.id}
               type="button"
               onClick={() => switchTab(tab.id)}
-              className={`px-3 py-1.5 text-xs font-bold whitespace-nowrap rounded-[2px] transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-bold whitespace-nowrap rounded-lg transition-colors cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-[#00618B] text-white'
+                  ? 'bg-ur-primary text-white'
                   : 'bg-white text-black/70 hover:text-black border border-slate-200'
               }`}
             >
@@ -681,26 +704,26 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => switchTab('modules')}
-                className="text-left bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5 hover:border-slate-300 hover:shadow-sm transition cursor-pointer"
+                className="text-left bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] hover:border-slate-300 hover:shadow-sm transition cursor-pointer"
               >
-                <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
+                <div className="flex items-center justify-between text-xs font-semibold text-ur-muted">
                   <span>Registered Modules</span>
-                  <BookOpen className="w-3.5 h-3.5 text-[#00618B]" />
+                  <BookOpen className="w-5 h-5 text-ur-ink" strokeWidth={1.8} />
                 </div>
-                <p className="text-xl font-extrabold text-black leading-tight">
+                <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : modules.length}
                 </p>
                 <p className="text-[11px] text-black/60">
-                  Year {activeYear} · {pastPaperCount} past paper{pastPaperCount === 1 ? '' : 's'}
+                  {yearLabel} · {pastPaperCount} past paper{pastPaperCount === 1 ? '' : 's'}
                 </p>
               </button>
 
-              <div className="bg-white border border-slate-200 border-l-4 border-l-[#004D70] px-4 py-3 rounded-[2px] space-y-0.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
+              <div className="bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
+                <div className="flex items-center justify-between text-xs font-semibold text-ur-muted">
                   <span>Graded Attempts</span>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#004D70]" />
+                  <CheckCircle2 className="w-5 h-5 text-ur-accent" strokeWidth={1.8} />
                 </div>
-                <p className="text-xl font-extrabold text-black leading-tight">
+                <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : doneCount}
                 </p>
                 <p className="text-[11px] text-black/60">
@@ -708,12 +731,12 @@ export default function StudentDashboard() {
                 </p>
               </div>
 
-              <div className="bg-white border border-slate-200 border-l-4 border-l-[#00618B] px-4 py-3 rounded-[2px] space-y-0.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-black/60 uppercase tracking-wider">
+              <div className="bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
+                <div className="flex items-center justify-between text-xs font-semibold text-ur-muted">
                   <span>Average Score</span>
-                  <TrendingUp className="w-3.5 h-3.5 text-[#00618B]" />
+                  <TrendingUp className="w-5 h-5 text-ur-ink" strokeWidth={1.8} />
                 </div>
-                <p className="text-xl font-extrabold text-black leading-tight">
+                <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : `${averageScore}%`}
                 </p>
                 <p className="text-[11px] text-black/60">
@@ -721,12 +744,12 @@ export default function StudentDashboard() {
                 </p>
               </div>
 
-              <div className="bg-[#004D70] text-white px-4 py-3 rounded-[2px] space-y-0.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-white/80 uppercase tracking-wider">
+              <div className="bg-gradient-to-br from-ur-primary to-ur-accent text-white px-5 py-4 rounded-2xl space-y-1 shadow-[0_10px_25px_-8px_#23a8de66]">
+                <div className="flex items-center justify-between text-xs font-semibold text-white/85">
                   <span>Readiness Credential</span>
-                  <Award className="w-3.5 h-3.5 text-white" />
+                  <Award className="w-5 h-5 text-white" strokeWidth={1.8} />
                 </div>
-                <p className="text-lg font-extrabold text-white leading-tight">
+                <p className="text-xl font-extrabold text-white leading-tight tracking-tight">
                   {certificate?.alreadyIssued
                     ? 'Issued'
                     : isCertEligible
@@ -751,20 +774,20 @@ export default function StudentDashboard() {
               {/* Left 7 columns: what to practise next */}
               <div className="lg:col-span-7 space-y-6 min-w-0">
                 {/* Registered modules with one-click tracks */}
-                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-modules">
-                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-modules">
+                  <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-3">
                     <div>
-                      <h2 id="ov-modules" className="text-base font-extrabold text-black">
+                      <h2 id="ov-modules" className="text-base font-extrabold text-ur-primary-dark">
                         Continue with your modules
                       </h2>
                       <p className="text-xs text-black/60">
-                        Your Year {activeYear} study plan. Start with Practice, then test yourself in a Mock.
+                        Practice first, then a Mock.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => switchTab('modules')}
-                      className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
+                      className="text-xs font-bold text-ur-ink hover:underline cursor-pointer shrink-0"
                     >
                       All modules
                     </button>
@@ -774,7 +797,7 @@ export default function StudentDashboard() {
                   ) : modules.length === 0 ? (
                     <div className="py-10 text-center space-y-2 px-5">
                       <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-sm font-bold text-black">No modules registered for Year {activeYear} yet</p>
+                      <p className="text-sm font-bold text-black">No modules registered for {yearLabel} yet</p>
                     </div>
                   ) : (
                     <ul className="divide-y divide-slate-100">
@@ -797,7 +820,7 @@ export default function StudentDashboard() {
                           <li key={module.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
                             <div className="flex-1 min-w-0 space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
+                                <span className="px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase rounded-lg">
                                   {module.code}
                                 </span>
                                 <h3 className="text-sm font-bold text-black truncate">{module.title}</h3>
@@ -824,7 +847,7 @@ export default function StudentDashboard() {
                                   type="button"
                                   disabled={!isActiveStudent}
                                   onClick={() => launch(practice)}
-                                  className="px-3 py-1.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-[11px] font-bold rounded-[2px] cursor-pointer"
+                                  className="px-3 py-1.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white text-[11px] font-bold rounded-lg cursor-pointer"
                                 >
                                   Practice
                                 </button>
@@ -834,7 +857,7 @@ export default function StudentDashboard() {
                                   type="button"
                                   disabled={!isActiveStudent}
                                   onClick={() => launch(mock)}
-                                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-[11px] font-bold rounded-[2px] cursor-pointer"
+                                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-[11px] font-bold rounded-lg cursor-pointer"
                                 >
                                   Mock
                                 </button>
@@ -848,18 +871,18 @@ export default function StudentDashboard() {
                 </section>
 
                 {/* Past papers */}
-                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-papers">
-                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-papers">
+                  <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-3">
                     <div>
-                      <h2 id="ov-papers" className="text-base font-extrabold text-black">
-                        Past Paper Exams — Year {activeYear}
+                      <h2 id="ov-papers" className="text-base font-extrabold text-ur-primary-dark">
+                        Past Paper Exams — {yearLabel}
                       </h2>
                       <p className="text-xs text-black/60">Verified papers, attempted exactly as originally set</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => switchTab('remaining')}
-                      className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer shrink-0"
+                      className="text-xs font-bold text-ur-ink hover:underline cursor-pointer shrink-0"
                     >
                       View all
                     </button>
@@ -871,9 +894,7 @@ export default function StudentDashboard() {
                       {pendingExams.slice(0, 3).map((exam) => (
                         <li key={exam.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <span className="w-9 h-9 rounded-[2px] bg-[#00618B]/10 text-[#00618B] flex items-center justify-center shrink-0">
-                              <FileText className="w-4 h-4" />
-                            </span>
+                            <FileText className="w-6 h-6 text-ur-ink shrink-0 mt-0.5" strokeWidth={1.7} />
                             <div className="min-w-0 space-y-0.5">
                               <p className="text-[11px] font-bold text-black/55 uppercase tracking-wide">
                                 {exam.courseCode} · {exam.courseTitle}
@@ -888,7 +909,7 @@ export default function StudentDashboard() {
                             type="button"
                             disabled={!isActiveStudent}
                             onClick={() => setSelectedExamBrief(paperToLaunch(exam))}
-                            className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-xs font-bold rounded-[2px] transition-colors cursor-pointer shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+                            className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
                           >
                             Start <ArrowRight className="w-3.5 h-3.5" />
                           </button>
@@ -898,7 +919,7 @@ export default function StudentDashboard() {
                   ) : (
                     <div className="py-10 text-center space-y-2 px-5">
                       <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-sm font-bold text-black">No past papers for Year {activeYear} yet</p>
+                      <p className="text-sm font-bold text-black">No past papers for {yearLabel} yet</p>
                       <p className="text-xs text-black/60 max-w-sm mx-auto">
                         Verified papers for your programme appear here once published.
                       </p>
@@ -909,16 +930,16 @@ export default function StudentDashboard() {
 
               {/* Right 5 columns: results and focus */}
               <div className="lg:col-span-5 space-y-6 min-w-0">
-                <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-done">
-                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-done">
+                  <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between">
                     <div>
-                      <h2 id="ov-done" className="text-base font-extrabold text-black">Recent results</h2>
+                      <h2 id="ov-done" className="text-base font-extrabold text-ur-primary-dark">Recent results</h2>
                       <p className="text-xs text-black/60">Your latest graded attempts</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => switchTab('done')}
-                      className="text-xs font-bold text-[#00618B] hover:underline cursor-pointer"
+                      className="text-xs font-bold text-ur-ink hover:underline cursor-pointer"
                     >
                       View history
                     </button>
@@ -937,8 +958,13 @@ export default function StudentDashboard() {
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
+                            {item.withheld ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 rounded-lg">
+                                <EyeOff className="w-3 h-3" /> Awaiting result
+                              </span>
+                            ) : (
                             <span
-                              className={`min-w-[52px] text-center px-2 py-1 border text-xs font-extrabold tabular-nums rounded-[2px] ${
+                              className={`min-w-[52px] text-center px-2 py-1 border text-xs font-extrabold tabular-nums rounded-lg ${
                                 item.passed
                                   ? 'bg-green-50 border-green-200 text-green-800'
                                   : 'bg-red-50 border-red-200 text-red-700'
@@ -947,13 +973,14 @@ export default function StudentDashboard() {
                             >
                               {item.percentage}%
                             </span>
-                            <button
+                            )}
+                            {!item.withheld && <button
                               type="button"
                               onClick={() => openReview(item)}
-                              className="px-2.5 py-1 border border-slate-300 hover:bg-slate-50 text-[11px] font-bold rounded-[2px] cursor-pointer"
+                              className="px-2.5 py-1 border border-slate-300 hover:bg-slate-50 text-[11px] font-bold rounded-lg cursor-pointer"
                             >
                               Review
-                            </button>
+                            </button>}
                           </div>
                         </li>
                       ))}
@@ -969,12 +996,12 @@ export default function StudentDashboard() {
 
                 {/* Focus areas: weakest topics, merged across papers and module banks */}
                 {!isLoading && focusTopics.length > 0 && (
-                  <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="ov-focus">
-                    <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-focus">
+                    <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Target className="w-4 h-4 text-[#00618B]" />
+                        <Target className="w-4 h-4 text-ur-ink" />
                         <div>
-                          <h2 id="ov-focus" className="text-base font-extrabold text-black">Focus areas</h2>
+                          <h2 id="ov-focus" className="text-base font-extrabold text-ur-primary-dark">Focus areas</h2>
                           <p className="text-xs text-black/60">Your weakest topics. Revise these first.</p>
                         </div>
                       </div>
@@ -1015,7 +1042,7 @@ export default function StudentDashboard() {
                       <button
                         type="button"
                         onClick={() => switchTab('modules')}
-                        className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-[2px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         Practise these topics <ArrowRight className="w-3.5 h-3.5" />
                       </button>
@@ -1024,8 +1051,8 @@ export default function StudentDashboard() {
                 )}
 
                 {/* Academic Integrity & Guidelines Reminder */}
-                <div className="bg-white border border-slate-200 border-l-4 border-l-[#004D70] p-5 rounded-[2px] space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#004D70]">
+                <div className="bg-white border border-slate-200 border-l-4 border-l-ur-primary-dark p-5 rounded-lg space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ur-primary-dark">
                     <ShieldCheck className="w-4 h-4" />
                     <span>Examination Readiness Rules</span>
                   </div>
@@ -1035,7 +1062,7 @@ export default function StudentDashboard() {
                   </p>
                   <Link
                     to="/guidelines"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#00618B] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-ur-ink hover:underline"
                   >
                     <span>Read Full Exam Guidelines</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1046,23 +1073,23 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* MY MODULES TAB: GET /courses, filtered by the server to the student's programme and year */}
+        {/* MY MODULES TAB: GET /courses, filtered by the server to the student's school, programme and level */}
         {activeTab === 'modules' && (
           <div className="space-y-5">
             {/* Toolbar: summary + search */}
-            <div className="bg-white border border-slate-200 rounded-[2px] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-lg font-extrabold text-black">My Registered Modules</h2>
                 <p className="text-xs text-black/60">
-                  {student?.program || 'Your programme'} · Year {activeYear} · {modules.length} module
-                  {modules.length === 1 ? '' : 's'} from the UR registry
+                  {student?.program || 'Your programme'} · {yearLabel} · {modules.length} module
+                  {modules.length === 1 ? '' : 's'} from the {schoolShort} registry
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <ol className="hidden lg:flex items-center gap-1.5 text-[11px] font-semibold text-black/60" aria-label="How to progress">
                   {['Practice', 'Mock', 'Final'].map((step, i) => (
                     <li key={step} className="inline-flex items-center gap-1.5">
-                      <span className="w-4 h-4 rounded-full bg-[#004D70] text-white text-[9px] font-bold flex items-center justify-center">
+                      <span className="w-4 h-4 rounded-full bg-ur-primary-dark text-white text-[9px] font-bold flex items-center justify-center">
                         {i + 1}
                       </span>
                       {step}
@@ -1078,7 +1105,7 @@ export default function StudentDashboard() {
                     onChange={(e) => setModuleQuery(e.target.value)}
                     placeholder="Search modules or topics…"
                     aria-label="Search modules"
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-[2px] bg-slate-50 focus:bg-white focus:outline-none focus:border-[#00618B]"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-ur-primary"
                   />
                 </div>
               </div>
@@ -1087,14 +1114,14 @@ export default function StudentDashboard() {
             {isLoading ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true">
                 {[0, 1].map((i) => (
-                  <div key={i} className="h-80 bg-white border border-slate-200 rounded-[2px] animate-pulse" />
+                  <div key={i} className="h-80 bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] animate-pulse" />
                 ))}
               </div>
             ) : filteredModules.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-[2px] py-14 text-center space-y-2">
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] py-14 text-center space-y-2">
                 <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
                 <p className="text-sm font-bold text-black">
-                  {moduleQuery ? 'No modules match your search' : `No modules are registered for Year ${activeYear} yet`}
+                  {moduleQuery ? 'No modules match your search' : `No modules are registered for ${yearLabel} yet`}
                 </p>
                 <p className="text-xs text-black/60 max-w-md mx-auto">
                   {moduleQuery
@@ -1111,12 +1138,12 @@ export default function StudentDashboard() {
                     (a, b) => TRACK_ORDER.indexOf(a.mode) - TRACK_ORDER.indexOf(b.mode)
                   );
                   return (
-                    <article key={module.id} className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+                    <article key={module.id} className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
                       <div className="p-5 space-y-3">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2 text-[11px] text-black/55">
-                              <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
+                              <span className="px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase rounded-lg">
                                 {module.code}
                               </span>
                               {[module.semester && `Semester ${module.semester}`, module.credits && `${module.credits} credits`]
@@ -1126,7 +1153,7 @@ export default function StudentDashboard() {
                             <h3 className="text-lg font-extrabold text-black leading-snug">{module.title}</h3>
                           </div>
                           <span
-                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-bold uppercase tracking-wide rounded-[2px] ${readiness.className}`}
+                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-bold uppercase tracking-wide rounded-lg ${readiness.className}`}
                           >
                             <readiness.icon className="w-3 h-3" />
                             {readiness.label}
@@ -1156,7 +1183,7 @@ export default function StudentDashboard() {
                             {module.best > 0 && (
                               <div
                                 className={`absolute inset-y-0 left-0 rounded-full ${
-                                  module.best >= 70 ? 'bg-green-600' : module.best >= 50 ? 'bg-[#00618B]' : 'bg-amber-500'
+                                  module.best >= 70 ? 'bg-green-600' : module.best >= 50 ? 'bg-ur-primary' : 'bg-amber-500'
                                 }`}
                                 style={{ width: `${Math.min(100, module.best)}%` }}
                               />
@@ -1191,12 +1218,12 @@ export default function StudentDashboard() {
                           return (
                             <li
                               key={assessment.id}
-                              className={`flex items-center gap-3 p-3 bg-white border rounded-[2px] ${
-                                isNext ? 'border-[#00618B] ring-1 ring-[#00618B]/30' : 'border-slate-200'
+                              className={`flex items-center gap-3 p-3 bg-white border rounded-lg ${
+                                isNext ? 'border-ur-primary ring-1 ring-ur-primary/30' : 'border-slate-200'
                               }`}
                             >
                               <span
-                                className={`w-9 h-9 rounded-[2px] flex items-center justify-center shrink-0 border ${meta.className}`}
+                                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${meta.className}`}
                                 aria-hidden
                               >
                                 <TrackIcon className="w-4 h-4" />
@@ -1206,7 +1233,7 @@ export default function StudentDashboard() {
                                   <span className="text-[10px] font-bold text-black/40">STEP {index + 1}</span>
                                   <span className="text-xs font-bold text-black">{assessment.title}</span>
                                   {isNext && (
-                                    <span className="px-1.5 py-0.5 bg-[#00618B] text-white text-[9px] font-bold uppercase tracking-wide rounded-[2px]">
+                                    <span className="px-1.5 py-0.5 bg-ur-primary text-white text-[9px] font-bold uppercase tracking-wide rounded-lg">
                                       Recommended
                                     </span>
                                   )}
@@ -1217,12 +1244,26 @@ export default function StudentDashboard() {
                                     {assessment.durationMinutes} min
                                   </span>
                                   <span>{assessment.questionCount} questions</span>
-                                  <span className="hidden sm:inline">· {meta.blurb}</span>
+                                  {assessment.maxAttempts ? (
+                                    <span>· {assessment.attemptsUsed || 0}/{assessment.maxAttempts} attempts</span>
+                                  ) : (
+                                    <span className="hidden sm:inline">· {meta.blurb}</span>
+                                  )}
+                                  {assessment.requiresCode && (
+                                    <span className="inline-flex items-center gap-1" title="Your invigilator gives you an access code">
+                                      <KeyRound className="w-3 h-3" /> Code
+                                    </span>
+                                  )}
                                 </p>
+                                {availabilityText(assessment) && (
+                                  <p className={`text-[11px] mt-0.5 font-semibold inline-flex items-center gap-1 ${assessment.availability === 'open' ? 'text-ur-ink' : 'text-amber-700'}`}>
+                                    <CalendarClock className="w-3 h-3" /> {availabilityText(assessment)}
+                                  </p>
+                                )}
                               </div>
                               <button
                                 type="button"
-                                disabled={!isActiveStudent}
+                                disabled={!isActiveStudent || (assessment.availability !== undefined && assessment.availability !== 'open')}
                                 onClick={() =>
                                   setSelectedExamBrief({
                                     kind: 'assessment',
@@ -1234,12 +1275,17 @@ export default function StudentDashboard() {
                                     questionCount: assessment.questionCount,
                                     mode: assessment.mode,
                                     hintsAllowed: assessment.hintsAllowed || assessment.mode === 'practice',
+                                    requiresCode: assessment.requiresCode,
+                                    closesAt: assessment.closesAt,
+                                    maxAttempts: assessment.maxAttempts,
+                                    attemptsUsed: assessment.attemptsUsed,
+                                    resultsRelease: assessment.resultsRelease,
                                   })
                                 }
                                 aria-label={`Start ${assessment.title} for ${module.code}`}
-                                className={`px-3.5 py-2 text-[11px] font-bold rounded-[2px] shrink-0 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                className={`px-3.5 py-2 text-[11px] font-bold rounded-lg shrink-0 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                                   isNext
-                                    ? 'bg-[#00618B] hover:bg-[#004D70] text-white'
+                                    ? 'bg-ur-primary hover:bg-ur-primary-dark text-white'
                                     : 'bg-white border border-slate-300 hover:bg-slate-50 text-black'
                                 }`}
                               >
@@ -1259,14 +1305,14 @@ export default function StudentDashboard() {
 
         {/* PAST PAPER EXAMS TAB */}
         {activeTab === 'remaining' && (
-          <div className="bg-white border border-slate-200 rounded-[2px]">
+          <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
             <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-extrabold text-black">
-                  Past Paper Exams — Year {activeYear}
+                  Past Paper Exams — {yearLabel}
                 </h2>
                 <p className="text-xs text-black/60">
-                  Verified past papers for {student?.program || 'your programme'}, Year {activeYear}.
+                  Verified past papers for {student?.program || 'your programme'}, {yearLabel}.
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
@@ -1276,7 +1322,7 @@ export default function StudentDashboard() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search module code or title..."
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-[2px] bg-slate-50 focus:bg-white focus:outline-none focus:border-[#00618B]"
+                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-ur-primary"
                 />
               </div>
             </div>
@@ -1284,22 +1330,22 @@ export default function StudentDashboard() {
             <div className="p-5">
               {isLoading ? (
                 <div className="py-12 text-center text-xs text-black/60">
-                  Loading Year {activeYear} past paper exams...
+                  Loading {yearLabel} past paper exams...
                 </div>
               ) : filteredRemaining.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredRemaining.map((exam) => (
                     <div
                       key={exam.id}
-                      className="border border-slate-200 rounded-[2px] flex flex-col justify-between bg-white hover:border-[#00618B] transition-colors"
+                      className="border border-slate-200 rounded-lg flex flex-col justify-between bg-white hover:border-ur-primary transition-colors"
                     >
                       <div className="p-4 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 bg-[#004D70] text-white text-[10px] font-bold uppercase rounded-[2px]">
+                          <span className="px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase rounded-lg">
                             {exam.courseCode}
                           </span>
-                          <span className="text-[11px] font-semibold text-[#00618B]">
-                            Year {exam.yearOfStudy || activeYear} Past Paper
+                          <span className="text-[11px] font-semibold text-ur-ink">
+                            {labels.level} {exam.yearOfStudy || activeYear} Past Paper
                           </span>
                         </div>
                         <h3 className="text-sm font-bold text-black leading-snug">{exam.examTitle}</h3>
@@ -1313,7 +1359,7 @@ export default function StudentDashboard() {
                       <button
                         type="button"
                         onClick={() => setSelectedExamBrief(paperToLaunch(exam))}
-                        className="w-full py-2.5 px-4 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                        className="w-full py-2.5 px-4 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
                       >
                         <span>Start Exam</span>
                         <span>&gt;</span>
@@ -1325,12 +1371,12 @@ export default function StudentDashboard() {
                 <div className="py-14 text-center space-y-2">
                   <FileText className="w-9 h-9 text-slate-300 mx-auto" />
                   <p className="text-sm font-bold text-black">
-                    No Matching Past Paper Exams for Year {activeYear}
+                    No Matching Past Paper Exams for {yearLabel}
                   </p>
                   <p className="text-xs text-black/60 max-w-md mx-auto">
                     {searchQuery
                       ? 'No past papers matched your search filter. Try clearing the search box.'
-                      : `No past papers are currently available for Year ${activeYear} in your department.`}
+                      : `No past papers are currently available for ${yearLabel} in your department.`}
                   </p>
                 </div>
               )}
@@ -1340,7 +1386,7 @@ export default function StudentDashboard() {
 
         {/* DONE EXAMS TAB */}
         {activeTab === 'done' && (
-          <div className="bg-white border border-slate-200 rounded-[2px]">
+          <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
             <div className="p-5 border-b border-slate-200">
               <h2 className="text-lg font-extrabold text-black">Done Exams & Performance History</h2>
               <p className="text-xs text-black/60">
@@ -1366,7 +1412,7 @@ export default function StudentDashboard() {
                     <tbody className="divide-y divide-slate-200 text-xs">
                       {completedExams.map((item) => (
                         <tr key={item.id} className="hover:bg-slate-50">
-                          <td className="py-3.5 pr-4 font-bold text-[#004D70]">{item.courseCode}</td>
+                          <td className="py-3.5 pr-4 font-bold text-ur-primary-dark">{item.courseCode}</td>
                           <td className="py-3.5 pr-4 font-semibold text-black">{item.examTitle}</td>
                           <td className="py-3.5 pr-4 text-black/70 whitespace-nowrap">
                             {formatDate(item.completedAt, true)}
@@ -1374,12 +1420,17 @@ export default function StudentDashboard() {
                           <td className="py-3.5 pr-4 text-black/70 whitespace-nowrap">
                             {formatMinutes(item.durationUsedMinutes)}
                           </td>
-                          <td className="py-3.5 pr-4 font-bold text-[#00618B] whitespace-nowrap tabular-nums">
-                            {item.score}/{item.totalMarks} ({item.percentage}%)
+                          <td className="py-3.5 pr-4 font-bold text-ur-ink whitespace-nowrap tabular-nums">
+                            {item.withheld ? '—' : `${item.score}/${item.totalMarks} (${item.percentage}%)`}
                           </td>
                           <td className="py-3.5 pr-4">
+                            {item.withheld ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-slate-200 bg-slate-50 text-[10px] font-bold uppercase rounded-lg text-slate-600">
+                                <EyeOff className="w-3 h-3" /> Awaiting result
+                              </span>
+                            ) : (
                             <span
-                              className={`inline-block px-2 py-0.5 border text-[10px] font-bold uppercase rounded-[2px] ${
+                              className={`inline-block px-2 py-0.5 border text-[10px] font-bold uppercase rounded-lg ${
                                 item.passed
                                   ? 'bg-green-50 border-green-200 text-green-700'
                                   : 'bg-red-50 border-red-200 text-red-700'
@@ -1387,18 +1438,21 @@ export default function StudentDashboard() {
                             >
                               {item.passed ? 'Passed' : 'Below pass mark'}
                             </span>
+                            )}
                             {item.autoSubmitted && (
                               <span className="block pt-1 text-[10px] text-black/55">Auto-submitted at time-out</span>
                             )}
                           </td>
                           <td className="py-3.5 text-right">
+                            {!item.withheld && (
                             <button
                               type="button"
                               onClick={() => openReview(item)}
-                              className="px-3 py-1.5 bg-[#00618B] text-white text-[11px] font-bold rounded-[2px] hover:bg-[#004D70] cursor-pointer"
+                              className="px-3 py-1.5 bg-ur-primary text-white text-[11px] font-bold rounded-lg hover:bg-ur-primary-dark cursor-pointer"
                             >
                               View Answers
                             </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1415,7 +1469,7 @@ export default function StudentDashboard() {
                   <button
                     type="button"
                     onClick={() => switchTab('remaining')}
-                    className="mt-2 px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                    className="mt-2 px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer"
                   >
                     Go to Past Paper Exams
                   </button>
@@ -1429,7 +1483,7 @@ export default function StudentDashboard() {
         {activeTab === 'certificates' && (
           <div className="space-y-6">
             {/* Status and actions */}
-            <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
               <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-5">
                 <div className="flex items-start gap-4 min-w-0 flex-1">
                   <div
@@ -1438,13 +1492,13 @@ export default function StudentDashboard() {
                         ? 'bg-green-50 text-green-700'
                         : isCertEligible
                           ? 'bg-amber-50 text-amber-700'
-                          : 'bg-[#00618B]/10 text-[#00618B]'
+                          : 'bg-ur-primary/10 text-ur-ink'
                     }`}
                   >
                     {certificate?.alreadyIssued ? <BadgeCheck className="w-6 h-6" /> : <Award className="w-6 h-6" />}
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">
                       Exam Readiness Certificate{certificate?.academicYear ? ` · ${certificate.academicYear}` : ''}
                     </span>
                     <h2 className="text-lg font-extrabold text-black leading-snug">
@@ -1460,14 +1514,14 @@ export default function StudentDashboard() {
                       {certificate?.alreadyIssued
                         ? `Issued ${formatDate(certificate.issuedAt)}. Anyone can confirm it is genuine with the verification code, so you can share it with employers or other institutions.`
                         : isCertEligible
-                          ? 'Claim your certificate to have it signed and recorded by the University. The evidence below is frozen at the moment of issue.'
-                          : 'Complete your module practice, mock and final-simulation assessments with strong results to unlock a verifiable University of Rwanda certificate.'}
+                          ? `Claim your certificate to have it signed and recorded by ${schoolShort}. The evidence below is frozen at the moment of issue.`
+                          : `Complete your module practice, mock and final-simulation assessments with strong results to unlock a verifiable ${institution?.name || 'school'} certificate.`}
                     </p>
                     {!certificate?.alreadyIssued && checksTotal > 0 && (
                       <div className="pt-2 flex items-center gap-3 max-w-md">
                         <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all ${isCertEligible ? 'bg-green-600' : 'bg-[#00618B]'}`}
+                            className={`h-full rounded-full transition-all ${isCertEligible ? 'bg-green-600' : 'bg-ur-primary'}`}
                             style={{ width: `${Math.round((checksMet / checksTotal) * 100)}%` }}
                           />
                         </div>
@@ -1485,7 +1539,7 @@ export default function StudentDashboard() {
                       <button
                         type="button"
                         onClick={printCertificate}
-                        className="px-4 py-2.5 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                        className="px-4 py-2.5 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
                       >
                         <Printer className="w-4 h-4" />
                         Print or save as PDF
@@ -1493,7 +1547,7 @@ export default function StudentDashboard() {
                       <button
                         type="button"
                         onClick={copyVerificationLink}
-                        className="px-4 py-2.5 bg-white border border-slate-300 hover:border-[#00618B] hover:text-[#00618B] text-black text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                        className="px-4 py-2.5 bg-white border border-slate-300 hover:border-ur-primary hover:text-ur-ink text-black text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
                       >
                         {linkCopied ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
                         {linkCopied ? 'Link copied' : 'Copy verification link'}
@@ -1503,7 +1557,7 @@ export default function StudentDashboard() {
                           to={`/verify/${certificate.verificationCode}`}
                           target="_blank"
                           rel="noopener"
-                          className="px-4 py-2.5 bg-white border border-slate-300 hover:border-[#00618B] hover:text-[#00618B] text-black text-xs font-bold rounded-[2px] flex items-center gap-2"
+                          className="px-4 py-2.5 bg-white border border-slate-300 hover:border-ur-primary hover:text-ur-ink text-black text-xs font-bold rounded-lg flex items-center gap-2"
                         >
                           <ShieldCheck className="w-4 h-4" />
                           Verify
@@ -1515,7 +1569,7 @@ export default function StudentDashboard() {
                       type="button"
                       onClick={handleClaimCredential}
                       disabled={claimingCredential}
-                      className="px-5 py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                      className="px-5 py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
                     >
                       <Award className="w-4 h-4" />
                       {claimingCredential ? 'Issuing certificate...' : 'Claim my certificate'}
@@ -1524,7 +1578,7 @@ export default function StudentDashboard() {
                     <button
                       type="button"
                       onClick={() => switchTab('modules')}
-                      className="px-5 py-2.5 bg-[#004D70] hover:bg-[#00618B] text-white text-xs font-bold rounded-[2px] flex items-center gap-2 cursor-pointer"
+                      className="px-5 py-2.5 bg-ur-primary-dark hover:bg-ur-primary text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
                     >
                       Continue with my modules
                       <ArrowRight className="w-4 h-4" />
@@ -1548,7 +1602,7 @@ export default function StudentDashboard() {
             </div>
 
             {/* Certificate */}
-            <div className="bg-slate-100 border border-slate-200 rounded-[2px] p-3 sm:p-6 lg:p-8">
+            <div className="bg-slate-100 border border-slate-200 rounded-lg p-3 sm:p-6 lg:p-8">
               <div className="max-w-5xl mx-auto shadow-[0_12px_40px_-12px_rgba(0,56,82,0.35)] ur-certificate-print">
                 <CertificateDocument
                   fullName={displayName}
@@ -1556,6 +1610,8 @@ export default function StudentDashboard() {
                   program={student?.program}
                   yearOfStudy={student?.yearOfStudy}
                   college={student?.college}
+                  institution={institution}
+                  platformName={brand.name}
                   academicYear={certificate?.academicYear || (student?.academicYear ? String(student.academicYear) : undefined)}
                   metrics={
                     certificate?.metrics || {
@@ -1580,7 +1636,7 @@ export default function StudentDashboard() {
             </div>
 
             {/* Requirements */}
-            <div className="bg-white border border-slate-200 rounded-[2px] p-5 sm:p-6 space-y-4">
+            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-black">Requirements</h3>
@@ -1589,7 +1645,7 @@ export default function StudentDashboard() {
                   </p>
                 </div>
                 {checksTotal > 0 && (
-                  <span className="text-[11px] font-bold text-[#00618B] tabular-nums">
+                  <span className="text-[11px] font-bold text-ur-ink tabular-nums">
                     {checksMet}/{checksTotal} met
                   </span>
                 )}
@@ -1598,7 +1654,7 @@ export default function StudentDashboard() {
               {isLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[0, 1, 2].map((key) => (
-                    <div key={key} className="h-20 bg-slate-100 rounded-[2px] animate-pulse" />
+                    <div key={key} className="h-20 bg-slate-100 rounded-lg animate-pulse" />
                   ))}
                 </div>
               ) : checksTotal > 0 ? (
@@ -1614,7 +1670,7 @@ export default function StudentDashboard() {
                     return (
                       <li
                         key={check.key}
-                        className={`p-4 border rounded-[2px] ${check.met ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-white'}`}
+                        className={`p-4 border rounded-lg ${check.met ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-white'}`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <span className="text-xs font-semibold text-black/80 leading-snug">{check.label}</span>
@@ -1634,7 +1690,7 @@ export default function StudentDashboard() {
                         </p>
                         <div className="mt-2 h-1 bg-slate-100 rounded-full overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${check.met ? 'bg-green-600' : 'bg-[#00618B]'}`}
+                            className={`h-full rounded-full ${check.met ? 'bg-green-600' : 'bg-ur-primary'}`}
                             style={{ width: `${progress}%` }}
                           />
                         </div>
@@ -1660,10 +1716,10 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
             <div className="xl:col-span-2 space-y-6 min-w-0">
               {/* Identity header */}
-              <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
                 <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
                   <div className="relative shrink-0 self-start">
-                    <div className="w-20 h-20 rounded-full bg-[#004D70] text-white font-extrabold text-xl flex items-center justify-center overflow-hidden border-2 border-slate-200">
+                    <div className="w-20 h-20 rounded-full bg-ur-primary-dark text-white font-extrabold text-xl flex items-center justify-center overflow-hidden border-2 border-slate-200">
                       {student?.profilePicture ? (
                         <img src={student.profilePicture} alt={displayName} className="w-full h-full object-cover" />
                       ) : (
@@ -1676,7 +1732,7 @@ export default function StudentDashboard() {
                       disabled={photoUploading}
                       title="Change profile photo"
                       aria-label="Change profile photo"
-                      className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-400 text-white border-2 border-white flex items-center justify-center shadow-sm cursor-pointer"
+                      className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-400 text-white border-2 border-white flex items-center justify-center shadow-sm cursor-pointer"
                     >
                       <Camera className="w-4 h-4" />
                     </button>
@@ -1693,20 +1749,20 @@ export default function StudentDashboard() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg sm:text-xl font-extrabold text-black break-words">{displayName}</h2>
                       <span
-                        className={`px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-[2px] ${enrollmentStyle.className}`}
+                        className={`px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-lg ${enrollmentStyle.className}`}
                       >
                         {enrollmentStyle.label}
                       </span>
                     </div>
                     <p className="text-xs text-black/70 break-words">
-                      {student?.program || 'Programme not on record'} · Year {activeYear}
+                      {student?.program || 'Programme not on record'} · {yearLabel}
                     </p>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={photoUploading}
-                        className="text-[11px] font-bold text-[#00618B] hover:underline cursor-pointer inline-flex items-center gap-1 disabled:text-slate-400"
+                        className="text-[11px] font-bold text-ur-ink hover:underline cursor-pointer inline-flex items-center gap-1 disabled:text-slate-400"
                       >
                         <Camera className="w-3 h-3" />
                         <span>{photoUploading ? 'Saving photo...' : student?.profilePicture ? 'Change photo' : 'Add a photo'}</span>
@@ -1741,27 +1797,27 @@ export default function StudentDashboard() {
               </div>
 
               {/* Registry record */}
-              <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-slate-200">
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-ur-border">
                   <h3 className="text-sm sm:text-base font-extrabold text-black">Academic Record</h3>
-                  <p className="text-xs text-black/60">As held in the University of Rwanda student registry</p>
+                  <p className="text-xs text-black/60">As held in the {institution?.name || 'school'} student registry</p>
                 </div>
                 <dl className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {[
-                    { icon: Hash, label: 'Registration Number', value: student?.registrationNumber, mono: true },
+                    { icon: Hash, label: labels.studentId, value: student?.registrationNumber, mono: true },
                     { icon: IdCard, label: 'Student ID', value: student?.studentId, mono: true },
-                    { icon: Mail, label: 'University Email', value: student?.email },
-                    { icon: GraduationCap, label: 'Programme', value: student?.program },
+                    { icon: Mail, label: 'School Email', value: student?.email },
+                    { icon: GraduationCap, label: labels.group, value: student?.program },
                     { icon: BookOpen, label: 'Department', value: student?.department },
-                    { icon: Building2, label: 'College', value: student?.college },
+                    { icon: Building2, label: labels.division, value: student?.college },
                     { icon: MapPin, label: 'Campus', value: student?.campus },
-                    { icon: Calendar, label: 'Year of Study', value: student?.yearOfStudy ? `Year ${student.yearOfStudy}` : undefined },
+                    { icon: Calendar, label: `${labels.level} of Study`, value: student?.yearOfStudy ? `${labels.level} ${student.yearOfStudy}` : undefined },
                     { icon: Calendar, label: 'Academic Year', value: student?.academicYear ? String(student.academicYear) : undefined },
                     { icon: ShieldCheck, label: 'Enrollment Status', value: enrollmentStyle.label },
                   ].map(({ icon: Icon, label, value, mono }) => (
-                    <div key={label} className="p-3.5 bg-slate-50 border border-slate-200 rounded-[2px] space-y-1 min-w-0">
+                    <div key={label} className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1 min-w-0">
                       <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-black/60">
-                        <Icon className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
+                        <Icon className="w-3.5 h-3.5 text-ur-ink shrink-0" />
                         {label}
                       </dt>
                       <dd
@@ -1775,20 +1831,19 @@ export default function StudentDashboard() {
                   ))}
                 </dl>
                 <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-start gap-2 text-[11px] text-black/65 leading-relaxed">
-                  <Info className="w-3.5 h-3.5 text-[#00618B] shrink-0 mt-px" />
+                  <Info className="w-3.5 h-3.5 text-ur-ink shrink-0 mt-px" />
                   <span>
-                    These details come from the UR student registry and cannot be edited here. If anything is wrong,
-                    contact your college registrar. Past papers are matched to your programme and year of study.
+                    These details come from the {schoolShort} student registry and cannot be edited here. If anything is wrong,
+                    contact your school’s registrar or examinations office. Past papers are matched to your
+                    {' '}{labels.group.toLowerCase()} and {labels.level.toLowerCase()}.
                   </span>
                 </div>
               </div>
 
               {/* Change PIN */}
-              <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-                <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-[2px] bg-[#004D70] text-white flex items-center justify-center shrink-0">
-                    <Lock className="w-4 h-4" />
-                  </div>
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-ur-border flex items-center gap-2.5">
+                  <Lock className="w-6 h-6 text-ur-ink shrink-0" strokeWidth={1.7} />
                   <div>
                     <h3 className="text-sm sm:text-base font-extrabold text-black">Change PIN</h3>
                     <p className="text-xs text-black/60">You stay signed in on this device after changing it.</p>
@@ -1799,7 +1854,7 @@ export default function StudentDashboard() {
                   {passwordFeedback && (
                     <div
                       role="status"
-                      className={`p-3 rounded-[2px] border-l-4 text-xs font-semibold ${
+                      className={`p-3 rounded-lg border-l-4 text-xs font-semibold ${
                         passwordFeedback.type === 'error'
                           ? 'bg-red-50 border-red-600 text-red-700'
                           : 'bg-green-50 border-green-600 text-green-700'
@@ -1821,7 +1876,7 @@ export default function StudentDashboard() {
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="Enter your current PIN"
-                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 pr-10 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 pr-10 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
                       />
                       <button
                         type="button"
@@ -1847,7 +1902,7 @@ export default function StudentDashboard() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="At least 8 characters"
-                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -1861,7 +1916,7 @@ export default function StudentDashboard() {
                         value={confirmNewPassword}
                         onChange={(e) => setConfirmNewPassword(e.target.value)}
                         placeholder="Repeat the new PIN"
-                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#00618B] focus:ring-2 focus:ring-[#00618B]/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
+                        className="ur-input w-full px-3.5 py-3 sm:py-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm sm:placeholder:text-xs placeholder:text-slate-400"
                       />
                     </div>
                   </div>
@@ -1872,7 +1927,7 @@ export default function StudentDashboard() {
                     <button
                       type="submit"
                       disabled={passwordUpdating}
-                      className="w-full sm:w-auto px-6 py-3 sm:py-2.5 bg-[#00618B] hover:bg-[#004D70] disabled:bg-slate-300 text-white font-bold text-sm sm:text-xs rounded-[2px] transition-colors cursor-pointer"
+                      className="w-full sm:w-auto px-6 py-3 sm:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm sm:text-xs rounded-lg transition-colors cursor-pointer"
                     >
                       {passwordUpdating ? 'Updating PIN...' : 'Update PIN'}
                     </button>
@@ -1883,9 +1938,9 @@ export default function StudentDashboard() {
 
             {/* Right column: practice summary and session security */}
             <div className="space-y-6 min-w-0">
-              <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#00618B]" />
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
+                <div className="px-5 py-4 border-b border-ur-border flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-ur-ink" />
                   <h3 className="text-sm sm:text-base font-extrabold text-black">Practice Summary</h3>
                 </div>
                 {isLoading ? (
@@ -1900,7 +1955,7 @@ export default function StudentDashboard() {
                       { label: 'Questions answered', value: String(analytics?.questionsAnswered ?? 0) },
                       { label: 'Timed practice', value: formatMinutes(analytics?.studyMinutes) },
                     ].map((item) => (
-                      <div key={item.label} className="p-3 bg-slate-50 border border-slate-200 rounded-[2px]">
+                      <div key={item.label} className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                         <dt className="text-[10px] font-bold uppercase tracking-wide text-black/55">{item.label}</dt>
                         <dd className="text-base font-extrabold text-black tabular-nums">{item.value}</dd>
                       </div>
@@ -1911,9 +1966,9 @@ export default function StudentDashboard() {
                   <button
                     type="button"
                     onClick={() => switchTab('certificates')}
-                    className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold text-black rounded-[2px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold text-black rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Award className="w-3.5 h-3.5 text-[#00618B]" />
+                    <Award className="w-3.5 h-3.5 text-ur-ink" />
                     {certificate?.alreadyIssued
                       ? 'View your credential'
                       : checksTotal
@@ -1923,14 +1978,14 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-[2px] overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#00618B]" />
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
+                <div className="px-5 py-4 border-b border-ur-border flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-ur-ink" />
                   <h3 className="text-sm sm:text-base font-extrabold text-black">Sign-in & Sessions</h3>
                 </div>
                 <div className="p-5 space-y-3 text-xs text-black/70 leading-relaxed">
                   <p className="flex items-start gap-2">
-                    <Clock className="w-3.5 h-3.5 shrink-0 mt-px text-[#00618B]" />
+                    <Clock className="w-3.5 h-3.5 shrink-0 mt-px text-ur-ink" />
                     Your account allows one active session. Signing in on another device ends this one.
                   </p>
                   <p>If you think someone else signed in with your registration number, sign out everywhere and change your PIN.</p>
@@ -1938,7 +1993,7 @@ export default function StudentDashboard() {
                     type="button"
                     onClick={handleSignOutEverywhere}
                     disabled={signingOut}
-                    className="w-full py-2 border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-60 text-xs font-bold text-red-700 rounded-[2px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2 border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-60 text-xs font-bold text-red-700 rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     {signingOut ? 'Signing out...' : 'Sign out on all devices'}
@@ -1954,10 +2009,10 @@ export default function StudentDashboard() {
       {selectedExamBrief && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div
-            className="bg-white max-w-md w-full border-0 rounded-[2px] shadow-2xl overflow-hidden"
+            className="bg-white max-w-md w-full border-0 rounded-lg shadow-2xl overflow-hidden"
             style={{ borderRadius: '2px' }}
           >
-            <div className="bg-[#004D70] text-white px-5 py-4 flex items-center justify-between rounded-t-[2px]">
+            <div className="bg-ur-primary-dark text-white px-5 py-4 flex items-center justify-between rounded-t-[2px]">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">
                   {selectedExamBrief.courseCode}
@@ -1975,13 +2030,13 @@ export default function StudentDashboard() {
 
             <div className="p-5 space-y-4 text-xs text-black">
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-[2px]">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                   <span className="text-[10px] uppercase font-bold text-black/60 block">Questions</span>
                   <span className="text-sm font-extrabold text-black">
                     {selectedExamBrief.questionCount} Items
                   </span>
                 </div>
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-[2px]">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                   <span className="text-[10px] uppercase font-bold text-black/60 block">Time Limit</span>
                   <span className="text-sm font-extrabold text-black">
                     {selectedExamBrief.durationMinutes} Minutes
@@ -1997,6 +2052,23 @@ export default function StudentDashboard() {
                 </p>
               )}
 
+              {(selectedExamBrief.requiresCode || selectedExamBrief.closesAt || selectedExamBrief.maxAttempts || (selectedExamBrief.resultsRelease && selectedExamBrief.resultsRelease !== 'immediate')) && (
+                <ul className="space-y-1 text-black/75">
+                  {selectedExamBrief.requiresCode && (
+                    <li className="flex items-start gap-1.5"><KeyRound className="w-3.5 h-3.5 mt-px text-ur-ink" />You need the access code from your invigilator.</li>
+                  )}
+                  {selectedExamBrief.closesAt && (
+                    <li className="flex items-start gap-1.5"><CalendarClock className="w-3.5 h-3.5 mt-px text-ur-ink" />Closes {new Date(selectedExamBrief.closesAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. The exam ends then, even if you start late.</li>
+                  )}
+                  {selectedExamBrief.maxAttempts ? (
+                    <li className="flex items-start gap-1.5"><RotateCcw className="w-3.5 h-3.5 mt-px text-ur-ink" />Attempt {(selectedExamBrief.attemptsUsed || 0) + 1} of {selectedExamBrief.maxAttempts}.</li>
+                  ) : null}
+                  {selectedExamBrief.resultsRelease && selectedExamBrief.resultsRelease !== 'immediate' && (
+                    <li className="flex items-start gap-1.5"><EyeOff className="w-3.5 h-3.5 mt-px text-ur-ink" />Results appear after your teacher marks and releases them.</li>
+                  )}
+                </ul>
+              )}
+
               <div className="space-y-1.5 text-black/75 leading-relaxed">
                 <p className="font-bold text-black">Exam hall rules:</p>
                 <ul className="space-y-1 list-disc pl-4">
@@ -2010,7 +2082,7 @@ export default function StudentDashboard() {
                 <button
                   type="button"
                   onClick={() => setSelectedExamBrief(null)}
-                  className="px-4 py-2 border border-slate-300 text-xs font-bold text-black rounded-[2px] hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2 border border-slate-300 text-xs font-bold text-black rounded-lg hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2021,7 +2093,7 @@ export default function StudentDashboard() {
                       : `/exam/${encodeURIComponent(selectedExamBrief.id)}`
                   }
                   onClick={() => setSelectedExamBrief(null)}
-                  className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px]"
+                  className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg"
                 >
                   Continue
                 </Link>
@@ -2040,8 +2112,8 @@ export default function StudentDashboard() {
           aria-labelledby="review-title"
           onClick={(e) => e.target === e.currentTarget && closeReview()}
         >
-          <div className="bg-white max-w-2xl w-full max-h-[88vh] flex flex-col rounded-[2px] shadow-2xl overflow-hidden">
-            <div className="bg-[#00618B] text-white px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+          <div className="bg-white max-w-2xl w-full max-h-[88vh] flex flex-col rounded-lg shadow-2xl overflow-hidden">
+            <div className="bg-ur-primary text-white px-5 py-4 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">
                   {selectedReviewExam.courseCode} · Submitted {formatDate(selectedReviewExam.completedAt, true)}
@@ -2069,7 +2141,7 @@ export default function StudentDashboard() {
               </div>
               <div>
                 <span className="block text-[10px] font-bold uppercase text-black/55">Percentage</span>
-                <span className="font-extrabold text-[#00618B] tabular-nums">{selectedReviewExam.percentage}%</span>
+                <span className="font-extrabold text-ur-ink tabular-nums">{selectedReviewExam.percentage}%</span>
               </div>
               <div>
                 <span className="block text-[10px] font-bold uppercase text-black/55">Result</span>
@@ -2082,7 +2154,7 @@ export default function StudentDashboard() {
             <div className="p-5 overflow-y-auto text-xs text-black space-y-3">
               {review.loading && <p className="py-8 text-center text-black/60">Loading worked answers...</p>}
               {review.error && (
-                <p className="p-3 bg-red-50 border border-red-200 text-red-700 font-semibold rounded-[2px]">{review.error}</p>
+                <p className="p-3 bg-red-50 border border-red-200 text-red-700 font-semibold rounded-lg">{review.error}</p>
               )}
               {review.data?.questions.map((question, index) => {
                 const correct = question.feedback?.correct;
@@ -2090,7 +2162,7 @@ export default function StudentDashboard() {
                 return (
                   <div
                     key={question.instanceId}
-                    className={`p-3.5 border rounded-[2px] space-y-2 ${
+                    className={`p-3.5 border rounded-lg space-y-2 ${
                       correct ? 'border-green-200 bg-green-50/40' : 'border-red-200 bg-red-50/40'
                     }`}
                   >
@@ -2127,7 +2199,7 @@ export default function StudentDashboard() {
                     )}
                     {question.explanation && (
                       <p className="pt-1.5 border-t border-black/5 text-black/75 leading-relaxed">
-                        <span className="font-bold text-[#004D70]">Worked solution: </span>
+                        <span className="font-bold text-ur-primary-dark">Worked solution: </span>
                         {question.explanation}
                       </p>
                     )}
@@ -2141,7 +2213,7 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={closeReview}
-                className="px-4 py-2 bg-[#004D70] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                className="px-4 py-2 bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 Close
               </button>

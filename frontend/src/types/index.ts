@@ -1,5 +1,5 @@
 // ==========================================
-// Core domain types for UR Exam Platform
+// Core domain types for the exam platform
 // ==========================================
 
 // ---------- Authentication ----------
@@ -16,6 +16,7 @@ export interface Staff {
 
 export interface Student {
   id?: string;
+  institutionId?: string | null;
   _id?: string;
   registrationNumber: string;
   studentId?: string;
@@ -45,6 +46,7 @@ export interface AuthState {
 }
 
 export interface LoginCredentials {
+  institutionCode?: string;
   registrationNumber: string;
   password: string;
 }

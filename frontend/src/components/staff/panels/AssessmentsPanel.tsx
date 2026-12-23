@@ -1,11 +1,37 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BookOpen, Clock, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  BookOpen,
+  CalendarClock,
+  ClipboardCheck,
+  Clock,
+  Dumbbell,
+  EyeOff,
+  FilePen,
+  GraduationCap,
+  KeyRound,
+  LayoutList,
+  ListChecks,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Shuffle,
+  Timer,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   staffService,
   staffErrorMessage,
   type AssessmentInput,
   type AssessmentMode,
+  type BankQuestion,
+  type BlueprintRule,
+  type ResultsRelease,
   type StaffAssessment,
   type StaffModule,
 } from '@/services/staffService';
@@ -23,7 +49,8 @@ import {
   primaryButton,
   secondaryButton,
 } from '../ui';
-import { MODE_LABEL, MODE_TONE } from '../format';
+import { MODE_LABEL, MODE_TONE, levelText } from '../format';
+import AssessmentResults from './AssessmentResults';
 
 const MODE_DEFAULTS: Record<AssessmentMode, { durationMinutes: number; questionCount: number; hintsAllowed: boolean }> = {
   practice: { durationMinutes: 25, questionCount: 5, hintsAllowed: true },
@@ -31,7 +58,69 @@ const MODE_DEFAULTS: Record<AssessmentMode, { durationMinutes: number; questionC
   exam: { durationMinutes: 60, questionCount: 10, hintsAllowed: false },
 };
 
-type FormState = AssessmentInput & { id?: string };
+type PaperKind = 'random' | 'blueprint' | 'fixed';
+type FormTab = 'basics' | 'questions' | 'schedule' | 'results';
+type FormState = AssessmentInput & { id?: string; paperKind: PaperKind };
+
+const MODE_INFO: Record<AssessmentMode, { icon: typeof Dumbbell; text: string }> = {
+  practice: { icon: Dumbbell, text: 'Hints and instant feedback' },
+  mock: { icon: Timer, text: 'Timed, no hints' },
+  exam: { icon: GraduationCap, text: 'Exam-hall conditions' },
+};
+const PAPER_INFO: Record<PaperKind, { icon: typeof Shuffle; label: string; text: string }> = {
+  random: { icon: Shuffle, label: 'Random', text: 'Any questions from the bank' },
+  blueprint: { icon: LayoutList, label: 'Blueprint', text: 'Same mix of topics for all' },
+  fixed: { icon: ListChecks, label: 'Fixed paper', text: 'Exactly the questions you pick' },
+};
+const RELEASE_INFO: Record<ResultsRelease, { label: string; text: string }> = {
+  immediate: { label: 'Straight after submitting', text: 'Written answers are marked by AI. Best for practice.' },
+  after_marking: { label: 'After I mark written answers', text: 'AI suggests marks; you confirm them in Marking. Then students see results.' },
+  manual: { label: 'When I release them', text: 'Everything stays hidden until you press "Release results".' },
+};
+const DURATION_PRESETS = [15, 30, 45, 60, 90, 120];
+const COUNT_PRESETS = [5, 10, 20, 30, 50];
+const TABS: Array<{ id: FormTab; label: string; icon: typeof BookOpen }> = [
+  { id: 'basics', label: 'Basics', icon: BookOpen },
+  { id: 'questions', label: 'Questions', icon: ListChecks },
+  { id: 'schedule', label: 'Schedule & access', icon: CalendarClock },
+  { id: 'results', label: 'Results', icon: ClipboardCheck },
+];
+
+function Chips({ values, current, suffix, onPick }: { values: number[]; current: number; suffix: string; onPick: (v: number) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-1.5">
+      {values.map((v) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onPick(v)}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
+            current === v ? 'bg-ur-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink'
+          }`}
+        >
+          {v}
+          {suffix}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** ISO -> value for <input type="datetime-local"> in the browser's time zone. */
+function toLocalInput(iso?: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function randomCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => alphabet[n % alphabet.length]).join('');
+}
 
 function emptyForm(modules: StaffModule[]): FormState {
   return {
@@ -41,8 +130,28 @@ function emptyForm(modules: StaffModule[]): FormState {
     description: '',
     passMark: 50,
     published: false,
+    opensAt: null,
+    closesAt: null,
+    maxAttempts: 0,
+    accessCode: '',
+    questionMode: 'random',
+    fixedQuestions: [],
+    blueprint: [],
+    shuffleQuestions: true,
+    shuffleOptions: false,
+    resultsRelease: 'immediate',
+    paperKind: 'random',
     ...MODE_DEFAULTS.practice,
   };
+}
+
+/** Where an assessment is in its window, for the table. */
+function windowState(a: StaffAssessment): { label: string; tone: 'slate' | 'green' | 'amber' } | null {
+  const now = Date.now();
+  if (a.opensAt && now < new Date(a.opensAt).getTime()) return { label: `Opens ${when(a.opensAt)}`, tone: 'amber' };
+  if (a.closesAt && now >= new Date(a.closesAt).getTime()) return { label: `Closed ${when(a.closesAt)}`, tone: 'slate' };
+  if (a.closesAt) return { label: `Open until ${when(a.closesAt)}`, tone: 'green' };
+  return null;
 }
 
 export default function AssessmentsPanel() {
@@ -55,10 +164,16 @@ export default function AssessmentsPanel() {
   const [moduleFilter, setModuleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
   const [form, setForm] = useState<FormState | null>(null);
+  const [formTab, setFormTab] = useState<FormTab>('basics');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<StaffAssessment | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resultsFor, setResultsFor] = useState<StaffAssessment | null>(null);
+  // Bank of the module being edited (blueprint availability, fixed-paper picker).
+  const [bank, setBank] = useState<{ courseId: string; questions: BankQuestion[] } | null>(null);
+  const [bankLoading, setBankLoading] = useState(false);
+  const [bankQuery, setBankQuery] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,6 +192,22 @@ export default function AssessmentsPanel() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const courseId = form?.courseId || '';
+  const needsBank = Boolean(form) && formTab === 'questions' && form?.paperKind !== 'random';
+  useEffect(() => {
+    if (!needsBank || !courseId || bank?.courseId === courseId) return;
+    let cancelled = false;
+    setBankLoading(true);
+    staffService
+      .getQuestions(courseId, 'active')
+      .then((data) => !cancelled && setBank({ courseId, questions: data.questions }))
+      .catch((err) => !cancelled && setFormError(staffErrorMessage(err, 'The question bank could not be loaded.')))
+      .finally(() => !cancelled && setBankLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [needsBank, courseId, bank?.courseId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -116,11 +247,15 @@ export default function AssessmentsPanel() {
 
   const openCreate = () => {
     setFormError(null);
+    setFormTab('basics');
+    setBankQuery('');
     setForm(emptyForm(modules));
   };
 
   const openEdit = (a: StaffAssessment) => {
     setFormError(null);
+    setFormTab('basics');
+    setBankQuery('');
     setForm({
       id: a.id,
       courseId: a.course.id,
@@ -132,6 +267,17 @@ export default function AssessmentsPanel() {
       passMark: a.passMark,
       hintsAllowed: a.hintsAllowed,
       published: a.published,
+      opensAt: a.opensAt,
+      closesAt: a.closesAt,
+      maxAttempts: a.maxAttempts,
+      accessCode: a.accessCode,
+      questionMode: a.questionMode,
+      fixedQuestions: a.fixedQuestions,
+      blueprint: a.blueprint,
+      shuffleQuestions: a.shuffleQuestions,
+      shuffleOptions: a.shuffleOptions,
+      resultsRelease: a.resultsRelease,
+      paperKind: a.questionMode === 'fixed' ? 'fixed' : a.blueprint.length ? 'blueprint' : 'random',
     });
   };
 
@@ -139,16 +285,38 @@ export default function AssessmentsPanel() {
     event.preventDefault();
     if (!form) return;
     if (form.title.trim().length < 3) {
+      setFormTab('basics');
       setFormError('Give the assessment a title of at least 3 characters.');
+      return;
+    }
+    if (form.paperKind === 'fixed' && !form.fixedQuestions?.length) {
+      setFormTab('questions');
+      setFormError('Pick at least one question for the fixed paper.');
+      return;
+    }
+    if (form.paperKind === 'blueprint' && !form.blueprint?.length) {
+      setFormTab('questions');
+      setFormError('Add at least one blueprint row, or choose Random.');
+      return;
+    }
+    if (form.opensAt && form.closesAt && new Date(form.closesAt) <= new Date(form.opensAt)) {
+      setFormTab('schedule');
+      setFormError('The closing time must be after the opening time.');
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
-      const { id, courseId, ...fields } = form;
+      const { id, courseId: moduleId, paperKind, ...rest } = form;
+      const fields: AssessmentInput = {
+        ...rest,
+        questionMode: paperKind === 'fixed' ? 'fixed' : 'random',
+        blueprint: paperKind === 'blueprint' ? rest.blueprint : [],
+        fixedQuestions: paperKind === 'fixed' ? rest.fixedQuestions : [],
+      };
       const saved = id
         ? await staffService.updateAssessment(id, fields)
-        : await staffService.createAssessment({ courseId, ...fields });
+        : await staffService.createAssessment({ courseId: moduleId, ...fields });
       replace(saved);
       setForm(null);
       setNotice({ tone: 'success', text: id ? `"${saved.title}" was updated.` : `"${saved.title}" was created${saved.published ? ' and published' : ' as a draft'}.` });
@@ -180,6 +348,16 @@ export default function AssessmentsPanel() {
   const selectedModule = modules.find((m) => m.id === form?.courseId);
   const bankForForm = form?.id ? assessments.find((a) => a.id === form.id)?.bankSize : selectedModule?.activeQuestions;
   const published = assessments.filter((a) => a.published).length;
+  const bankQuestions = bank && bank.courseId === form?.courseId ? bank.questions : [];
+  const paperCount = !form
+    ? 0
+    : form.paperKind === 'fixed'
+      ? form.fixedQuestions?.length || 0
+      : form.paperKind === 'blueprint'
+        ? (form.blueprint || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0)
+        : form.questionCount;
+
+  const set = (patch: Partial<FormState>) => form && setForm({ ...form, ...patch });
 
   return (
     <div className="space-y-4">
@@ -214,7 +392,7 @@ export default function AssessmentsPanel() {
                 type="button"
                 onClick={() => setStatusFilter(key)}
                 aria-pressed={statusFilter === key}
-                className={`px-3 py-2 capitalize cursor-pointer ${statusFilter === key ? 'bg-[#004D70] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                className={`px-3 py-2 capitalize cursor-pointer ${statusFilter === key ? 'bg-ur-primary-dark text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
               >
                 {key === 'all' ? `All (${assessments.length})` : key === 'published' ? `Published (${published})` : `Drafts (${assessments.length - published})`}
               </button>
@@ -249,28 +427,37 @@ export default function AssessmentsPanel() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((a) => {
-                  const short = a.bankSize < a.questionCount;
+                  const short = a.questionMode !== 'fixed' && a.bankSize < a.paperSize;
+                  const win = windowState(a);
                   return (
                     <tr key={a.id} className="hover:bg-slate-50/70 align-top">
-                      <td className="px-4 py-3 min-w-[220px]">
+                      <td className="px-4 py-3 min-w-[240px]">
                         <p className="font-bold text-slate-900">{a.title}</p>
                         <p className="text-[11px] text-slate-500">
-                          <span className="font-mono font-bold text-[#004D70]">{a.course.code}</span> · {a.course.title}
+                          <span className="font-mono font-bold text-ur-primary-dark">{a.course.code}</span> · {a.course.title}
                         </p>
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {win && <Badge tone={win.tone}><CalendarClock className="w-3 h-3" />{win.label}</Badge>}
+                          {a.accessCode && <Badge tone="slate"><KeyRound className="w-3 h-3" />Code</Badge>}
+                          {a.toMark > 0 && <Badge tone="amber"><Pencil className="w-3 h-3" />{a.toMark} to mark</Badge>}
+                          {a.heldResults > 0 && <Badge tone="slate"><EyeOff className="w-3 h-3" />{a.heldResults} held</Badge>}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={MODE_TONE[a.mode]}>{MODE_LABEL[a.mode]}</Badge>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-bold text-slate-800 tabular-nums">{a.questionCount} per attempt</p>
+                        <p className="font-bold text-slate-800 tabular-nums">{a.paperSize} per attempt</p>
                         <p className={`text-[11px] tabular-nums ${short ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
                           {short && <AlertTriangle className="w-3 h-3 inline -mt-0.5 mr-0.5" />}
-                          {a.bankSize} in bank
+                          {a.questionMode === 'fixed' ? 'Fixed paper' : a.blueprint.length ? 'Blueprint' : 'Random'} · {a.bankSize} in bank
                         </p>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600">
                         <p className="inline-flex items-center gap-1"><Clock className="w-3 h-3 text-slate-400" /> {a.durationMinutes} min</p>
-                        <p className="text-[11px] text-slate-500">Pass {a.passMark}% · Hints {a.hintsAllowed || a.mode === 'practice' ? 'on' : 'off'}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Pass {a.passMark}% · {a.maxAttempts ? `${a.maxAttempts} attempt${a.maxAttempts === 1 ? '' : 's'}` : 'Unlimited'}
+                        </p>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-bold text-slate-800 tabular-nums">{a.attempts}</p>
@@ -304,7 +491,10 @@ export default function AssessmentsPanel() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          <button type="button" onClick={() => openEdit(a)} className="p-1.5 rounded text-slate-500 hover:text-[#004D70] hover:bg-slate-100 cursor-pointer" aria-label={`Edit ${a.title}`} title="Edit">
+                          <button type="button" onClick={() => setResultsFor(a)} className="p-1.5 rounded text-slate-500 hover:text-ur-ink hover:bg-ur-primary-soft cursor-pointer" aria-label={`Results and analysis for ${a.title}`} title="Results and analysis">
+                            <BarChart3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button type="button" onClick={() => openEdit(a)} className="p-1.5 rounded text-slate-500 hover:text-ur-primary-dark hover:bg-slate-100 cursor-pointer" aria-label={`Edit ${a.title}`} title="Edit">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button type="button" onClick={() => setToDelete(a)} className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label={`Delete ${a.title}`} title={a.attempts ? 'Has attempts: unpublish instead' : 'Delete'}>
@@ -324,10 +514,14 @@ export default function AssessmentsPanel() {
       {/* Create / edit */}
       <Modal
         open={Boolean(form)}
+        size="lg"
         title={form?.id ? 'Edit assessment' : 'New assessment'}
         onClose={() => setForm(null)}
         footer={
           <>
+            <span className="mr-auto text-[12px] text-slate-500 tabular-nums hidden sm:inline">
+              {paperCount} question{paperCount === 1 ? '' : 's'} · {form?.durationMinutes} min · pass {form?.passMark}%
+            </span>
             <button type="button" onClick={() => setForm(null)} className={secondaryButton}>Cancel</button>
             <button type="submit" form="assessment-form" disabled={saving} className={primaryButton}>
               {saving ? 'Saving...' : form?.id ? 'Save changes' : form?.published ? 'Create and publish' : 'Create draft'}
@@ -337,91 +531,268 @@ export default function AssessmentsPanel() {
       >
         {form && (
           <form id="assessment-form" onSubmit={submitForm} className="space-y-4">
+            <div className="flex gap-1 border-b border-slate-200 -mt-1 overflow-x-auto" role="tablist">
+              {TABS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={formTab === id}
+                  onClick={() => setFormTab(id)}
+                  className={`px-3 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 border-b-2 -mb-px whitespace-nowrap cursor-pointer ${
+                    formTab === id ? 'border-ur-primary text-ur-ink' : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" /> {label}
+                </button>
+              ))}
+            </div>
+
             {formError && <Notice tone="error">{formError}</Notice>}
-            <Field label="Module" htmlFor="af-module" hint={form.id ? 'The module cannot be changed after creation.' : undefined}>
-              <select
-                id="af-module"
-                value={form.courseId}
-                disabled={Boolean(form.id)}
-                onChange={(e) => setForm({ ...form, courseId: e.target.value })}
-                className={inputClass}
-              >
-                {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.code} · {m.title} (Year {m.yearOfStudy})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Title" htmlFor="af-title">
-              <input id="af-title" value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Week 6 revision quiz" className={inputClass} required />
-            </Field>
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-slate-700">Mode</p>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Mode">
-                {(['practice', 'mock', 'exam'] as AssessmentMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="radio"
-                    aria-checked={form.mode === mode}
-                    onClick={() =>
-                      setForm({
-                        ...form,
-                        mode,
-                        ...(form.id ? { hintsAllowed: MODE_DEFAULTS[mode].hintsAllowed } : MODE_DEFAULTS[mode]),
-                      })
-                    }
-                    className={`p-2.5 rounded-md border text-left cursor-pointer transition-colors ${
-                      form.mode === mode ? 'border-[#004D70] bg-[#004D70]/5 ring-1 ring-[#004D70]' : 'border-slate-300 hover:border-slate-400'
+
+            {formTab === 'basics' && (
+              <>
+                <Field label="Module" htmlFor="af-module" hint={form.id ? 'The module cannot be changed after creation.' : undefined}>
+                  <select
+                    id="af-module"
+                    value={form.courseId}
+                    disabled={Boolean(form.id)}
+                    onChange={(e) => set({ courseId: e.target.value, fixedQuestions: [], blueprint: [] })}
+                    className={inputClass}
+                  >
+                    {modules.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.code} · {m.title} ({levelText(m.yearOfStudy)})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Title" htmlFor="af-title">
+                  <input id="af-title" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. CAT 1, Semester exam" className={inputClass} required />
+                </Field>
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-700">Type</p>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Mode">
+                    {(['practice', 'mock', 'exam'] as AssessmentMode[]).map((mode) => {
+                      const Icon = MODE_INFO[mode].icon;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="radio"
+                          aria-checked={form.mode === mode}
+                          onClick={() =>
+                            set({
+                              mode,
+                              ...(form.id ? { hintsAllowed: MODE_DEFAULTS[mode].hintsAllowed } : MODE_DEFAULTS[mode]),
+                              ...(!form.id && mode === 'exam' ? { resultsRelease: 'after_marking' as const, maxAttempts: 1, shuffleOptions: true } : {}),
+                              ...(!form.id && mode !== 'exam' ? { resultsRelease: 'immediate' as const, maxAttempts: 0 } : {}),
+                            })
+                          }
+                          className={`p-3.5 rounded-xl border-[1.5px] text-left cursor-pointer transition-colors ${
+                            form.mode === mode ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
+                          }`}
+                        >
+                          <Icon className={`w-6 h-6 ${form.mode === mode ? 'text-ur-ink' : 'text-slate-400'}`} strokeWidth={1.7} />
+                          <span className="mt-2 block text-sm font-bold text-slate-900">{MODE_LABEL[mode]}</span>
+                          <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">{MODE_INFO[mode].text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <Field label="Instructions for students (optional)" htmlFor="af-desc">
+                  <textarea id="af-desc" rows={2} maxLength={600} value={form.description} onChange={(e) => set({ description: e.target.value })} className={`${inputClass} resize-y`} />
+                </Field>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Field label="Duration (min)" htmlFor="af-dur">
+                    <input id="af-dur" type="number" min={5} max={300} value={form.durationMinutes} onChange={(e) => set({ durationMinutes: Number(e.target.value) })} className={inputClass} required />
+                    <Chips values={DURATION_PRESETS} current={form.durationMinutes} suffix="m" onPick={(v) => set({ durationMinutes: v })} />
+                  </Field>
+                  <Field label="Pass mark (%)" htmlFor="af-pass">
+                    <input id="af-pass" type="number" min={1} max={100} value={form.passMark} onChange={(e) => set({ passMark: Number(e.target.value) })} className={inputClass} required />
+                    <Chips values={[40, 50, 60, 70]} current={form.passMark} suffix="%" onPick={(v) => set({ passMark: v })} />
+                  </Field>
+                </div>
+                <div className="space-y-3 pt-1 border-t border-slate-100">
+                  <Toggle
+                    label="Allow AI hints"
+                    description={form.mode === 'practice' ? 'Always on in practice mode.' : 'Socratic hints during this timed assessment.'}
+                    checked={form.mode === 'practice' || Boolean(form.hintsAllowed)}
+                    disabled={form.mode === 'practice'}
+                    onChange={(next) => set({ hintsAllowed: next })}
+                  />
+                  <Toggle
+                    label="Visible to students"
+                    description="Drafts stay hidden until you publish them."
+                    checked={Boolean(form.published)}
+                    onChange={(next) => set({ published: next })}
+                  />
+                </div>
+              </>
+            )}
+
+            {formTab === 'questions' && (
+              <>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="How questions are chosen">
+                  {(['random', 'blueprint', 'fixed'] as PaperKind[]).map((kind) => {
+                    const { icon: Icon, label, text } = PAPER_INFO[kind];
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.paperKind === kind}
+                        onClick={() => set({ paperKind: kind })}
+                        className={`p-3.5 rounded-xl border-[1.5px] text-left cursor-pointer transition-colors ${
+                          form.paperKind === kind ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
+                        }`}
+                      >
+                        <Icon className={`w-6 h-6 ${form.paperKind === kind ? 'text-ur-ink' : 'text-slate-400'}`} strokeWidth={1.7} />
+                        <span className="mt-2 block text-sm font-bold text-slate-900">{label}</span>
+                        <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">{text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {form.paperKind === 'random' && (
+                  <>
+                    <Field label="Questions per attempt" htmlFor="af-q">
+                      <input id="af-q" type="number" min={1} max={100} value={form.questionCount} onChange={(e) => set({ questionCount: Number(e.target.value) })} className={inputClass} required />
+                      <Chips values={COUNT_PRESETS} current={form.questionCount} suffix="" onPick={(v) => set({ questionCount: v })} />
+                    </Field>
+                    {bankForForm !== undefined && bankForForm < form.questionCount && (
+                      <Notice tone="warning">
+                        Only {bankForForm} active question{bankForForm === 1 ? '' : 's'} in this module's bank.{' '}
+                        <Link to="/staff/dashboard/upload" className="font-bold underline inline-flex items-center gap-1"><FilePen className="w-3.5 h-3.5" />Add more in the Paper editor</Link>
+                      </Notice>
+                    )}
+                  </>
+                )}
+
+                {form.paperKind !== 'random' && bankLoading && <Spinner label="Loading the question bank..." />}
+
+                {form.paperKind === 'blueprint' && !bankLoading && (
+                  <BlueprintEditor
+                    rules={form.blueprint || []}
+                    topics={selectedModule?.topics || []}
+                    bank={bankQuestions}
+                    onChange={(blueprint) => set({ blueprint })}
+                  />
+                )}
+
+                {form.paperKind === 'fixed' && !bankLoading && (
+                  <FixedPaperPicker
+                    selected={form.fixedQuestions || []}
+                    bank={bankQuestions}
+                    query={bankQuery}
+                    onQuery={setBankQuery}
+                    onChange={(fixedQuestions) => set({ fixedQuestions })}
+                  />
+                )}
+
+                <div className="space-y-3 pt-1 border-t border-slate-100">
+                  {form.paperKind === 'fixed' && (
+                    <Toggle
+                      label="Shuffle question order"
+                      description="Off: everyone gets your order."
+                      checked={form.shuffleQuestions !== false}
+                      onChange={(next) => set({ shuffleQuestions: next })}
+                    />
+                  )}
+                  <Toggle
+                    label="Shuffle answer options"
+                    description="Neighbours see choices in a different order."
+                    checked={Boolean(form.shuffleOptions)}
+                    onChange={(next) => set({ shuffleOptions: next })}
+                  />
+                </div>
+              </>
+            )}
+
+            {formTab === 'schedule' && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Field label="Opens" htmlFor="af-open" hint="Empty: open as soon as it is published.">
+                    <input id="af-open" type="datetime-local" value={toLocalInput(form.opensAt)} onChange={(e) => set({ opensAt: fromLocalInput(e.target.value) })} className={inputClass} />
+                  </Field>
+                  <Field label="Closes" htmlFor="af-close" hint="Attempts still running stop at this time.">
+                    <input id="af-close" type="datetime-local" value={toLocalInput(form.closesAt)} onChange={(e) => set({ closesAt: fromLocalInput(e.target.value) })} className={inputClass} />
+                  </Field>
+                </div>
+                <Field label="Attempts per student" htmlFor="af-attempts">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[0, 1, 2, 3, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => set({ maxAttempts: n })}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+                          form.maxAttempts === n ? 'bg-ur-primary text-white border-ur-primary' : 'bg-white text-slate-700 border-slate-200 hover:border-ur-primary/50'
+                        }`}
+                      >
+                        {n === 0 ? 'Unlimited' : n}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+                <Field label="Access code" htmlFor="af-code" hint="Read it out in the exam room. Students cannot start without it.">
+                  <div className="flex gap-2">
+                    <input
+                      id="af-code"
+                      value={form.accessCode}
+                      maxLength={20}
+                      onChange={(e) => set({ accessCode: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })}
+                      placeholder="None"
+                      className={`${inputClass} font-mono tracking-[0.2em]`}
+                    />
+                    <button type="button" onClick={() => set({ accessCode: randomCode() })} className={`${secondaryButton} shrink-0`}>
+                      <RefreshCw className="w-3.5 h-3.5" /> Generate
+                    </button>
+                    {form.accessCode && (
+                      <button type="button" onClick={() => set({ accessCode: '' })} className={`${secondaryButton} shrink-0`} aria-label="Remove access code">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </Field>
+                <p className="text-[12px] text-slate-500">
+                  Students with extra time (set in <Link to="/staff/dashboard/students" className="font-semibold text-ur-ink underline">Students</Link>) get it automatically.
+                </p>
+              </>
+            )}
+
+            {formTab === 'results' && (
+              <div className="space-y-2" role="radiogroup" aria-label="When students see results">
+                <p className="text-xs font-bold text-slate-700">Students see their marks</p>
+                {(Object.keys(RELEASE_INFO) as ResultsRelease[]).map((key) => (
+                  <label
+                    key={key}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border-[1.5px] cursor-pointer transition-colors ${
+                      form.resultsRelease === key ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
                     }`}
                   >
-                    <span className="block text-xs font-bold text-slate-900">{MODE_LABEL[mode]}</span>
-                    <span className="block text-[10px] text-slate-500 leading-snug mt-0.5">
-                      {mode === 'practice' ? 'Hints, instant feedback' : mode === 'mock' ? 'Timed, no hints' : 'Exam-hall conditions'}
+                    <input type="radio" name="release" checked={form.resultsRelease === key} onChange={() => set({ resultsRelease: key })} className="mt-1 accent-ur-primary" />
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900">{RELEASE_INFO[key].label}</span>
+                      <span className="block text-[12px] text-slate-500 leading-snug">{RELEASE_INFO[key].text}</span>
                     </span>
-                  </button>
+                  </label>
                 ))}
               </div>
-            </div>
-            <Field label="Instructions for students (optional)" htmlFor="af-desc">
-              <textarea id="af-desc" rows={2} maxLength={600} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${inputClass} resize-y`} />
-            </Field>
-            <div className="grid grid-cols-3 gap-3">
-              <Field label="Duration (min)" htmlFor="af-dur">
-                <input id="af-dur" type="number" min={5} max={300} value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} className={inputClass} required />
-              </Field>
-              <Field label="Questions" htmlFor="af-q">
-                <input id="af-q" type="number" min={1} max={100} value={form.questionCount} onChange={(e) => setForm({ ...form, questionCount: Number(e.target.value) })} className={inputClass} required />
-              </Field>
-              <Field label="Pass mark (%)" htmlFor="af-pass">
-                <input id="af-pass" type="number" min={1} max={100} value={form.passMark} onChange={(e) => setForm({ ...form, passMark: Number(e.target.value) })} className={inputClass} required />
-              </Field>
-            </div>
-            {bankForForm !== undefined && bankForForm < form.questionCount && (
-              <Notice tone="warning">
-                The module's question bank has only {bankForForm} active question{bankForForm === 1 ? '' : 's'}, so attempts will contain {bankForForm || 'no'} questions.{' '}
-                <Link to="/staff/dashboard/upload" className="font-bold underline">Add questions</Link>
-              </Notice>
             )}
-            <div className="space-y-3 pt-1 border-t border-slate-100">
-              <Toggle
-                label="Allow AI hints"
-                description={form.mode === 'practice' ? 'Always on in practice mode.' : 'Socratic hints during this timed assessment.'}
-                checked={form.mode === 'practice' || Boolean(form.hintsAllowed)}
-                disabled={form.mode === 'practice'}
-                onChange={(next) => setForm({ ...form, hintsAllowed: next })}
-              />
-              <Toggle
-                label="Visible to students"
-                description="Drafts stay hidden until you publish them."
-                checked={Boolean(form.published)}
-                onChange={(next) => setForm({ ...form, published: next })}
-              />
-            </div>
           </form>
         )}
       </Modal>
+
+      {resultsFor && (
+        <AssessmentResults
+          assessment={resultsFor}
+          onClose={() => setResultsFor(null)}
+          onReleased={() => void load()}
+        />
+      )}
 
       {/* Delete */}
       <Modal
@@ -467,6 +838,163 @@ export default function AssessmentsPanel() {
           </p>
         )}
       </Modal>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Blueprint: N questions per topic and difficulty
+// ---------------------------------------------------------------------------
+function BlueprintEditor({
+  rules,
+  topics,
+  bank,
+  onChange,
+}: {
+  rules: BlueprintRule[];
+  topics: Array<{ key: string; title: string }>;
+  bank: BankQuestion[];
+  onChange: (rules: BlueprintRule[]) => void;
+}) {
+  const available = (rule: BlueprintRule) =>
+    bank.filter((q) => (!rule.topic || q.topic === rule.topic) && (!rule.difficulty || q.difficulty === rule.difficulty)).length;
+  const update = (index: number, patch: Partial<BlueprintRule>) => onChange(rules.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  const total = rules.reduce((sum, r) => sum + (Number(r.count) || 0), 0);
+  const marks = (rule: BlueprintRule) => {
+    const pool = bank.filter((q) => (!rule.topic || q.topic === rule.topic) && (!rule.difficulty || q.difficulty === rule.difficulty));
+    return pool.length ? (pool.reduce((s, q) => s + q.marks, 0) / pool.length) * rule.count : 0;
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="text-[12px] text-slate-500">Every student gets the same number of questions from each row, picked at random.</p>
+      {rules.length > 0 && (
+        <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
+          {rules.map((rule, index) => {
+            const have = available(rule);
+            const short = have < rule.count;
+            return (
+              <div key={index} className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5">
+                <select value={rule.topic} onChange={(e) => update(index, { topic: e.target.value })} className={`${inputClass} sm:flex-1`} aria-label="Topic">
+                  <option value="">Any topic</option>
+                  {topics.map((t) => (
+                    <option key={t.key} value={t.key}>{t.title}</option>
+                  ))}
+                </select>
+                <select value={rule.difficulty} onChange={(e) => update(index, { difficulty: e.target.value as BlueprintRule['difficulty'] })} className={`${inputClass} sm:w-32`} aria-label="Difficulty">
+                  <option value="">Any level</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={rule.count}
+                  onChange={(e) => update(index, { count: Math.max(1, Number(e.target.value) || 1) })}
+                  className={`${inputClass} w-20`}
+                  aria-label="Number of questions"
+                />
+                <span className={`text-[11px] w-24 tabular-nums ${short ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
+                  {short && <AlertTriangle className="w-3 h-3 inline -mt-0.5 mr-0.5" />}of {have} in bank
+                </span>
+                <button type="button" onClick={() => onChange(rules.filter((_, i) => i !== index))} className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label="Remove row">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={() => onChange([...rules, { topic: '', difficulty: '', count: 5 }])} className={secondaryButton}>
+          <Plus className="w-3.5 h-3.5" /> Add row
+        </button>
+        {rules.length > 0 && (
+          <span className="text-[12px] text-slate-600 tabular-nums">
+            {total} questions · about {Math.round(rules.reduce((s, r) => s + marks(r), 0))} marks
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fixed paper: pick exact questions, in order
+// ---------------------------------------------------------------------------
+function FixedPaperPicker({
+  selected,
+  bank,
+  query,
+  onQuery,
+  onChange,
+}: {
+  selected: string[];
+  bank: BankQuestion[];
+  query: string;
+  onQuery: (q: string) => void;
+  onChange: (ids: string[]) => void;
+}) {
+  const chosen = new Set(selected);
+  const q = query.trim().toLowerCase();
+  const shown = bank.filter((item) => !q || item.prompt.toLowerCase().includes(q) || item.topicTitle.toLowerCase().includes(q));
+  const marks = bank.filter((item) => chosen.has(item.id)).reduce((sum, item) => sum + item.marks, 0);
+  const toggle = (id: string) => onChange(chosen.has(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const missing = selected.filter((id) => !bank.some((item) => item.id === id)).length;
+
+  if (!bank.length) {
+    return (
+      <Notice tone="warning">
+        This module has no active questions yet.{' '}
+        <Link to="/staff/dashboard/upload" className="font-bold underline">Add them in the Question Bank</Link>
+      </Notice>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search questions or topics" className={`${inputClass} pl-9`} aria-label="Search questions" />
+        </div>
+        <button
+          type="button"
+          onClick={() => onChange([...selected, ...shown.map((item) => item.id).filter((id) => !chosen.has(id))])}
+          className={`${secondaryButton} shrink-0`}
+        >
+          Add all shown
+        </button>
+        {selected.length > 0 && (
+          <button type="button" onClick={() => onChange([])} className={`${secondaryButton} shrink-0`}>Clear</button>
+        )}
+      </div>
+      <p className="text-[12px] text-slate-600 tabular-nums">
+        <strong className="text-ur-navy">{selected.length}</strong> selected · {marks} marks
+        {missing > 0 && <span className="text-amber-700"> · {missing} no longer in the bank</span>}
+      </p>
+      <ul className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+        {shown.map((item) => {
+          const position = selected.indexOf(item.id);
+          return (
+            <li key={item.id}>
+              <label className={`flex items-start gap-3 px-3 py-2.5 cursor-pointer ${position >= 0 ? 'bg-ur-primary-soft/60' : 'hover:bg-slate-50'}`}>
+                <input type="checkbox" checked={position >= 0} onChange={() => toggle(item.id)} className="mt-1 accent-ur-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] text-slate-800 line-clamp-2">{item.prompt}</span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    {item.topicTitle} · {item.type.toUpperCase()} · {item.difficulty} · {item.marks} mark{item.marks === 1 ? '' : 's'}
+                  </span>
+                </span>
+                {position >= 0 && <span className="text-[11px] font-bold text-ur-ink tabular-nums shrink-0">Q{position + 1}</span>}
+              </label>
+            </li>
+          );
+        })}
+        {!shown.length && <li className="px-3 py-6 text-center text-[13px] text-slate-500">No questions match.</li>}
+      </ul>
     </div>
   );
 }

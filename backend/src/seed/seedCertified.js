@@ -9,6 +9,8 @@ import { Assessment } from '../models/Assessment.js';
 import { ExamSession } from '../models/ExamSession.js';
 import { Credential } from '../models/Credential.js';
 import { students } from '../data/students.js';
+import { Institution } from '../models/Institution.js';
+import { UR_INSTITUTION } from '../data/institutions.js';
 import { seedAttempt } from './attempts.js';
 import { CERTIFIED_STUDENT_REG, certifiedAttemptPlan } from './certifiedPlan.js';
 import { computeEligibility } from '../services/credentialService.js';
@@ -17,12 +19,16 @@ async function run() {
   await connectDatabase();
 
   const data = students.find((entry) => entry.registrationNumber === CERTIFIED_STUDENT_REG);
-  const courses = await Course.find({ program: data.program, yearOfStudy: data.yearOfStudy }).lean();
+  const institution = await Institution.findOne({ code: UR_INSTITUTION.code }).lean();
+  if (!institution) {
+    throw new Error('The University of Rwanda school record is missing. Run `npm run migrate:institutions` (existing data) or `npm run seed` (fresh demo) first.');
+  }
+  const courses = await Course.find({ institution: institution._id, program: data.program, yearOfStudy: data.yearOfStudy }).lean();
   if (!courses.length) {
     throw new Error('No modules found for this programme/year. Run `npm run seed` once first.');
   }
 
-  let student = await Student.findOne({ registrationNumber: CERTIFIED_STUDENT_REG });
+  let student = await Student.findOne({ institution: institution._id, registrationNumber: CERTIFIED_STUDENT_REG });
   if (student) {
     await Promise.all([
       ExamSession.deleteMany({ student: student._id }),
@@ -31,7 +37,7 @@ async function run() {
     console.log(`[seed:certified] reset existing student ${CERTIFIED_STUDENT_REG}`);
   } else {
     const { password, ...profile } = data;
-    student = await Student.create({ ...profile, passwordHash: password });
+    student = await Student.create({ ...profile, institution: institution._id, passwordHash: password });
     console.log(`[seed:certified] created student ${CERTIFIED_STUDENT_REG}`);
   }
 

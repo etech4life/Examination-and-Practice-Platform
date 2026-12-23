@@ -7,6 +7,17 @@ export interface ModuleAssessment {
   durationMinutes: number;
   questionCount: number;
   hintsAllowed: boolean;
+  description?: string;
+  passMark?: number;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  /** 0 = unlimited. */
+  maxAttempts?: number;
+  attemptsUsed?: number;
+  /** An invigilator's code is needed to start. */
+  requiresCode?: boolean;
+  resultsRelease?: 'immediate' | 'after_marking' | 'manual';
+  availability?: 'open' | 'upcoming' | 'closed' | 'used';
 }
 
 export interface ModuleItem {
@@ -35,6 +46,11 @@ export interface ExamLaunch {
   questionCount: number;
   mode?: 'practice' | 'mock' | 'exam';
   hintsAllowed?: boolean;
+  requiresCode?: boolean;
+  closesAt?: string | null;
+  maxAttempts?: number;
+  attemptsUsed?: number;
+  resultsRelease?: 'immediate' | 'after_marking' | 'manual';
 }
 
 export interface PendingExamItem {
@@ -79,6 +95,8 @@ export interface CompletedExamItem {
   passed?: boolean;
   autoSubmitted?: boolean;
   mode?: string;
+  /** Submitted; the teacher has not released the result yet. */
+  withheld?: boolean;
 }
 
 export interface WeakTopic {
@@ -169,6 +187,7 @@ export interface AttemptReview {
 
 interface BackendAttempt {
   id: string;
+  withheld?: boolean;
   courseCode?: string;
   courseTitle?: string;
   assessmentTitle?: string;
@@ -249,7 +268,7 @@ export const studentService = {
       return {
         id: paper.slug,
         slug: paper.slug,
-        courseCode: paper.moduleCode || 'UR MODULE',
+        courseCode: paper.moduleCode || 'MODULE',
         courseTitle: paper.moduleTitle || 'University Module',
         examTitle: sessionLabel || 'Past Paper Practice',
         durationMinutes: paper.durationMinutes || 60,
@@ -279,7 +298,7 @@ export const studentService = {
       weakTopics: data.weakTopics || [],
       completedExams: (data.recentAttempts || []).map((attempt) => ({
         id: attempt.id,
-        courseCode: attempt.courseCode || 'UR MODULE',
+        courseCode: attempt.courseCode || 'MODULE',
         examTitle: attempt.assessmentTitle || attempt.courseTitle || 'Practice session',
         score: attempt.score ?? 0,
         totalMarks: attempt.maxScore ?? 0,
@@ -289,6 +308,7 @@ export const studentService = {
         passed: attempt.passed,
         autoSubmitted: attempt.autoSubmitted,
         mode: attempt.mode,
+        withheld: Boolean(attempt.withheld),
       })),
     };
   },
@@ -336,6 +356,9 @@ export const studentService = {
   async getAttemptReview(sessionId: string): Promise<AttemptReview> {
     const response = await apiClient.get(`/exams/${encodeURIComponent(sessionId)}`);
     const session = response.data?.session;
+    if (session?.withheld) {
+      throw new Error('Your teacher has not released this result yet.');
+    }
     if (!session?.review || !session.result) {
       throw new Error('This attempt has not been graded yet.');
     }

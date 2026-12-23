@@ -9,6 +9,7 @@ import {
   sanitizeSession,
   startOrResumeSession,
 } from '../services/sessionService.js';
+import { sameId } from '../utils/tenant.js';
 
 const router = express.Router();
 router.use(authenticate);
@@ -18,9 +19,9 @@ const countQuestions = (paper) =>
 
 // Loads a verified paper the student may access (their programme and year).
 async function loadAccessiblePaper(slug, student) {
-  const paper = await PastPaper.findOne({ slug, verified: true }).lean();
+  const paper = await PastPaper.findOne({ slug, institution: student.institution, verified: true }).lean();
   if (!paper) throw new ApiError(404, 'Past paper not found.');
-  if (paper.program !== student.program || paper.yearOfStudy !== student.yearOfStudy) {
+  if (!sameId(paper.institution, student.institution) || paper.program !== student.program || paper.yearOfStudy !== student.yearOfStudy) {
     throw new ApiError(403, 'This past paper is not part of your registered academic year.');
   }
   return paper;
@@ -31,6 +32,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { program, yearOfStudy } = req.student;
     const papers = await PastPaper.find({
+      institution: req.student.institution,
       program,
       yearOfStudy: Number(yearOfStudy),
       verified: true,
@@ -112,12 +114,14 @@ router.get(
 // Each paper gets one (unpublished) practice assessment linked back to it, so
 // retakes from the result page rebuild the session from the same paper.
 async function ensurePaperAssessment(paper) {
-  // Course codes are globally unique, so look up by code alone.
-  let course = await Course.findOne({ code: paper.moduleCode }).lean();
+  // Course codes are unique within a school.
+  const courseKey = { institution: paper.institution, code: paper.moduleCode };
+  let course = await Course.findOne(courseKey).lean();
   if (!course) {
     try {
       course = (
         await Course.create({
+          institution: paper.institution,
           code: paper.moduleCode,
           title: paper.moduleTitle,
           program: paper.program,
@@ -130,7 +134,7 @@ async function ensurePaperAssessment(paper) {
       ).toObject();
     } catch (error) {
       if (error?.code !== 11000) throw error;
-      course = await Course.findOne({ code: paper.moduleCode }).lean();
+      course = await Course.findOne(courseKey).lean();
     }
   }
 

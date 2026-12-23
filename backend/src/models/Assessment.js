@@ -20,6 +20,42 @@ const assessmentSchema = new mongoose.Schema(
     // Set for assessments generated from a past paper: sessions are built from
     // the paper's questions instead of the course question bank.
     pastPaper: { type: mongoose.Schema.Types.ObjectId, ref: 'PastPaper', default: null },
+
+    // --- Scheduling and access (all optional: empty means "always open") ---
+    opensAt: { type: Date, default: null },
+    closesAt: { type: Date, default: null },
+    // 0 = unlimited attempts.
+    maxAttempts: { type: Number, default: 0, min: 0, max: 50 },
+    // Read out by the invigilator; students type it before the paper opens.
+    accessCode: { type: String, default: '' },
+
+    // --- Which questions each attempt gets ---
+    // random: questionCount from the whole bank (or by blueprint when set).
+    // fixed: exactly the listed questions.
+    questionMode: { type: String, enum: ['random', 'fixed'], default: 'random' },
+    blueprint: {
+      type: [
+        new mongoose.Schema(
+          {
+            topic: { type: String, default: '' }, // '' = any topic
+            difficulty: { type: String, default: '' }, // '' = any difficulty
+            count: { type: Number, required: true, min: 1, max: 100 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    fixedQuestions: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }], default: [] },
+    shuffleQuestions: { type: Boolean, default: true },
+    shuffleOptions: { type: Boolean, default: false },
+
+    // --- Results ---
+    // immediate: as soon as the student submits (AI marks written answers).
+    // after_marking: written answers wait for a teacher, then results show.
+    // manual: held until a teacher presses "Release results".
+    resultsRelease: { type: String, enum: ['immediate', 'after_marking', 'manual'], default: 'immediate' },
+    resultsReleasedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

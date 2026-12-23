@@ -151,7 +151,7 @@ export default function RulesPanel() {
                 <label
                   key={value}
                   className={`flex items-start gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
-                    draft.integrityAction === value ? 'border-[#004D70] bg-[#004D70]/5' : 'border-slate-200 hover:border-slate-300'
+                    draft.integrityAction === value ? 'border-ur-primary-dark bg-ur-primary-dark/5' : 'border-slate-200 hover:border-slate-300'
                   } ${disabled ? 'cursor-default' : ''}`}
                 >
                   <input
@@ -160,7 +160,7 @@ export default function RulesPanel() {
                     value={value}
                     checked={draft.integrityAction === value}
                     onChange={() => setDraft({ ...draft, integrityAction: value })}
-                    className="mt-0.5 accent-[#004D70] w-4 h-4"
+                    className="mt-0.5 accent-ur-primary-dark w-4 h-4"
                   />
                   <span>
                     <span className="block text-xs font-bold text-slate-900">{title}</span>
@@ -241,7 +241,7 @@ export default function RulesPanel() {
             <ul className="divide-y divide-slate-100">
               {ENFORCED.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="px-4 sm:px-5 py-3 flex gap-3">
-                  <Icon className="w-4 h-4 text-[#004D70] shrink-0 mt-0.5" />
+                  <Icon className="w-4 h-4 text-ur-primary-dark shrink-0 mt-0.5" />
                   <div>
                     <p className="text-xs font-bold text-slate-800">{title}</p>
                     <p className="text-[11px] text-slate-500 leading-relaxed">{text}</p>

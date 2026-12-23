@@ -16,8 +16,9 @@ import {
   Lightbulb,
   TrendingUp,
   BookOpenCheck,
+  MessageSquare,
 } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
+import { CurrentSchoolMark } from '@/components/brand/Brand';
 import type { ExamQuestion, ExamSessionData } from '@/services/examService';
 import { displayOptions, optionLabel } from './questionOptions';
 
@@ -97,6 +98,44 @@ export default function ExamReview({ session, reason, candidate }: Props) {
 
   if (!result) return null;
 
+  if (result.withheld) {
+    const answered = session.questions.filter((q) => q.answered).length;
+    return (
+      <div className="min-h-screen bg-ur-bg text-black flex items-center justify-center px-4 py-10">
+        <section className="bg-white border border-ur-border rounded-2xl shadow-sm max-w-lg w-full p-7 text-center space-y-4" aria-labelledby="held-heading">
+          <div className="flex justify-center"><CurrentSchoolMark /></div>
+          <CheckCircle2 className="w-10 h-10 text-ur-accent mx-auto" aria-hidden />
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">{courseCode} · {title}</p>
+            <h1 id="held-heading" className="text-xl font-extrabold text-ur-navy mt-1">Your answers are submitted</h1>
+          </div>
+          <p className="text-sm text-black/70 leading-relaxed">
+            {result.markingStatus === 'pending'
+              ? 'Your teacher is marking the written answers. Your result appears on your dashboard once it is released.'
+              : 'Your result appears on your dashboard once your teacher releases it.'}
+          </p>
+          <dl className="grid grid-cols-2 gap-3 text-left">
+            <div className="rounded-xl bg-ur-bg p-3">
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-black/50">Answered</dt>
+              <dd className="text-lg font-extrabold tabular-nums">{answered} / {session.questions.length}</dd>
+            </div>
+            <div className="rounded-xl bg-ur-bg p-3">
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-black/50">Submitted</dt>
+              <dd className="text-sm font-bold">{new Date(result.submittedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd>
+            </div>
+          </dl>
+          <p className="text-xs text-black/55">
+            Candidate <span className="font-semibold tabular-nums">{candidate}</span> ·{' '}
+            {reason || (result.autoSubmitted ? 'Submitted automatically by the server.' : 'Submitted by you.')}
+          </p>
+          <Link to="/dashboard/done" className="inline-flex items-center gap-1.5 px-4 py-2 bg-ur-primary hover:bg-ur-primary-hover text-white text-xs font-bold rounded-lg">
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to dashboard
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   const timeUsed = Math.max(0, Math.round((submittedAtMs - Date.parse(session.startedAt)) / 1000));
   const passed = result.passed;
   const pct = Math.max(0, Math.min(100, result.percentage));
@@ -132,10 +171,10 @@ export default function ExamReview({ session, reason, candidate }: Props) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-black pb-16 print:bg-white">
-      <header className="bg-[#004D70] text-white px-4 sm:px-8 py-4 print:bg-white print:text-black print:border-b">
+      <header className="bg-ur-primary-dark text-white px-4 sm:px-8 py-4 print:bg-white print:text-black print:border-b">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img src={urLogo} alt="" className="w-9 h-9 rounded-full bg-white p-0.5 shrink-0" />
+            <CurrentSchoolMark />
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-wider text-white/75 font-bold print:text-black/60">
                 {courseCode} · Attempt results
@@ -147,13 +186,13 @@ export default function ExamReview({ session, reason, candidate }: Props) {
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3 py-2 border border-white/30 hover:bg-white/10 text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 border border-white/30 hover:bg-white/10 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" /> Print
             </button>
             <Link
               to="/dashboard/done"
-              className="px-4 py-2 bg-white text-[#004D70] text-xs font-bold rounded-[2px] hover:bg-slate-100 inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-white text-ur-primary-dark text-xs font-bold rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
             </Link>
@@ -163,14 +202,14 @@ export default function ExamReview({ session, reason, candidate }: Props) {
 
       <main className="max-w-5xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
         {/* ---------- Score hero ---------- */}
-        <section className="bg-white border border-slate-200 rounded-[2px] overflow-hidden" aria-labelledby="score-heading">
+        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden" aria-labelledby="score-heading">
           <div className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center gap-6">
             <ScoreRing percentage={pct} passMark={passMark} passed={passed} />
 
             <div className="flex-1 min-w-0 space-y-3">
               <div className="space-y-1">
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-[2px] ${
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-lg ${
                     passed ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-700'
                   }`}
                 >
@@ -188,8 +227,8 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                 </p>
               </div>
 
-              <div className="flex items-start gap-2.5 p-3 bg-sky-50 border border-sky-100 rounded-[2px] text-xs text-[#003852] leading-relaxed">
-                <span className="text-[#00618B] shrink-0 mt-px">{insight.icon}</span>
+              <div className="flex items-start gap-2.5 p-3 bg-sky-50 border border-sky-100 rounded-lg text-xs text-ur-navy leading-relaxed">
+                <span className="text-ur-ink shrink-0 mt-px">{insight.icon}</span>
                 <span>{insight.text}</span>
               </div>
 
@@ -198,7 +237,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                   <button
                     type="button"
                     onClick={() => navigate(`/exam/assessment/${session.theme.assessment.id}`)}
-                    className="px-4 py-2 bg-[#00618B] hover:bg-[#004D70] text-white text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Try again
                   </button>
@@ -206,7 +245,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                 <button
                   type="button"
                   onClick={() => document.getElementById('review-heading')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookOpenCheck className="w-3.5 h-3.5" /> Review worked solutions
                 </button>
@@ -254,17 +293,17 @@ export default function ExamReview({ session, reason, candidate }: Props) {
 
         {/* ---------- Topics ---------- */}
         {topics.length > 0 && (
-          <section className="bg-white border border-slate-200 rounded-[2px]" aria-labelledby="topics-heading">
+          <section className="bg-white border border-slate-200 rounded-lg" aria-labelledby="topics-heading">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-[#00618B]" />
+                <Target className="w-4 h-4 text-ur-ink" />
                 <div>
                   <h2 id="topics-heading" className="text-sm font-extrabold">Performance by topic</h2>
                   <p className="text-xs text-black/60">Weakest first. The line marks the {passMark}% pass mark.</p>
                 </div>
               </div>
               {weakTopics.length > 0 && (
-                <span className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-[2px]">
+                <span className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-lg">
                   {weakTopics.length} topic{weakTopics.length === 1 ? '' : 's'} to revise
                 </span>
               )}
@@ -311,7 +350,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
               <h2 id="review-heading" className="text-sm font-extrabold">Questions and worked solutions</h2>
               <p className="text-xs text-black/60">Jump to a question, or filter by result.</p>
             </div>
-            <div className="flex flex-wrap border border-slate-300 rounded-[2px] overflow-hidden text-xs font-bold bg-white print:hidden" role="group" aria-label="Filter questions">
+            <div className="flex flex-wrap border border-slate-300 rounded-lg overflow-hidden text-xs font-bold bg-white print:hidden" role="group" aria-label="Filter questions">
               {(['all', 'correct', 'partial', 'incorrect', 'unanswered'] as Filter[])
                 .filter((key) => key === 'all' || counts[key as Outcome] > 0)
                 .map((key) => (
@@ -321,7 +360,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                     onClick={() => setFilter(key)}
                     aria-pressed={filter === key}
                     className={`px-3 py-1.5 border-r last:border-r-0 border-slate-200 cursor-pointer ${
-                      filter === key ? 'bg-[#004D70] text-white' : 'hover:bg-slate-50'
+                      filter === key ? 'bg-ur-primary-dark text-white' : 'hover:bg-slate-50'
                     }`}
                   >
                     {key === 'all' ? 'All' : OUTCOME[key as Outcome].label}{' '}
@@ -342,7 +381,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                   key={index}
                   href={`#rq-${index + 1}`}
                   title={`Question ${index + 1}: ${meta.label}`}
-                  className={`w-9 h-9 flex items-center justify-center border text-xs font-extrabold rounded-[2px] hover:ring-2 hover:ring-[#00618B]/30 ${meta.chip}`}
+                  className={`w-9 h-9 flex items-center justify-center border text-xs font-extrabold rounded-lg hover:ring-2 hover:ring-ur-primary/30 ${meta.chip}`}
                 >
                   {index + 1}
                 </a>
@@ -351,7 +390,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
           </nav>
 
           {shown.length === 0 && (
-            <p className="p-6 bg-white border border-slate-200 text-xs text-center text-black/60 rounded-[2px]">
+            <p className="p-6 bg-white border border-slate-200 text-xs text-center text-black/60 rounded-lg">
               No questions in this view.
             </p>
           )}
@@ -416,7 +455,7 @@ function Stat({
   return (
     <div className="p-4 sm:px-5 bg-white">
       <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-black/55">
-        <span className="text-[#00618B]">{icon}</span>
+        <span className="text-ur-ink">{icon}</span>
         {label}
       </dt>
       <dd className={`text-xl font-extrabold tabular-nums mt-1 ${tone}`}>{value}</dd>
@@ -436,13 +475,13 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
   return (
     <article
       id={`rq-${number}`}
-      className={`bg-white border border-slate-200 border-l-4 ${meta.bar} rounded-[2px] p-4 sm:p-5 space-y-3 scroll-mt-6 break-inside-avoid`}
+      className={`bg-white border border-slate-200 border-l-4 ${meta.bar} rounded-lg p-4 sm:p-5 space-y-3 scroll-mt-6 break-inside-avoid`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-extrabold text-black/45">Question {number}</span>
-            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-bold uppercase tracking-wide rounded-[2px] ${meta.chip}`}>
+            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-bold uppercase tracking-wide rounded-lg ${meta.chip}`}>
               <Icon className="w-3 h-3" />
               {meta.label}
             </span>
@@ -466,7 +505,7 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
             return (
               <li
                 key={option.key}
-                className={`flex items-center gap-2.5 px-3 py-2 border rounded-[2px] text-xs ${
+                className={`flex items-center gap-2.5 px-3 py-2 border rounded-lg text-xs ${
                   isCorrect
                     ? 'border-green-300 bg-green-50'
                     : isPicked
@@ -511,18 +550,28 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
       )}
 
       {showAi && (
-        <p className="flex items-start gap-2 p-2.5 bg-indigo-50 border border-indigo-100 rounded-[2px] text-xs text-indigo-950 leading-relaxed">
+        <p className="flex items-start gap-2 p-2.5 bg-indigo-50 border border-indigo-100 rounded-lg text-xs text-indigo-950 leading-relaxed">
           <Sparkles className="w-3.5 h-3.5 shrink-0 mt-px" />
           <span>
-            <span className="font-bold">Marker feedback: </span>
+            <span className="font-bold">{question.feedback?.teacherMarked ? 'AI feedback (mark confirmed by your teacher): ' : 'Marker feedback: '}</span>
             {aiFeedback}
           </span>
         </p>
       )}
 
+      {question.feedback?.teacherComment && (
+        <p className="flex items-start gap-2 p-2.5 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-950 leading-relaxed">
+          <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-px" />
+          <span>
+            <span className="font-bold">Teacher's comment: </span>
+            {question.feedback.teacherComment}
+          </span>
+        </p>
+      )}
+
       {question.explanation && (
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-[2px] text-xs leading-relaxed">
-          <p className="font-bold text-[#004D70] mb-0.5 inline-flex items-center gap-1.5">
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs leading-relaxed">
+          <p className="font-bold text-ur-primary-dark mb-0.5 inline-flex items-center gap-1.5">
             <BookOpenCheck className="w-3.5 h-3.5" /> Worked solution
           </p>
           <p className="text-black/80">{question.explanation}</p>
@@ -540,7 +589,7 @@ function AnswerBox({ label, tone, children }: { label: string; tone: 'neutral' |
         ? 'border-dashed border-slate-300 bg-white text-black/45 italic'
         : 'border-slate-200 bg-white';
   return (
-    <div className={`p-3 border rounded-[2px] text-xs ${cls}`}>
+    <div className={`p-3 border rounded-lg text-xs ${cls}`}>
       <p className={`text-[10px] font-bold uppercase tracking-wide mb-1 not-italic ${tone === 'good' ? 'text-green-800' : 'text-black/50'}`}>
         {label}
       </p>

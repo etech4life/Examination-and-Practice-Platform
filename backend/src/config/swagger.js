@@ -1,3 +1,4 @@
+import { env } from './env.js';
 import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import { fileURLToPath } from 'node:url';
@@ -15,16 +16,17 @@ const options = {
   definition: {
     openapi: '3.0.3',
     info: {
-      title: 'UR Digital Examination API',
+      title: `${env.brand.name} API`,
       version: '1.1.0',
       description:
-        'API for the University of Rwanda Digital Exam-Readiness & Practice Platform (ExamLab). ' +
+        `API for ${env.brand.name}, a multi-school exam-readiness and practice platform for universities and secondary schools. ` +
+        'Every student, staff member, module, session and certificate belongs to one school (institution), and every query is limited to the signed-in user\'s school. ' +
         'All authenticated endpoints expect an `Authorization: Bearer <JWT>` header. ' +
         'Student sessions are single-device (signing in elsewhere invalidates previous tokens), ' +
-        'and staff endpoints additionally require the `lecturer` or `admin` role.',
+        'staff endpoints additionally require the `lecturer` or `admin` role, and `/platform-admin` endpoints require the platform `superadmin` role.',
       contact: {
-        name: 'UR Digital Exam Platform',
-        email: 'support@ur.ac.rw',
+        name: env.brand.name,
+        email: env.brand.supportEmail,
       },
       license: {
         name: 'MIT',
@@ -333,13 +335,71 @@ const options = {
           },
         },
       },
+      '/platform': {
+        get: {
+          summary: 'Platform brand',
+          description: 'Public. Name, tagline, URL and support email of the platform (APP_NAME and related env vars).',
+          tags: ['Schools'],
+          security: [],
+          responses: { '200': { description: 'Brand information' } },
+        },
+      },
+      '/institutions': {
+        get: {
+          summary: 'Schools a learner can sign in to',
+          description: 'Public. Active schools with public fields only (name, type, logo, colours, wording labels, student ID hint).',
+          tags: ['Schools'],
+          security: [],
+          responses: { '200': { description: 'Active schools' } },
+        },
+      },
+      '/institutions/{code}': {
+        get: {
+          summary: 'One school by code',
+          tags: ['Schools'],
+          security: [],
+          parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'School' }, '404': { description: 'Unknown or suspended school' } },
+        },
+      },
+      '/platform-admin/overview': {
+        get: { summary: 'Platform totals (super-admin)', tags: ['Platform administration'], responses: { '200': { description: 'Totals' }, '403': { description: 'Not a super-admin' } } },
+      },
+      '/platform-admin/institutions': {
+        get: { summary: 'All schools with usage counts (super-admin)', tags: ['Platform administration'], responses: { '200': { description: 'Schools' } } },
+        post: {
+          summary: 'Register a school and its first administrator (super-admin)',
+          description: 'Body: code, name, shortName, type (university|secondary), optional city, country, website, contactEmail, primaryColor, labels, levels, studentIdPattern, studentIdHint, logo (data URL), and admin {fullName, email, password, staffNumber?}. Staff emails are unique platform-wide.',
+          tags: ['Platform administration'],
+          responses: { '201': { description: 'School and administrator created' }, '400': { description: 'Validation error' }, '409': { description: 'Code or email already used' } },
+        },
+      },
+      '/platform-admin/institutions/{id}': {
+        patch: {
+          summary: 'Update a school\'s details, wording or status (super-admin)',
+          description: 'Suspending a school immediately blocks every student and staff member of that school.',
+          tags: ['Platform administration'],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Updated school' } },
+        },
+      },
+      '/platform-admin/institutions/{id}/logo': {
+        put: { summary: 'Upload a school logo (JPG/PNG/WebP data URL, 200 KB max)', tags: ['Platform administration'], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Logo saved' } } },
+        delete: { summary: 'Remove a school logo', tags: ['Platform administration'], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Logo removed' } } },
+      },
+      '/platform-admin/institutions/{id}/staff': {
+        get: { summary: 'A school\'s administrators and lecturers', tags: ['Platform administration'], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Staff list' } } },
+      },
+      '/platform-admin/institutions/{id}/admins': {
+        post: { summary: 'Add another administrator to a school', tags: ['Platform administration'], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '201': { description: 'Administrator created' } } },
+      },
       '/auth/verify': {
         post: {
           summary: 'Student login with registration number and PIN',
           description:
-            'Verifies the 9-digit registration number against the student registry, checks the ' +
+            'Verifies the student ID against the chosen school\'s registry (its own API, or the local mirror), checks the ' +
             'scrypt-hashed PIN, and issues a JWT. The PIN is sent in the password field and may contain any characters. ' +
-            'Accounts provisioned from the UR registry start with their registration number as the PIN. Bumps the token version, so any previous ' +
+            'Accounts provisioned from a school registry API start with their student ID as the PIN. Bumps the token version, so any previous ' +
             'session for this registration number is locked (single active session per student). ' +
             'Rate limited: 20 requests / 15 minutes per IP.',
           tags: ['Authentication'],
@@ -352,10 +412,14 @@ const options = {
                   type: 'object',
                   required: ['registrationNumber', 'password'],
                   properties: {
+                    institutionCode: {
+                      type: 'string',
+                      example: 'UR',
+                      description: 'Code of the school the student belongs to (from GET /institutions). Defaults to DEFAULT_INSTITUTION.',
+                    },
                     registrationNumber: {
                       type: 'string',
-                      pattern: '^\\d{9}$',
-                      description: '9-digit UR registration number',
+                      description: 'Student ID in the school\'s own format (UR: 9 digits)',
                     },
                     password: { type: 'string', format: 'password', description: 'Student PIN' },
                   },
@@ -1632,7 +1696,7 @@ export function setupSwagger(app) {
     swaggerUi.setup(spec, {
       explorer: true,
       customCss: '.swagger-ui .topbar { display: none }',
-      customSiteTitle: 'UR Digital Exam API Docs',
+      customSiteTitle: `${env.brand.name} API Docs`,
       swaggerOptions: {
         persistAuthorization: true,
         displayRequestDuration: true,

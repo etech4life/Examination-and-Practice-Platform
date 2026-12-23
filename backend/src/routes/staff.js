@@ -17,16 +17,22 @@ router.use(authenticate, requireRole('lecturer', 'admin'));
 const GRADED = { $in: ['submitted', 'expired'] };
 const isAdmin = (staff) => staff.role === 'admin';
 
-// Students a staff member may see: admins see everyone; lecturers see their
-// own department or programme.
+// Everything is limited to the staff member's own school. Within it, admins
+// see everyone; lecturers see their own department or programme.
 function studentScope(staff) {
   return isAdmin(staff)
-    ? {}
-    : { $or: [{ department: staff.department }, { program: staff.program }] };
+    ? { institution: staff.institution }
+    : { institution: staff.institution, $or: [{ department: staff.department }, { program: staff.program }] };
 }
 
-async function scopedCourseIds(staff) {
-  return isAdmin(staff) ? null : Course.find({ program: staff.program }).distinct('_id');
+function courseScope(staff) {
+  return isAdmin(staff)
+    ? { institution: staff.institution }
+    : { institution: staff.institution, program: staff.program };
+}
+
+function scopedCourseIds(staff) {
+  return Course.find(courseScope(staff)).distinct('_id');
 }
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,7 +50,7 @@ router.get(
         {
           $match: {
             status: GRADED,
-            ...(courseIds ? { course: { $in: courseIds } } : {}),
+            course: { $in: courseIds },
           },
         },
         {
@@ -56,7 +62,7 @@ router.get(
           },
         },
       ]),
-      Course.countDocuments(isAdmin(req.student) ? {} : { program: req.student.program }),
+      Course.countDocuments(courseScope(req.student)),
     ]);
 
     const sessionStats = sessions[0] || { attempts: 0, average: 0, passed: 0 };
@@ -100,7 +106,7 @@ router.get(
 
     const students = await Student.find(filter)
       .sort({ program: 1, yearOfStudy: 1, fullName: 1 })
-      .select('registrationNumber fullName email program department college yearOfStudy enrollmentStatus academicYear lastLoginAt lockedUntil failedLoginAttempts')
+      .select('registrationNumber fullName email program department college yearOfStudy enrollmentStatus academicYear lastLoginAt lockedUntil failedLoginAttempts extraTimePercent')
       .lean();
 
     const stats = await ExamSession.aggregate([
@@ -168,14 +174,12 @@ router.get(
   '/integrity',
   asyncHandler(async (req, res) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
-    const scopedStudents = isAdmin(req.student)
-      ? null
-      : await Student.find({ role: 'student', ...studentScope(req.student) }).distinct('_id');
+    const scopedStudents = await Student.find({ role: 'student', ...studentScope(req.student) }).distinct('_id');
 
     // ?include=active also returns every in-progress session (live monitor).
     const includeActive = req.query.include === 'active';
     const sessions = await ExamSession.find({
-      ...(scopedStudents ? { student: { $in: scopedStudents } } : {}),
+      student: { $in: scopedStudents },
       $or: [
         { tabSwitchCount: { $gt: 0 } },
         { 'integrityEvents.type': { $in: ['integrity_auto_submit', 'window_blur', 'fullscreen_exit', 'screenshot_key', 'devtools_key'] } },
@@ -242,8 +246,7 @@ router.get(
 router.get(
   '/courses',
   asyncHandler(async (req, res) => {
-    const courseFilter = isAdmin(req.student) ? {} : { program: req.student.program };
-    const courses = await Course.find(courseFilter).sort({ yearOfStudy: 1, code: 1 }).lean();
+    const courses = await Course.find(courseScope(req.student)).sort({ yearOfStudy: 1, code: 1 }).lean();
     const courseIds = courses.map((course) => course._id);
 
     const [summary, topics] = await Promise.all([

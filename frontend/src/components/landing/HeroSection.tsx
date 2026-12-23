@@ -1,25 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, CloudUpload, ShieldCheck, Timer, ListChecks } from 'lucide-react';
 import image1 from '@/assets/image/image_1.jpg';
 import image2 from '@/assets/image/image_2.jpg';
 import image3 from '@/assets/image/image_3.jpg';
+import { useBrand } from '@/hooks/useBrand';
+import SchoolFinder from './SchoolFinder';
 
 // Background photos for the hero slider
 const BACKGROUND_SLIDES = [image1, image2, image3];
 
+const TRUST_POINTS = [
+  { icon: Timer, text: 'Server-timed exams' },
+  { icon: CloudUpload, text: 'Answers autosaved' },
+  { icon: ListChecks, text: 'Step-by-step review' },
+  { icon: ShieldCheck, text: 'Each school’s data kept separate' },
+];
+
 export default function HeroSection() {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const brand = useBrand();
 
-  // Rotate hero photo every 6 seconds
+  // Rotate hero photo every 7 seconds (paused for users who prefer reduced motion)
   useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % BACKGROUND_SLIDES.length);
-    }, 6000);
+    }, 7000);
     return () => clearInterval(timer);
   }, []);
 
   return (
-    <section className="relative overflow-hidden w-full min-h-[calc(100vh-99px)] lg:h-[calc(100vh-104px)] lg:min-h-[580px] flex items-center text-white px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-0">
+    <section className="relative overflow-hidden w-full lg:min-h-[calc(100svh-104px)] flex items-center text-white px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-12">
       {/* Background image slider */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {BACKGROUND_SLIDES.map((slide, index) => (
@@ -31,60 +43,65 @@ export default function HeroSection() {
           >
             <img
               src={slide}
-              alt="University of Rwanda Campus"
-              className="w-full h-full object-cover object-[center_20%] sm:object-center lg:animate-kenburns"
+              alt=""
+              className="w-full h-full object-cover object-[center_20%] sm:object-center motion-safe:lg:animate-kenburns"
             />
           </div>
         ))}
-
-        {/* Navy blue overlay keeping campus photography visible on mobile and desktop */}
-        <div className="absolute inset-0 bg-gradient-to-b lg:bg-gradient-to-r from-[#002738]/76 via-[#004D70]/64 to-[#0A2540]/78" />
+        <div className="absolute inset-0 bg-gradient-to-b lg:bg-gradient-to-r from-ur-navy-deep/92 via-ur-primary-dark/78 to-ur-royal/55" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent" />
       </div>
 
-      {/* Main hero layout */}
-      <div className="relative max-w-7xl mx-auto w-full py-2">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-          {/* Left column: main title, intro text, and action buttons */}
-          <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
-              Practice University of Rwanda Past Exams{' '}
-              <span className="text-amber-300 underline decoration-white/40 underline-offset-4 sm:underline-offset-8">
-                with Real Timers and Answers.
-              </span>
+      <div className="relative max-w-7xl mx-auto w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left column: title, intro and actions */}
+          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-[11px] sm:text-xs font-semibold backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-ur-accent" />
+              For universities and secondary schools
+            </span>
+
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[3.4rem] font-extrabold tracking-[-0.035em] leading-[1.06] [text-shadow:0_2px_28px_#00000047]">
+              Practise your real exams{' '}
+              <br className="hidden lg:block" />
+              <span className="dts-gradient-text">before the exam hall.</span>
             </h1>
 
-            <p className="text-xs sm:text-sm md:text-base text-white font-normal leading-relaxed max-w-2xl mx-auto lg:mx-0">
-              The official exam practice platform for University of Rwanda students. Access real past papers
-              from your college, practice with a live countdown timer, and check step by step solutions.
+            <p className="text-sm sm:text-base lg:text-lg text-white/85 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+              {brand.name} gives every learner timed practice on their own school’s past papers and module tests, then
+              shows step-by-step answers and the topics to revise.
             </p>
 
-            {/* Action buttons (kept side-by-side on mobile and desktop) */}
-            <div className="flex flex-row items-center justify-center lg:justify-start gap-2 sm:gap-3 pt-1 w-full max-w-md mx-auto lg:mx-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 max-w-md sm:max-w-none mx-auto lg:mx-0">
               <Link
                 to="/login"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center px-3 sm:px-6 py-2.5 rounded-full bg-white text-[#004D70] font-bold text-xs sm:text-sm shadow-md hover:bg-slate-100 transition-all cursor-pointer whitespace-nowrap text-center"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-ur-accent text-white font-semibold text-sm hover:bg-ur-accent-hover hover:-translate-y-px transition-all shadow-lg shadow-black/20"
               >
-                <span>Start Practice Exam</span>
+                Start practising
+                <ArrowRight className="w-4 h-4" />
               </Link>
-
-              <Link
-                to="/guidelines"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center px-3 sm:px-6 py-2.5 rounded-full border border-white/40 text-white font-semibold text-xs sm:text-sm hover:bg-white/10 backdrop-blur-xs transition-all cursor-pointer whitespace-nowrap text-center"
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center justify-center px-6 py-3 rounded-lg border-[1.5px] border-white/50 text-white font-semibold text-sm hover:bg-white hover:text-ur-primary-dark backdrop-blur-xs transition-colors"
               >
-                <span>View Exam Guidelines</span>
-              </Link>
+                See how it works
+              </a>
             </div>
 
-            {/* Quick feature points */}
-            <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-4 lg:gap-x-6 gap-y-2 sm:gap-y-1.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-white">
-              <span>6 UR Colleges</span>
-              <span>Real Exam Timer</span>
-              <span>Step by Step Answers</span>
-              <span>Works Offline</span>
-            </div>
+            <ul className="pt-5 border-t border-white/15 grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-2.5 max-w-lg mx-auto lg:mx-0 text-xs sm:text-[13px] font-medium text-white/90">
+              {TRUST_POINTS.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-2 text-left">
+                  <Icon className="w-4 h-4 text-ur-primary-light shrink-0" />
+                  {text}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div aria-hidden="true" className="lg:col-span-5 min-h-[96px] sm:min-h-[128px] lg:min-h-[318px] w-full" />
+          {/* Right column: school finder */}
+          <div className="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none">
+            <SchoolFinder />
+          </div>
         </div>
       </div>
     </section>

@@ -38,6 +38,7 @@ const pastPaperSchema = new mongoose.Schema(
   {
     college: { type: String, required: true, index: true },
     department: { type: String, required: true, index: true },
+    institution: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', required: true, index: true },
     program: { type: String, required: true, index: true },
     yearOfStudy: { type: Number, required: true, index: true },
     moduleCode: { type: String, required: true, index: true, uppercase: true, trim: true },
@@ -51,7 +52,7 @@ const pastPaperSchema = new mongoose.Schema(
     topics: { type: [String], default: [] },
     sections: { type: [paperSectionSchema], default: [] },
     verified: { type: Boolean, default: true },
-    source: { type: String, default: 'UR past-paper archive' },
+    source: { type: String, default: 'Institution past-paper archive' },
     downloads: { type: Number, default: 0 },
     fileUrl: { type: String, default: '' },
     slug: { type: String, required: true, unique: true, index: true },
@@ -59,7 +60,7 @@ const pastPaperSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-pastPaperSchema.index({ program: 1, yearOfStudy: 1, moduleCode: 1 });
+pastPaperSchema.index({ institution: 1, program: 1, yearOfStudy: 1, moduleCode: 1 });
 pastPaperSchema.index({ moduleTitle: 'text', moduleCode: 'text', description: 'text' });
 
 pastPaperSchema.methods.toSummary = function toSummary() {

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const credentialSchema = new mongoose.Schema(
   {
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    institution: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', index: true },
     code: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
     description: { type: String, default: '' },
@@ -13,8 +14,9 @@ const credentialSchema = new mongoose.Schema(
     issuedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date },
     issuer: {
-      name: { type: String, default: 'University of Rwanda ExamLab' },
-      url: { type: String, default: 'https://examlab.ur.ac.rw' },
+      name: { type: String, default: '' },
+      url: { type: String, default: '' },
+      platform: { type: String, default: '' },
     },
     evidence: {
       gradedAttempts: { type: Number, default: 0 },

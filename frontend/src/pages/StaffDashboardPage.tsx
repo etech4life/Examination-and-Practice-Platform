@@ -8,6 +8,9 @@ export default function StaffDashboardPage() {
   if (!staffService.isStaffAuthenticated()) {
     return <Navigate to="/staff/login" replace />;
   }
+  if (staffService.isSuperAdmin()) {
+    return <Navigate to="/platform" replace />;
+  }
 
   return (
     <StaffLayout>

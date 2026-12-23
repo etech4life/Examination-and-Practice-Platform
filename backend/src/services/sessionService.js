@@ -19,7 +19,44 @@ function shuffle(list) {
   return copy;
 }
 
-export async function buildQuestionInstances(courseId, count) {
+// Picks the bank questions for one attempt:
+//  - fixed: exactly the teacher's list (in order unless shuffleQuestions);
+//  - blueprint: N per (topic, difficulty) rule, so every student gets the
+//    same mix; any shortfall is reported rather than silently filled;
+//  - otherwise: questionCount at random from the whole bank.
+export function selectQuestions(bank, assessment = {}) {
+  if (assessment.questionMode === 'fixed') {
+    const byId = new Map(bank.map((q) => [String(q._id), q]));
+    const list = (assessment.fixedQuestions || []).map((id) => byId.get(String(id))).filter(Boolean);
+    return assessment.shuffleQuestions === false ? list : shuffle(list);
+  }
+  const rules = (assessment.blueprint || []).filter((rule) => rule && rule.count > 0);
+  if (rules.length) {
+    const used = new Set();
+    const picked = [];
+    for (const rule of rules) {
+      const pool = shuffle(
+        bank.filter(
+          (q) =>
+            !used.has(String(q._id)) &&
+            (!rule.topic || q.topic === rule.topic) &&
+            (!rule.difficulty || q.difficulty === rule.difficulty)
+        )
+      ).slice(0, rule.count);
+      for (const q of pool) used.add(String(q._id));
+      picked.push(...pool);
+    }
+    return shuffle(picked);
+  }
+  const count = Number(assessment.questionCount) || bank.length;
+  return shuffle(bank).slice(0, Math.min(count, bank.length));
+}
+
+export async function buildQuestionInstances(courseId, countOrAssessment) {
+  const assessment =
+    typeof countOrAssessment === 'object' && countOrAssessment
+      ? countOrAssessment
+      : { questionCount: countOrAssessment };
   const [course, bank] = await Promise.all([
     Course.findById(courseId).lean(),
     Question.find({ course: courseId, active: true }).lean(),
@@ -30,16 +67,21 @@ export async function buildQuestionInstances(courseId, count) {
   }
 
   const topicTitles = new Map((course.topics || []).map((topic) => [topic.key, topic.title]));
-  const selected = shuffle(bank).slice(0, Math.min(count, bank.length));
+  const selected = selectQuestions(bank, assessment);
 
   const questions = selected.map((question) => {
     const rendered = renderQuestion(question);
+    // Option letters keep their meaning (grading uses keys); only the order
+    // on screen changes, so neighbours see different layouts.
+    const options = assessment.shuffleOptions && question.type === 'mcq'
+      ? shuffle(question.options || [])
+      : question.options || [];
     return {
       instanceId: crypto.randomUUID(),
       questionId: question._id,
       type: question.type,
       prompt: rendered.prompt,
-      options: question.options || [],
+      options,
       marks: question.marks,
       topic: question.topic,
       topicTitle: topicTitles.get(question.topic) || question.topic,
@@ -92,7 +134,7 @@ export function buildPastPaperQuestions(paper) {
 
 const SESSION_POPULATE = [
   { path: 'course', select: 'code title accent program yearOfStudy' },
-  { path: 'assessment', select: 'title mode durationMinutes passMark hintsAllowed pastPaper' },
+  { path: 'assessment', select: 'title mode durationMinutes passMark hintsAllowed pastPaper resultsRelease closesAt' },
 ];
 
 export async function populateSession(session) {
@@ -145,10 +187,14 @@ export async function startOrResumeSession({ student, assessment, course, buildQ
   }
 
   const startedAt = new Date();
-  const durationSeconds = assessment.durationMinutes * 60;
+  const baseSeconds = assessment.durationMinutes * 60;
+  // Access arrangements: a per-student percentage of extra time.
+  const extraSeconds = Math.round((baseSeconds * Math.max(0, Number(student.extraTimePercent) || 0)) / 100);
+  const durationSeconds = baseSeconds + extraSeconds;
   try {
     const session = await ExamSession.create({
       student: student._id,
+      institution: student.institution,
       course: course._id,
       assessment: assessment._id,
       mode: assessment.mode,
@@ -157,6 +203,7 @@ export async function startOrResumeSession({ student, assessment, course, buildQ
       startedAt,
       endsAt: new Date(startedAt.getTime() + durationSeconds * 1000),
       durationSeconds,
+      extraSeconds,
       questions,
       maxScore,
       currentIndex: 0,
@@ -183,6 +230,10 @@ export function remainingSeconds(session, now = Date.now()) {
 
 export function sanitizeSession(session) {
   const review = session.status !== 'in_progress';
+  // Submitted, but the teacher has not released results yet: the student sees
+  // their own answers only, never marks or the answer key.
+  const withheld = review && session.released === false;
+  const showCorrections = review && !withheld;
   const answers = new Map(
     (session.answers || []).map((answer) => [answer.instanceId, answer])
   );
@@ -207,7 +258,7 @@ export function sanitizeSession(session) {
       answered: Boolean(answer?.value && String(answer.value).trim()),
     };
 
-    if (review) {
+    if (showCorrections) {
       base.correctAnswer = question.correctAnswer;
       base.explanation = question.explanation;
       base.rubric = question.rubric;
@@ -218,6 +269,8 @@ export function sanitizeSession(session) {
             max: entry.max,
             aiFeedback: entry.aiFeedback,
             aiScore: entry.aiScore,
+            teacherComment: entry.teacherComment || '',
+            teacherMarked: Boolean(entry.markedAt),
           }
         : null;
     }
@@ -226,7 +279,7 @@ export function sanitizeSession(session) {
   });
 
   const topicBreakdown = {};
-  if (review) {
+  if (showCorrections) {
     for (const entry of session.feedback || []) {
       const key = entry.topic || 'general';
       if (!topicBreakdown[key]) {
@@ -271,6 +324,7 @@ export function sanitizeSession(session) {
         }
       : { id: session.assessment };
 
+  const rules = currentSettings(session.institution);
   return {
     id: session._id,
     status: session.status,
@@ -285,10 +339,10 @@ export function sanitizeSession(session) {
     currentIndex: session.currentIndex,
     hintsUsed: session.hintsUsed,
     tabSwitchCount: session.tabSwitchCount,
-    maxTabSwitches: currentSettings().maxTabSwitches,
-    integrityAction: currentSettings().integrityAction,
-    integrityNotice: currentSettings().integrityNotice,
-    maxHints: currentSettings().maxHintsPerSession,
+    maxTabSwitches: rules.maxTabSwitches,
+    integrityAction: rules.integrityAction,
+    integrityNotice: rules.integrityNotice,
+    maxHints: rules.maxHintsPerSession,
     answeredCount: questions.filter((question) => question.answered).length,
     totalQuestions: questions.length,
     questions,
@@ -302,7 +356,17 @@ export function sanitizeSession(session) {
       assessment,
     },
     review,
-    result: review
+    extraSeconds: session.extraSeconds || 0,
+    withheld,
+    markingStatus: session.markingStatus || 'none',
+    result: withheld
+      ? {
+          withheld: true,
+          markingStatus: session.markingStatus || 'none',
+          submittedAt: session.submittedAt,
+          autoSubmitted: session.autoSubmitted,
+        }
+      : review
       ? {
           score: session.score,
           maxScore: session.maxScore,
@@ -365,17 +429,47 @@ export async function gradeSession(session, assessment) {
       explanation: question.explanation,
       aiScore: result.aiScore,
       aiFeedback: result.feedback,
+      autoAwarded: result.awarded,
+      // Written answers wait for a teacher unless results are instant.
+      needsMarking: Boolean(
+        value && (question.type === 'short' || question.type === 'essay') && needsTeacher(assessment)
+      ),
     });
   }
 
-  const percentage = maxScore ? round1(clamp(score / maxScore, 0, 1) * 100) : 0;
-  const passMark = assessment?.passMark ?? 50;
+  session.maxScore = maxScore;
+  session.feedback = feedback;
+  recomputeTotals(session, assessment);
+  return session;
+}
 
+function needsTeacher(assessment) {
+  return Boolean(assessment?.resultsRelease && assessment.resultsRelease !== 'immediate');
+}
+
+// Score, percentage and pass from the feedback rows (after grading or after a
+// teacher changes a mark).
+export function recomputeTotals(session, assessment) {
+  const score = (session.feedback || []).reduce((sum, entry) => sum + (Number(entry.awarded) || 0), 0);
+  const maxScore = session.maxScore || (session.questions || []).reduce((sum, q) => sum + q.marks, 0);
+  const percentage = maxScore ? round1(clamp(score / maxScore, 0, 1) * 100) : 0;
   session.score = round1(score);
   session.maxScore = maxScore;
   session.percentage = percentage;
-  session.passed = percentage >= passMark;
-  session.feedback = feedback;
+  session.passed = percentage >= (assessment?.passMark ?? 50);
+  return session;
+}
+
+// Marking status and whether the student may see the result yet.
+export function applyReleaseRules(session, assessment) {
+  const feedback = session.feedback || [];
+  const pending = feedback.some((entry) => entry.needsMarking);
+  const marked = feedback.some((entry) => entry.markedAt);
+  session.markingStatus = pending ? 'pending' : marked ? 'done' : 'none';
+  const rule = assessment?.resultsRelease || 'immediate';
+  if (rule === 'immediate') session.released = true;
+  else if (rule === 'after_marking') session.released = !pending;
+  else session.released = Boolean(assessment?.resultsReleasedAt) && !pending;
   return session;
 }
 
@@ -398,6 +492,7 @@ export async function finalizeSession(session, options = {}) {
     });
   }
 
+  applyReleaseRules(session, assessment);
   session.status = options.expired ? 'expired' : 'submitted';
   session.submittedAt = session.submittedAt || new Date();
   session.gradedAt = new Date();

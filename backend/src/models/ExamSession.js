@@ -47,6 +47,13 @@ const feedbackSchema = new mongoose.Schema(
     explanation: { type: String, default: '' },
     aiScore: { type: Number },
     aiFeedback: { type: String, default: '' },
+    // Teacher marking of written answers (short / essay).
+    needsMarking: { type: Boolean, default: false },
+    // The automatic (AI / keyword) mark, kept when a teacher overrides it.
+    autoAwarded: { type: Number },
+    teacherComment: { type: String, default: '' },
+    markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Student' },
+    markedAt: { type: Date },
   },
   { _id: false }
 );
@@ -63,6 +70,9 @@ const integrityEventSchema = new mongoose.Schema(
 const examSessionSchema = new mongoose.Schema(
   {
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    // Copied from the student at start so per-school rules and staff scoping
+    // never need a join.
+    institution: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', index: true },
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
     assessment: { type: mongoose.Schema.Types.ObjectId, ref: 'Assessment', required: true },
     mode: { type: String, enum: ['practice', 'mock', 'exam'], required: true },
@@ -91,6 +101,13 @@ const examSessionSchema = new mongoose.Schema(
     gradedAt: { type: Date },
     autoSubmitted: { type: Boolean, default: false },
     feedback: { type: [feedbackSchema], default: [] },
+    // Extra minutes granted to this candidate (exam access arrangements).
+    extraSeconds: { type: Number, default: 0 },
+    // Whether the student may see the score and corrections yet. Sessions
+    // from before this field existed have no value and count as released.
+    released: { type: Boolean, default: true, index: true },
+    // none: nothing to mark; pending: written answers wait for a teacher.
+    markingStatus: { type: String, enum: ['none', 'pending', 'done'], default: 'none', index: true },
   },
   { timestamps: true }
 );

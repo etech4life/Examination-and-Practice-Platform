@@ -23,9 +23,9 @@ function messagesToText(messages) {
     .join('\n\n');
 }
 
-async function callGemini(messages, { maxTokens = 500, temperature = 0.3 } = {}) {
+async function callGemini(messages, { maxTokens = 500, temperature = 0.3, timeoutMs = 20000, json = false } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const text = messagesToText(messages);
     const response = await fetch(
@@ -39,6 +39,7 @@ async function callGemini(messages, { maxTokens = 500, temperature = 0.3 } = {})
           generationConfig: {
             maxOutputTokens: maxTokens,
             temperature,
+            ...(json ? { responseMimeType: 'application/json' } : {}),
           },
         }),
       }
@@ -54,9 +55,9 @@ async function callGemini(messages, { maxTokens = 500, temperature = 0.3 } = {})
   }
 }
 
-async function callOpenAI(messages, { maxTokens = 500, temperature = 0.3 } = {}) {
+async function callOpenAI(messages, { maxTokens = 500, temperature = 0.3, timeoutMs = 20000, json = false } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (env.aiApiKey) headers.Authorization = `Bearer ${env.aiApiKey}`;
@@ -69,6 +70,7 @@ async function callOpenAI(messages, { maxTokens = 500, temperature = 0.3 } = {})
         messages,
         temperature,
         max_tokens: maxTokens,
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
       }),
     });
     if (!response.ok) throw new Error(`LLM responded with ${response.status}`);
@@ -82,7 +84,7 @@ async function callOpenAI(messages, { maxTokens = 500, temperature = 0.3 } = {})
   }
 }
 
-async function callLLM(messages, options = {}) {
+export async function callLLM(messages, options = {}) {
   if (!llmEnabled) return null;
   return isGemini() ? callGemini(messages, options) : callOpenAI(messages, options);
 }
@@ -135,7 +137,7 @@ export async function generateHint({ question, studentValue = '', hintLevel = 0 
       {
         role: 'system',
         content:
-          'You are a Socratic tutor at the University of Rwanda. Guide the student with questions and methodology. NEVER state or hint the final answer, never reveal option keys, and never write the complete solution. Keep the reply under 90 words.',
+          'You are a Socratic exam-preparation tutor for university and secondary-school learners. Guide the student with questions and methodology. NEVER state or hint the final answer, never reveal option keys, and never write the complete solution. Keep the reply under 90 words.',
       },
       {
         role: 'user',
@@ -201,7 +203,7 @@ export async function gradeEssay({ prompt, rubric = {}, text = '', marks = 10 })
         {
           role: 'system',
           content:
-            'You are an exam marker at the University of Rwanda. Grade qualitatively against the marking scheme. Return ONLY compact JSON: {"score": <0-100>, "feedback": "<two sentences>"}.',
+            'You are an experienced exam marker. Grade qualitatively against the marking scheme. Return ONLY compact JSON: {"score": <0-100>, "feedback": "<two sentences>"}.',
         },
         {
           role: 'user',
@@ -251,7 +253,7 @@ export async function generateDiagnosticNarrative(weakTopics, strongTopics) {
       {
         role: 'system',
         content:
-          'You are an academic coach at the University of Rwanda. Be concise, specific and encouraging. Do not invent scores. Max 110 words.',
+          'You are an academic coach for university and secondary-school learners. Be concise, specific and encouraging. Do not invent scores. Max 110 words.',
       },
       {
         role: 'user',

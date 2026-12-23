@@ -5,13 +5,14 @@ import { staffErrorMessage, staffService, type StaffModule, type StaffProfile } 
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
 import { getPasswordValidationError } from '@/utils/passwordValidation';
 import { Badge, Card, Field, Modal, Notice, Spinner, inputClass, primaryButton, secondaryButton } from '../ui';
+import { levelText, staffLabels } from '../format';
 
 const PERMISSIONS: Array<{ label: string; lecturer: boolean; admin: boolean }> = [
   { label: 'View cohort analytics and student results', lecturer: true, admin: true },
   { label: 'Create, edit and publish assessments', lecturer: true, admin: true },
   { label: 'Manage the question bank', lecturer: true, admin: true },
   { label: 'Monitor live sessions and integrity events', lecturer: true, admin: true },
-  { label: 'Access every programme (institution-wide)', lecturer: false, admin: true },
+  { label: 'Access every programme of your school', lecturer: false, admin: true },
   { label: 'Change platform exam rules', lecturer: false, admin: true },
   { label: 'Unlock accounts and sign out student sessions', lecturer: false, admin: true },
 ];
@@ -92,7 +93,7 @@ export default function ProfilePanel() {
     <div className="space-y-5">
       <Card bodyClassName="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-full bg-[#004D70] text-white flex items-center justify-center font-extrabold text-lg shrink-0">{initials}</div>
+          <div className="w-14 h-14 rounded-full bg-ur-primary-dark text-white flex items-center justify-center font-extrabold text-lg shrink-0">{initials}</div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-extrabold text-slate-900">{profile.fullName}</h2>
@@ -116,7 +117,7 @@ export default function ProfilePanel() {
                 ['Staff ID', profile.registrationNumber],
                 ['Institutional email', profile.email],
                 ['Department', profile.department],
-                ['Programme', profile.program],
+                [staffLabels().group, profile.program],
                 ['College', profile.college],
                 ['Campus', profile.campus],
               ].map(([label, value]) => (
@@ -174,9 +175,9 @@ export default function ProfilePanel() {
               {modules.map((m) => (
                 <li key={m.id} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-xs">
                   <span className="min-w-0 truncate">
-                    <span className="font-mono font-bold text-[#004D70]">{m.code}</span> · {m.title}
+                    <span className="font-mono font-bold text-ur-primary-dark">{m.code}</span> · {m.title}
                   </span>
-                  <span className="text-[11px] text-slate-500 shrink-0">Year {m.yearOfStudy}</span>
+                  <span className="text-[11px] text-slate-500 shrink-0">{levelText(m.yearOfStudy)}</span>
                 </li>
               ))}
             </ul>

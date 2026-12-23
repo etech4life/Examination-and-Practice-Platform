@@ -46,7 +46,7 @@ router.post(
       throw new ApiError(403, 'Hints are disabled during mock examinations and final simulations.');
     }
     // Per-session cap set by administrators in Rules & Security.
-    const maxHints = currentSettings().maxHintsPerSession;
+    const maxHints = currentSettings(session.institution || req.student.institution).maxHintsPerSession;
     if (session.hintsUsed >= maxHints) {
       throw new ApiError(
         429,

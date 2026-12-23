@@ -4,6 +4,9 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 import apiClient from './api';
 import type { Staff } from '@/types';
+import type { Institution } from './platformService';
+
+const INSTITUTION_KEY = 'staff_institution';
 
 interface StaffLoginResponse {
   message: string;
@@ -15,6 +18,8 @@ interface StaffOtpResponse {
   token: string;
   staff?: Staff;
   student?: Staff; // backend may return 'student' key even for staff
+  /** The staff member's school; null for the platform super-admin. */
+  institution?: Institution | null;
 }
 
 export interface StaffOverviewData {
@@ -53,6 +58,8 @@ export interface StudentRecord {
   enrollmentStatus?: string;
   academicYear?: string;
   lastLoginAt?: string;
+  /** Exam access arrangement: % extra time on timed attempts. */
+  extraTimePercent?: number;
   account?: { locked: boolean; lockedUntil: string | null; failedLoginAttempts: number };
   performance?: {
     attempts: number;
@@ -150,7 +157,32 @@ export interface StaffAssessment {
   attempts: number;
   liveSessions: number;
   averageScore: number | null;
+  /** Attempts with written answers waiting for a teacher. */
+  toMark: number;
+  /** Submitted attempts whose results students cannot see yet. */
+  heldResults: number;
+  opensAt: string | null;
+  closesAt: string | null;
+  maxAttempts: number;
+  accessCode: string;
+  questionMode: QuestionMode;
+  fixedQuestions: string[];
+  blueprint: BlueprintRule[];
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  resultsRelease: ResultsRelease;
+  resultsReleasedAt: string | null;
+  /** Questions in one attempt (fixed list, blueprint total or questionCount). */
+  paperSize: number;
   updatedAt: string;
+}
+
+export type QuestionMode = 'random' | 'fixed';
+export type ResultsRelease = 'immediate' | 'after_marking' | 'manual';
+export interface BlueprintRule {
+  topic: string;
+  difficulty: '' | 'easy' | 'medium' | 'hard';
+  count: number;
 }
 
 export interface AssessmentInput {
@@ -163,6 +195,122 @@ export interface AssessmentInput {
   passMark: number;
   hintsAllowed?: boolean;
   published?: boolean;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  maxAttempts?: number;
+  accessCode?: string;
+  questionMode?: QuestionMode;
+  fixedQuestions?: string[];
+  blueprint?: BlueprintRule[];
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
+  resultsRelease?: ResultsRelease;
+}
+
+export interface ResultStudentRow {
+  registrationNumber: string;
+  fullName: string;
+  attempts: number;
+  best: number;
+  last: number;
+  lastSubmittedAt: string | null;
+  toMark: number;
+  passed: boolean;
+}
+
+export interface ResultAttemptRow {
+  id: string;
+  registrationNumber: string;
+  fullName: string;
+  status: string;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  passed: boolean;
+  released: boolean;
+  markingStatus: 'none' | 'pending' | 'done';
+  tabSwitchCount: number;
+  autoSubmitted: boolean;
+  extraMinutes: number;
+  timeUsedSeconds: number | null;
+  submittedAt: string | null;
+}
+
+export interface QuestionAnalysis {
+  questionId: string | null;
+  prompt: string;
+  type: QuestionType;
+  topic: string;
+  difficulty: string;
+  marks: number;
+  correctAnswer: string;
+  attempts: number;
+  answeredRate: number;
+  /** % of available marks earned (higher = easier). */
+  facility: number;
+  /** -1..1: upper group minus lower group; null with too few attempts. */
+  discrimination: number | null;
+  options: Array<{ key: string; text: string; picks: number }>;
+  flags: string[];
+}
+
+export interface AssessmentAnalysis {
+  summary: {
+    attempts: number;
+    average: number;
+    median: number;
+    highest: number;
+    lowest: number;
+    passRate: number;
+    passMark: number;
+    flagged: number;
+  };
+  distribution: Array<{ from: number; to: number; count: number }>;
+  questions: QuestionAnalysis[];
+}
+
+export interface MarkingQueueItem {
+  id: string;
+  student: { registrationNumber: string; fullName: string };
+  course: { code: string; title: string };
+  assessment: { id: string; title: string; mode: AssessmentMode; resultsRelease: ResultsRelease };
+  submittedAt: string;
+  toMark: number;
+  marked: number;
+  percentage: number;
+  released: boolean;
+}
+
+export interface MarkingAnswer {
+  instanceId: string;
+  type: 'short' | 'essay';
+  prompt: string;
+  topic: string;
+  marks: number;
+  modelAnswer: string;
+  keywords: string[];
+  answer: string;
+  suggested: number;
+  aiFeedback: string;
+  awarded: number;
+  teacherComment: string;
+  needsMarking: boolean;
+  markedAt: string | null;
+}
+
+export interface MarkingAttempt {
+  id: string;
+  student: { registrationNumber: string; fullName: string };
+  course: { code: string; title: string };
+  assessment: { id: string; title: string; passMark: number; resultsRelease: ResultsRelease };
+  submittedAt: string;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  released: boolean;
+  markingStatus: 'none' | 'pending' | 'done';
+  answers: MarkingAnswer[];
+  objectiveScore: number;
 }
 
 export type QuestionType = 'mcq' | 'truefalse' | 'numeric' | 'short' | 'essay';
@@ -219,7 +367,7 @@ export interface ExamRules {
 // ------------------------------------------------------------------
 class StaffSessionError extends Error {}
 
-async function staffRequest<T>(config: AxiosRequestConfig): Promise<T> {
+export async function staffRequest<T>(config: AxiosRequestConfig): Promise<T> {
   const token = localStorage.getItem('staff_token');
   if (!token) {
     redirectToStaffLogin('expired');
@@ -282,12 +430,30 @@ async function verifyOtp(staffId: string, code: string): Promise<StaffOtpRespons
   const staff: Staff | undefined = profile
     ? { ...profile, staffId: profile.staffId || profile.registrationNumber || staffId }
     : undefined;
-  return { token: response.data.token, staff };
+  return { token: response.data.token, staff, institution: response.data.institution ?? null };
 }
 
-function saveStaffSession(token: string, staff: Staff): void {
+function saveStaffSession(token: string, staff: Staff, institution?: Institution | null): void {
   localStorage.setItem('staff_token', token);
   localStorage.setItem('staff_profile', JSON.stringify(staff));
+  if (institution !== undefined) {
+    if (institution) localStorage.setItem(INSTITUTION_KEY, JSON.stringify(institution));
+    else localStorage.removeItem(INSTITUTION_KEY);
+  }
+}
+
+/** The signed-in staff member's school (null for the platform super-admin). */
+function getStoredInstitution(): Institution | null {
+  try {
+    const raw = localStorage.getItem(INSTITUTION_KEY);
+    return raw ? (JSON.parse(raw) as Institution) : null;
+  } catch {
+    return null;
+  }
+}
+
+function isSuperAdmin(): boolean {
+  return getStoredStaff()?.role === 'superadmin';
 }
 
 function getStoredStaff(): Staff | null {
@@ -311,6 +477,7 @@ function isAdmin(): boolean {
 function clearStaffSession(): void {
   localStorage.removeItem('staff_token');
   localStorage.removeItem('staff_profile');
+  localStorage.removeItem(INSTITUTION_KEY);
 }
 
 // Revokes the token server-side (every device), then clears it locally.
@@ -327,7 +494,7 @@ async function staffLogout(): Promise<void> {
 }
 
 async function getMe(): Promise<StaffProfile> {
-  const data = await staffRequest<{ student: StaffProfile }>({ method: 'GET', url: '/auth/me' });
+  const data = await staffRequest<{ student: StaffProfile; institution?: Institution | null }>({ method: 'GET', url: '/auth/me' });
   const stored = getStoredStaff();
   // Keep the cached profile (top bar, role checks) in step with the server.
   saveStaffSession(localStorage.getItem('staff_token') || '', {
@@ -338,7 +505,7 @@ async function getMe(): Promise<StaffProfile> {
     role: data.student.role,
     department: data.student.department,
     college: data.student.college,
-  });
+  }, data.institution ?? null);
   return data.student;
 }
 
@@ -435,6 +602,43 @@ async function deleteAssessment(id: string): Promise<string> {
   return data.message;
 }
 
+async function releaseResults(id: string): Promise<{ released: number; waiting: number; message: string }> {
+  return staffRequest({ method: 'POST', url: `/staff/assessments/${id}/release` });
+}
+
+async function getResults(id: string): Promise<{ passMark: number; students: ResultStudentRow[]; attempts: ResultAttemptRow[] }> {
+  return staffRequest({ method: 'GET', url: `/staff/assessments/${id}/results` });
+}
+
+async function getAnalysis(id: string): Promise<AssessmentAnalysis> {
+  return staffRequest({ method: 'GET', url: `/staff/assessments/${id}/analysis` });
+}
+
+async function getMarkingQueue(status: 'pending' | 'done' = 'pending'): Promise<MarkingQueueItem[]> {
+  const data = await staffRequest<{ sessions: MarkingQueueItem[] }>({ method: 'GET', url: `/staff/marking?status=${status}` });
+  return data.sessions || [];
+}
+
+async function getMarkingAttempt(sessionId: string): Promise<MarkingAttempt> {
+  const data = await staffRequest<{ attempt: MarkingAttempt }>({ method: 'GET', url: `/staff/marking/${sessionId}` });
+  return data.attempt;
+}
+
+async function saveMarks(
+  sessionId: string,
+  marks: Array<{ instanceId: string; awarded: number; comment: string }>
+): Promise<{ attempt: MarkingAttempt; message: string }> {
+  return staffRequest({ method: 'POST', url: `/staff/marking/${sessionId}`, data: { marks } });
+}
+
+async function setExtraTime(registrationNumber: string, extraTimePercent: number): Promise<{ extraTimePercent: number; message: string }> {
+  return staffRequest({
+    method: 'PUT',
+    url: `/staff/students/${encodeURIComponent(registrationNumber)}/extra-time`,
+    data: { extraTimePercent },
+  });
+}
+
 async function getQuestions(
   moduleId: string,
   status: 'active' | 'archived' | 'all' = 'active'
@@ -454,6 +658,51 @@ async function updateQuestion(id: string, patch: Partial<QuestionInput> & { acti
   return data.question;
 }
 
+/** A question found in a paper, not yet saved (same shape as the import). */
+export interface PaperDraft {
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  modelAnswer: string;
+  keywords: string[];
+  marks: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  topic: string;
+  explanation: string;
+  /** AI warning for the teacher, e.g. "answer not given in the paper". */
+  note?: string;
+  /** Why the server would reject it as it stands ('' when fine). */
+  error?: string;
+  /** Client-only stable id for lists. */
+  uid?: number;
+}
+
+/** Whether the server has an AI model configured (otherwise the built-in parser is used). */
+async function getAiStatus(): Promise<{ available: boolean; model: string }> {
+  const data = await staffRequest<{ engine: string; model: string }>({ method: 'GET', url: '/ai/status' });
+  return { available: data.engine === 'llm', model: data.model };
+}
+
+/** Reads a Word (.docx), PDF or text file into plain text for the paper editor. */
+async function extractPaperText(file: File): Promise<{ name: string; text: string; characters: number }> {
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('The file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+  return staffRequest({ method: 'POST', url: '/staff/papers/extract-text', data: { file: { name: file.name, data } }, timeout: 120000 });
+}
+
+/** Turns paper text into draft questions (AI when available, else the built-in parser). */
+async function convertPaper(
+  moduleId: string,
+  options: { text: string; useAi: boolean; rewrite: boolean }
+): Promise<{ drafts: PaperDraft[]; method: 'ai' | 'parser'; warnings: string[]; aiAvailable: boolean; message: string }> {
+  return staffRequest({ method: 'POST', url: `/staff/modules/${moduleId}/questions/convert`, data: options, timeout: 600000 });
+}
+
 // ------------------------------------------------------------------
 // Exam rules
 // ------------------------------------------------------------------
@@ -470,8 +719,10 @@ export const staffService = {
   verifyOtp,
   saveStaffSession,
   getStoredStaff,
+  getStoredInstitution,
   isStaffAuthenticated,
   isAdmin,
+  isSuperAdmin,
   clearStaffSession,
   staffLogout,
   getMe,
@@ -488,9 +739,19 @@ export const staffService = {
   createAssessment,
   updateAssessment,
   deleteAssessment,
+  releaseResults,
+  getResults,
+  getAnalysis,
+  getMarkingQueue,
+  getMarkingAttempt,
+  saveMarks,
+  setExtraTime,
   getQuestions,
   importQuestions,
   updateQuestion,
+  getAiStatus,
+  extractPaperText,
+  convertPaper,
   getRules,
   updateRules,
 };

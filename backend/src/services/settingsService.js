@@ -2,8 +2,9 @@ import { PlatformSettings } from '../models/PlatformSettings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/errors.js';
 
-// Exam rules editable by administrators. Reads are synchronous from an
-// in-memory copy (the exam hot path never waits on the database); the copy is
+// Exam rules, set by each school's administrators. Every school has its own
+// record (key = the institution id). Reads are synchronous from an in-memory
+// copy, so the exam hot path never waits on the database; the copy is
 // refreshed in the background every 30 s so several API instances converge.
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -11,14 +12,18 @@ export const DEFAULT_SETTINGS = Object.freeze({
   integrityAction: 'auto_submit',
   maxHintsPerSession: 12,
   integrityNotice:
-    'This assessment is conducted under University of Rwanda academic regulations. Leaving the exam window, ' +
-    'opening other tabs or consulting unauthorised resources is recorded and reported to the examination board.',
+    'This assessment is conducted under your institution\'s academic regulations. Leaving the exam window, ' +
+    'opening other tabs or consulting unauthorised resources is recorded and reported to your examinations office.',
 });
 
 const REFRESH_MS = 30 * 1000;
-let cache = { ...DEFAULT_SETTINGS, updatedAt: null, updatedBy: null };
+let cache = new Map();
 let loadedAt = 0;
 let refreshing = null;
+
+function keyFor(institutionId) {
+  return institutionId ? String(institutionId) : 'platform';
+}
 
 function merge(doc) {
   const next = { ...DEFAULT_SETTINGS };
@@ -35,13 +40,14 @@ function merge(doc) {
 }
 
 export async function loadSettings() {
-  const doc = await PlatformSettings.findOne({ key: 'platform' }).lean();
-  cache = merge(doc);
+  const docs = await PlatformSettings.find({}).lean();
+  cache = new Map(docs.map((doc) => [doc.key, merge(doc)]));
   loadedAt = Date.now();
   return cache;
 }
 
-export function currentSettings() {
+/** The rules in force for a school (defaults when it never changed them). */
+export function currentSettings(institutionId) {
   if (Date.now() - loadedAt > REFRESH_MS && !refreshing) {
     refreshing = loadSettings()
       .catch((error) => console.warn('[settings] refresh failed:', error.message))
@@ -49,7 +55,7 @@ export function currentSettings() {
         refreshing = null;
       });
   }
-  return cache;
+  return cache.get(keyFor(institutionId)) || merge(null);
 }
 
 function integerInRange(value, min, max, label) {
@@ -60,7 +66,8 @@ function integerInRange(value, min, max, label) {
   return number;
 }
 
-export async function updateSettings(patch, staff) {
+export async function updateSettings(institutionId, patch, staff) {
+  if (!institutionId) throw new ApiError(400, 'Exam rules belong to a school.');
   const update = {};
   if (patch.maxTabSwitches !== undefined) {
     update.maxTabSwitches = integerInRange(patch.maxTabSwitches, 1, 10, 'Tab-switch limit');
@@ -85,8 +92,9 @@ export async function updateSettings(patch, staff) {
     throw new ApiError(400, 'No settings to update.');
   }
 
+  const key = keyFor(institutionId);
   const doc = await PlatformSettings.findOneAndUpdate(
-    { key: 'platform' },
+    { key },
     {
       $set: {
         ...update,
@@ -95,7 +103,7 @@ export async function updateSettings(patch, staff) {
     },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
   ).lean();
-  cache = merge(doc);
-  loadedAt = Date.now();
-  return cache;
+  const merged = merge(doc);
+  cache.set(key, merged);
+  return merged;
 }

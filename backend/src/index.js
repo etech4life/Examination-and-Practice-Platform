@@ -21,6 +21,8 @@ import credentialRoutes from './routes/credentials.js';
 import literacyRoutes from './routes/literacy.js';
 import landingRoutes from './routes/landing.js';
 import staffRoutes from './routes/staff.js';
+import platformRoutes from './routes/platform.js';
+import platformAdminRoutes from './routes/platformAdmin.js';
 import { sweepExpiredSessions } from './services/sessionService.js';
 import { loadSettings } from './services/settingsService.js';
 
@@ -50,6 +52,8 @@ app.use(
     return callback(new ApiError(403, `Origin ${origin} is not allowed by CORS.`));
   })
 );
+// Paper uploads (Word/PDF up to 5 MB, sent as base64) need a larger body.
+app.use('/api/staff/papers/extract-text', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 
@@ -86,6 +90,8 @@ app.use('/api/credentials', credentialRoutes);
 app.use('/api/literacy', literacyRoutes);
 app.use('/api/landing', landingRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/platform-admin', platformAdminRoutes);
+app.use('/api', platformRoutes);
 
 setupSwagger(app);
 
@@ -156,7 +162,7 @@ async function start() {
   if (typeof sweeper.unref === 'function') sweeper.unref();
 
   const server = app.listen(env.port, () => {
-    console.log(`[api] UR Digital Examination API listening on http://localhost:${env.port}`);
+    console.log(`[api] ${env.brand.name} API listening on http://localhost:${env.port}`);
   });
 
   const shutdown = async (signal) => {

@@ -5,6 +5,9 @@ import {
   HowItWorksSection,
   ReadinessPillarsSection,
   LandingFooter,
+  PartnerSchoolsStrip,
+  ForSchoolsSection,
+  VerifyCertificateBand,
 } from '@/components/landing';
 import { StudentDashboard } from '@/components/dashboard';
 import { authService } from '@/services/authService';
@@ -36,8 +39,11 @@ export default function IndexPage() {
         ) : (
           <main className="w-full min-w-0">
             <HeroSection />
+            <PartnerSchoolsStrip />
             <HowItWorksSection />
             <ReadinessPillarsSection />
+            <ForSchoolsSection />
+            <VerifyCertificateBand />
           </main>
         )}
       </div>

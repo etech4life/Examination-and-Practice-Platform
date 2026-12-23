@@ -15,6 +15,8 @@ export interface ExamQuestionFeedback {
   max: number;
   aiFeedback?: string;
   aiScore?: number;
+  teacherComment?: string;
+  teacherMarked?: boolean;
 }
 
 export interface ExamQuestion {
@@ -77,7 +79,14 @@ export interface ExamSessionData {
     };
   };
   review: boolean;
+  /** Extra time (access arrangements) included in durationSeconds. */
+  extraSeconds?: number;
+  /** Submitted, but the teacher has not released results yet. */
+  withheld?: boolean;
+  markingStatus?: 'none' | 'pending' | 'done';
   result: {
+    withheld?: boolean;
+    markingStatus?: 'none' | 'pending' | 'done';
     score: number;
     maxScore: number;
     percentage: number;
@@ -121,6 +130,15 @@ export class ActiveSessionError extends Error {
   }
 }
 
+/** The assessment needs the invigilator's access code before it opens. */
+export class AccessCodeError extends Error {
+  wrong: boolean;
+  constructor(message: string, wrong: boolean) {
+    super(message);
+    this.wrong = wrong;
+  }
+}
+
 function unwrapSession(data: unknown): ExamSessionData {
   const session = (data as { session?: ExamSessionData })?.session;
   if (!session?.id) throw new Error('The exam server returned an invalid session.');
@@ -155,11 +173,15 @@ export const examService = {
     }
   },
 
-  async startAssessment(assessmentId: string): Promise<ExamSessionData> {
+  async startAssessment(assessmentId: string, accessCode?: string): Promise<ExamSessionData> {
     try {
-      const response = await apiClient.post('/exams/start', { assessmentId });
+      const response = await apiClient.post('/exams/start', { assessmentId, ...(accessCode ? { accessCode } : {}) });
       return unwrapSession(response.data);
     } catch (error) {
+      const data = (error as { response?: { status?: number; data?: { code?: string; message?: string } } })?.response;
+      if (data?.status === 403 && (data.data?.code === 'ACCESS_CODE_REQUIRED' || data.data?.code === 'ACCESS_CODE_WRONG')) {
+        throw new AccessCodeError(data.data.message || 'Enter the access code.', data.data.code === 'ACCESS_CODE_WRONG');
+      }
       return rethrowActiveSession(error);
     }
   },

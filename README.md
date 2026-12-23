@@ -1,19 +1,20 @@
-# University of Rwanda - Digital Exam Practice Platform
+# Isuzuma - Digital Exam Practice Platform
 
-A digital examination preparation and computer-based testing (CBT) platform for students across all colleges of the University of Rwanda (UR).
+A multi-school examination preparation and computer-based testing (CBT) platform for universities (public and private) and secondary schools. Each partner school gets its own students, modules, past papers, staff, exam rules, branding and certificates on one shared platform.
 
-The platform allows undergraduate and postgraduate students to practice with authentic module examinations, timed CBT simulators, and verified past papers under real examination conditions.
+The University of Rwanda (UR) is the first partner school. The seed also creates a demo private university (DPU) and a demo secondary school (DSS).
+
+> **Name:** "Isuzuma" is a placeholder. Set `APP_NAME` (server) and `VITE_APP_NAME` (client) to rename the product. The name appears in the UI, emails, certificates and API docs.
 
 ---
 
-## Colleges Supported
+## Schools (tenants)
 
-- College of Science and Technology (CST)
-- College of Business and Economics (CBE)
-- College of Medicine and Health Sciences (CMHS)
-- College of Agriculture, Animal Sciences and Veterinary Medicine (CAVM)
-- College of Education (CE)
-- College of Arts and Social Sciences (CASS)
+- Every student, module, past paper, exam session and certificate belongs to one school. Every query is scoped to the signed-in user's school; another school's data returns 404.
+- Each school sets its own wording (for example "Registration number" / "Year" at a university, "Student code" / "Senior" at a secondary school), levels, student-ID format, logo, colour and exam rules.
+- Students choose their school on the sign-in page (remembered on the device). A school's own link is `/login?school=CODE`.
+- The **platform super-admin** (`/platform`, signs in at `/staff/login`) registers schools, edits their branding and wording, adds school administrators, and suspends or reactivates schools. Suspending a school blocks its sign-ins and existing sessions immediately.
+- School administrators and lecturers only ever see their own school.
 
 ---
 
@@ -21,10 +22,10 @@ The platform allows undergraduate and postgraduate students to practice with aut
 
 - **Computer-Based Testing (CBT) Simulator**: Practice under official University examination conditions with server-synchronized timers and anti-tamper safeguards.
 - **Autosave Engine**: Real-time background saving of student responses to prevent data loss during network interruptions.
-- **Student Verification**: Authentication linked with University student records via 9-digit registration numbers.
+- **Student Verification**: Sign-in checked against each school's student records, with that school's ID format.
 - **Past Examination Papers Library**: Module-specific archives categorized by academic year, semester, and department.
 - **Live Password Strength Enforcement**: Real-time evaluation enforcing length, uppercase, lowercase, numbers, and special symbols for account protection.
-- **Institutional Design System**: Strict adherence to official University of Rwanda brand guidelines (University Blue, Navy, Black, and White).
+- **Per-school branding**: Each school's logo, colour and name appear on its students' screens and certificates, "powered by" the platform.
 
 ---
 
@@ -48,7 +49,8 @@ In production a single Node service serves both the API (`/api/*`) and the built
 
 | Area | Endpoints |
 | --- | --- |
-| Student auth | `POST /api/auth/verify`, `GET /api/auth/me`, `POST /api/auth/logout` |
+| Platform (public) | `GET /api/platform`, `GET /api/institutions`, `GET /api/institutions/:code` |
+| Student auth | `POST /api/auth/verify` (with `institutionCode`), `GET /api/auth/me`, `POST /api/auth/logout` |
 | Staff auth | `POST /api/auth/staff/login`, `POST /api/auth/staff/otp/verify` |
 | Courses | `GET /api/courses` |
 | Past papers | `GET /api/past-papers`, `GET /api/past-papers/:slug`, `POST /api/past-papers/:slug/start` |
@@ -59,13 +61,14 @@ In production a single Node service serves both the API (`/api/*`) and the built
 | Staff | `GET /api/staff/overview`, `GET /api/staff/students`, `GET /api/staff/students/:registrationNumber`, `GET /api/staff/courses`, `GET /api/staff/integrity?include=active` |
 | Staff management | `GET /api/staff/modules`, `GET/POST /api/staff/assessments`, `PATCH/DELETE /api/staff/assessments/:id`, `GET/POST /api/staff/modules/:courseId/questions` (bulk import, all-or-nothing), `PATCH /api/staff/questions/:id` |
 | Admin only | `PUT /api/staff/settings` (exam rules; `GET` is open to all staff), `POST /api/staff/students/:reg/unlock`, `POST /api/staff/students/:reg/revoke-sessions` |
+| Platform super-admin | `GET /api/platform-admin/overview`, `GET/POST /api/platform-admin/institutions`, `PATCH /api/platform-admin/institutions/:id`, `PUT/DELETE /api/platform-admin/institutions/:id/logo`, `GET/POST /api/platform-admin/institutions/:id/(staff\|admins)` |
 | Health | `GET /api/health` |
 
 The full, current list is in Swagger (`/api/docs`).
 
 ### Exam flow and security model
 
-1. **Sign-in.** Registration number + PIN, verified against the UR registry. After 5 wrong PINs the account locks for 15 minutes (HTTP 423), whatever IP the attempts come from. A successful sign-in or password reset clears the counter. Each registration number holds one session at a time.
+1. **Sign-in.** School + student ID + PIN, verified against that school's registry. After 5 wrong PINs the account locks for 15 minutes (HTTP 423), whatever IP the attempts come from. A successful sign-in or password reset clears the counter. Each registration number holds one session at a time.
 2. **Registered modules.** `GET /api/courses` returns only the modules of the student's programme and year, each with a practice track (AI hints), a mock and a final simulation. Verified past papers are listed separately.
 3. **Start → instructions → begin.** Starting creates the session but **not** the clock. The clock starts on `POST /exams/:id/begin`, after the candidate accepts the rules. Only one exam can be open at a time; a second start returns `409 ACTIVE_SESSION` with the open session's id so the UI can offer to resume it.
 4. **Server clock.** The UI shows the server's `remainingSeconds` and re-syncs every 30 s, so device clock changes and refreshes do not matter. Expired sessions are graded by a background sweep even if the browser never returns.
@@ -79,14 +82,14 @@ The full, current list is in Swagger (`/api/docs`).
 ```
 ur-exam-platform/
 ├── backend/                 # Express + MongoDB API
-│   ├── scripts/smoke-test.mjs
+│   ├── scripts/            # smoke-test.mjs, tenant-test.mjs
 │   └── src/
 │       ├── config/          # env, database, swagger
 │       ├── data/            # seed data (students, courses, past papers, landing)
 │       ├── middleware/      # auth, errors, rate limits
 │       ├── models/
 │       ├── routes/
-│       ├── seed/seed.js
+│       ├── seed/            # seed.js, migrateInstitutions.js
 │       ├── services/        # grading, sessions, analytics, credentials, AI
 │       └── index.js
 ├── frontend/                # React + TypeScript SPA
@@ -134,7 +137,29 @@ npm run dev
 - Frontend: `http://localhost:3000` (Vite proxies `/api` to the backend)
 - Backend: `http://localhost:5000`, Swagger at `http://localhost:5000/api/docs`
 
-Demo accounts (after seeding): student `223452022` / `DemoPass1`; lecturer `jean.uwizeyimana@ur.ac.rw` / `StaffPass1` (own programme only); administrator `aline.kayitesi@ur.ac.rw` / `AdminPass1` (all programmes, exam rules, account actions). Staff sign in at `/staff/login`; the 6-digit code is emailed, or printed in the backend log when email is not configured. Student `223512022` / `2468` has completed every assessment and can claim the certificate.
+Demo accounts (after seeding). Students choose the school first at `/login`; staff sign in at `/staff/login` and get a 6-digit code by email, or in the backend log when email is not configured.
+
+| School | Account | Password / PIN | Role |
+| --- | --- | --- | --- |
+| UR | `223452022` | `DemoPass1` | student |
+| UR | `223512022` | `2468` | student who can claim the certificate |
+| UR | `jean.uwizeyimana@ur.ac.rw` | `StaffPass1` | lecturer (own programme) |
+| UR | `aline.kayitesi@ur.ac.rw` | `AdminPass1` | school administrator |
+| DPU | `DPU240101` | `DemoPass7` | student |
+| DPU | `admin@dpu.example` / `lecturer@dpu.example` | `AdminPass2` / `StaffPass3` | admin / lecturer |
+| DSS | `S5-0142` | `DemoPass8` | student |
+| DSS | `admin@dss.example` / `teacher@dss.example` | `AdminPass3` / `StaffPass4` | admin / teacher |
+| — | `platform.admin@example.org` | `PlatformPass1` | platform super-admin (`/platform`) |
+
+### Upgrading an existing (UR-only) database
+
+Run the migration once. It creates the UR school, links all existing records to it, moves the exam rules, and updates indexes. It deletes nothing and is safe to run again:
+
+```bash
+SUPERADMIN_EMAIL=you@example.org SUPERADMIN_PASSWORD='StrongPass1!' npm run migrate:institutions --prefix backend
+```
+
+The two `SUPERADMIN_*` variables are optional; set them to create the first platform super-admin.
 
 ### Production build
 
@@ -147,16 +172,18 @@ npm start       # serves the API and the SPA from one Node process
 
 ### Verification
 
-The API smoke test exercises auth, exams, past papers, analytics, credentials and staff endpoints. It mutates data, so it only runs against a database whose name contains `test`:
+The API smoke test exercises auth, exams, past papers, analytics, credentials and staff endpoints; `tenant-test.mjs` checks school isolation and the platform console. It mutates data, so it only runs against a database whose name contains `test`:
 
 ```bash
 MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test npm run seed
 MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test PORT=5055 npm start
 MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test API_URL=http://localhost:5055/api npm run smoke
+# restart the server first (sign-in rate limits are in memory), then:
+MONGODB_URI=mongodb://127.0.0.1:27017/ur_exam_test API_URL=http://localhost:5055/api node backend/scripts/tenant-test.mjs
 ```
 
 ---
 
 ## Academic Regulations
 
-Examinations taken on this platform adhere to the University of Rwanda General Academic Regulations and Examination Integrity Guidelines.
+Practice examinations follow the academic regulations and examination integrity guidelines of each partner school.

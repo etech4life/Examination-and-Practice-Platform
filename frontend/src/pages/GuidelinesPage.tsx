@@ -3,15 +3,12 @@ import {
   LandingNavbar,
   LandingFooter,
 } from '@/components/landing';
-import {
-  Clock,
-  Phone,
-  Mail,
-  ArrowRight,
-} from 'lucide-react';
+import { Mail, ArrowRight } from 'lucide-react';
+import { useBrand } from '@/hooks/useBrand';
 import heroImage from '@/assets/image/image_3.jpg';
 
 export default function GuidelinesPage() {
+  const brand = useBrand();
   return (
     <div className="min-h-screen bg-white text-black font-sans flex flex-col justify-between">
       <div>
@@ -21,11 +18,11 @@ export default function GuidelinesPage() {
         <section className="relative overflow-hidden w-full py-12 sm:py-16 text-white px-4 sm:px-6 lg:px-8">
           <img
             src={heroImage}
-            alt="University of Rwanda Campus"
+            alt=""
             className="absolute inset-0 w-full h-full object-cover object-[center_25%] sm:object-center"
           />
           {/* Institutional navy shield overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b sm:bg-gradient-to-r from-[#002738]/80 via-[#004D70]/72 to-[#0A2540]/80" />
+          <div className="absolute inset-0 bg-gradient-to-b sm:bg-gradient-to-r from-ur-navy-deep/80 via-ur-primary-dark/72 to-ur-royal/80" />
 
           <div className="relative max-w-7xl mx-auto space-y-3">
             {/* Breadcrumb navigation */}
@@ -41,19 +38,19 @@ export default function GuidelinesPage() {
               Official Exam Guidelines & Rules
             </h1>
             <p className="text-xs sm:text-sm md:text-base text-white/90 max-w-2xl font-normal leading-relaxed">
-              Everything University of Rwanda students need to know before taking computer-based practice
-              and final exams.
+              Everything learners at partner universities and secondary schools need to know before taking
+              computer-based practice and final exams. Your own school’s examination regulations always apply.
             </p>
 
             {/* Trust feature points */}
             <div className="pt-2 flex flex-wrap items-center gap-x-2.5 sm:gap-x-4 lg:gap-x-5 gap-y-1 text-[11px] sm:text-xs font-semibold text-white/90">
-              <span>6 UR Colleges</span>
+              <span>Universities &amp; Secondary Schools</span>
               <span>-</span>
               <span>Real Server Timers</span>
               <span>-</span>
               <span>Automatic Offline Save</span>
               <span>-</span>
-              <span>Official Syllabus Rules</span>
+              <span>Rules Set by Your School</span>
             </div>
           </div>
         </section>
@@ -65,7 +62,7 @@ export default function GuidelinesPage() {
             <aside className="lg:col-span-4 space-y-5">
               <div className="overflow-hidden shadow-xs">
                 {/* Header bar */}
-                <div className="bg-[#004D70] text-white px-5 py-3.5 flex items-center justify-between">
+                <div className="bg-ur-primary-dark text-white px-5 py-3.5 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-white">
                     Exam Support & Helpdesk
                   </span>
@@ -76,33 +73,25 @@ export default function GuidelinesPage() {
                 <div className="bg-slate-50 p-6 space-y-4">
                   <p className="text-xs text-black leading-relaxed">
                     If you run into any technical problem with your student account or practice session,
-                    contact the examination helpdesk right away:
+                    contact your school’s examinations office or IT helpdesk right away. They manage your
+                    account, modules and exam rules on the platform.
                   </p>
                   <div className="space-y-2.5 text-xs text-black font-medium">
-                    <a
-                      href="tel:+250796194401"
-                      className="flex items-center gap-2 text-black hover:text-[#00618B] transition-colors"
-                    >
-                      <Phone className="w-4 h-4 text-[#00618B] shrink-0" />
-                      <span>+250 796 194 401</span>
-                    </a>
-                    <a
-                      href="mailto:exams.support@ur.ac.rw"
-                      className="flex items-center gap-2 text-black hover:text-[#00618B] transition-colors"
-                    >
-                      <Mail className="w-4 h-4 text-[#00618B] shrink-0" />
-                      <span>exams.support@ur.ac.rw</span>
-                    </a>
-                    <div className="flex items-center gap-2 text-black/70 text-[11px] pt-1">
-                      <Clock className="w-3.5 h-3.5 text-[#00618B] shrink-0" />
-                      <span>Monday – Friday, 8:00 AM – 5:00 PM CAT</span>
-                    </div>
+                    {brand.supportEmail && (
+                      <a
+                        href={`mailto:${brand.supportEmail}`}
+                        className="flex items-center gap-2 text-black hover:text-ur-ink transition-colors"
+                      >
+                        <Mail className="w-4 h-4 text-ur-ink shrink-0" />
+                        <span>Platform support: {brand.supportEmail}</span>
+                      </a>
+                    )}
                   </div>
 
                   <div className="pt-3 border-t border-slate-200">
                     <Link
                       to="/login"
-                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#00618B] hover:bg-[#004D70] text-white font-bold text-xs shadow-xs transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-xs shadow-xs transition-colors"
                     >
                       <span>Start Practice Exam</span>
                       <ArrowRight className="w-3.5 h-3.5 text-white" />
@@ -114,14 +103,14 @@ export default function GuidelinesPage() {
 
             {/* Right content: differentiated, high-contrast phase cards */}
             <div className="lg:col-span-8 space-y-5">
-              {/* Card 1: Phase 01 (Clean white with UR blue left-accent bar) */}
-              <div className="bg-white p-6 sm:p-7 border-l-4 border-[#00618B] shadow-xs space-y-3">
+              {/* Card 1: Phase 01 (Clean white with blue left-accent bar) */}
+              <div className="bg-white p-6 sm:p-7 border-l-4 border-ur-primary shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-[#00618B] text-white font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-ur-primary text-white font-bold text-xs flex items-center justify-center">
                       01
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">
                       Phase 01 · Before You Start
                     </span>
                   </div>
@@ -138,21 +127,22 @@ export default function GuidelinesPage() {
 
                 <ul className="space-y-2 pt-1 text-xs text-black">
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
-                      <strong>Student Registration Number:</strong> Sign in with your official UR student
-                      ID number to view the correct past papers for your college.
+                      <strong>Your School and Student ID:</strong> Choose your school on the sign-in page, then
+                      use the student ID it gave you (registration number, student code or index number) to see
+                      the right past papers for your programme or combination.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
                       <strong>Select Your Course Module:</strong> Double-check your college, department,
                       and module code (for example, CST2201) to practice the right curriculum.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
                       <strong>Compatible Devices:</strong> The platform works on any smartphone, tablet,
                       or computer using modern browsers like Chrome, Edge, Safari, or Firefox.
@@ -162,13 +152,13 @@ export default function GuidelinesPage() {
               </div>
 
               {/* Card 2: Phase 02 (Subtle slate tint with dark navy left-accent bar) */}
-              <div className="bg-slate-50/80 p-6 sm:p-7 border-l-4 border-[#004D70] shadow-xs space-y-3">
+              <div className="bg-slate-50/80 p-6 sm:p-7 border-l-4 border-ur-primary-dark shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-[#004D70] text-white font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-ur-primary-dark text-white font-bold text-xs flex items-center justify-center">
                       02
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#004D70]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ur-primary-dark">
                       Phase 02 · During The Exam
                     </span>
                   </div>
@@ -180,19 +170,19 @@ export default function GuidelinesPage() {
                 </h2>
 
                 <p className="text-xs sm:text-sm text-black leading-relaxed">
-                  Get comfortable with how computer exams work in real University of Rwanda testing halls:
+                  Get comfortable with how computer exams work in real testing halls:
                 </p>
 
                 <ul className="space-y-2 pt-1 text-xs text-black">
                   <li className="flex items-start gap-2">
-                    <span className="text-[#004D70] font-bold select-none">-</span>
+                    <span className="text-ur-primary-dark font-bold select-none">-</span>
                     <span>
                       <strong>Live Countdown Clock:</strong> Every exam session has a timer visible at the
                       top of your screen. When the timer hits 00:00:00, your exam will submit automatically.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#004D70] font-bold select-none">-</span>
+                    <span className="text-ur-primary-dark font-bold select-none">-</span>
                     <span>
                       <strong>Moving Between Questions:</strong> You can jump forward and backward between
                       questions anytime. You can change your chosen answer as many times as you like before
@@ -200,7 +190,7 @@ export default function GuidelinesPage() {
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#004D70] font-bold select-none">-</span>
+                    <span className="text-ur-primary-dark font-bold select-none">-</span>
                     <span>
                       <strong>Automatic Saving:</strong> Every answer you select is saved instantly. If your
                       campus Wi-Fi or mobile data disconnects, keep working—your progress stays safe and syncs
@@ -210,14 +200,14 @@ export default function GuidelinesPage() {
                 </ul>
               </div>
 
-              {/* Card 3: Phase 03 (Clean white with UR blue left-accent bar) */}
-              <div className="bg-white p-6 sm:p-7 border-l-4 border-[#00618B] shadow-xs space-y-3">
+              {/* Card 3: Phase 03 (Clean white with blue left-accent bar) */}
+              <div className="bg-white p-6 sm:p-7 border-l-4 border-ur-primary shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-[#00618B] text-white font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-ur-primary text-white font-bold text-xs flex items-center justify-center">
                       03
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">
                       Phase 03 · Finishing & Results
                     </span>
                   </div>
@@ -234,21 +224,21 @@ export default function GuidelinesPage() {
 
                 <ul className="space-y-2 pt-1 text-xs text-black">
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
                       <strong>Review Before Submit:</strong> Before your final submission, you will see a quick
                       list of any questions you left blank so you can go back and complete them.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
                       <strong>Instant Total Score:</strong> You will see your percentage and score breakdown
                       immediately after clicking submit.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#00618B] font-bold select-none">-</span>
+                    <span className="text-ur-ink font-bold select-none">-</span>
                     <span>
                       <strong>Step by Step Solutions:</strong> Read clear explanations for each question so
                       you understand how the correct answer was calculated or derived.
@@ -258,10 +248,10 @@ export default function GuidelinesPage() {
               </div>
 
               {/* Card 4: Phase 04 / Security (High-Impact Dark Navy Institutional Card) */}
-              <div className="bg-[#004D70] text-white p-6 sm:p-7 shadow-md space-y-3">
+              <div className="bg-ur-primary-dark text-white p-6 sm:p-7 shadow-md space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-white text-[#004D70] font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-white text-ur-primary-dark font-bold text-xs flex items-center justify-center">
                       !
                     </span>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-white">

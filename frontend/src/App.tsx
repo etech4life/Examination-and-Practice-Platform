@@ -7,10 +7,11 @@ import {
   GuidelinesPage,
   LoginPage,
   ForgotPasswordPage,
-  StaffLoginPage,
   StaffDashboardPage,
 } from '@/pages';
 import VerifyCertificatePage from '@/pages/VerifyCertificatePage';
+import PlatformConsolePage from '@/pages/PlatformConsolePage';
+import { platformService } from '@/services/platformService';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -23,6 +24,13 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  // The platform name is a server setting (APP_NAME), so the tab title follows it.
+  useEffect(() => {
+    platformService.getBrand().then((brand) => {
+      document.title = `${brand.name} · Digital exam practice`;
+    });
+  }, []);
+
   return (
     <BrowserRouter>
       <ScrollToTop />
@@ -43,9 +51,10 @@ export default function App() {
         <Route path="/verify/:code" element={<VerifyCertificatePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/staff/login" element={<StaffLoginPage />} />
+        <Route path="/staff/login" element={<LoginPage />} />
         <Route path="/staff/dashboard" element={<StaffDashboardPage />} />
         <Route path="/staff/dashboard/:tab" element={<StaffDashboardPage />} />
+        <Route path="/platform" element={<PlatformConsolePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

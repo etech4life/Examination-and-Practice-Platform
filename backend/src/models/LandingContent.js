@@ -2,9 +2,9 @@ import mongoose from 'mongoose';
 
 const heroSchema = new mongoose.Schema(
   {
-    eyebrow: { type: String, default: 'University of Rwanda · ExamLab' },
+    eyebrow: { type: String, default: 'For universities and secondary schools' },
     title: { type: String, default: "Practise like it's exam day." },
-    lede: { type: String, default: 'Past papers, timed mock exams and instant feedback, built for UR students.' },
+    lede: { type: String, default: 'Past papers, timed mock exams and instant feedback for every learner at a partner school.' },
     badges: [
       {
         text: String,
@@ -63,12 +63,14 @@ const demoAccountSchema = new mongoose.Schema(
   {
     reg: { type: String },
     email: { type: String },
+    // School code the account belongs to (student accounts).
+    institution: { type: String, default: '' },
     password: { type: String, required: true },
     name: { type: String, required: true },
     detail: { type: String, required: true },
     note: { type: String, required: true },
     avatar: { type: String, required: true },
-    userType: { type: String, enum: ['student', 'staff'], required: true },
+    userType: { type: String, enum: ['student', 'staff', 'platform'], required: true },
     blocked: { type: Boolean, default: false },
     order: { type: Number, default: 0 },
   },
@@ -88,7 +90,7 @@ const sectionSchema = new mongoose.Schema(
 
 const footerSchema = new mongoose.Schema(
   {
-    brandText: { type: String, default: 'University of Rwanda · ExamLab' },
+    brandText: { type: String, default: '' },
     brandSubtext: { type: String, default: 'For students · 2025/2026' },
     links: [
       {

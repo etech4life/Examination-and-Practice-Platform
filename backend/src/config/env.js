@@ -26,6 +26,16 @@ export const env = {
   aiApiKey: process.env.AI_API_KEY || '',
   aiModel: process.env.AI_MODEL || 'gpt-4o-mini',
   maxTabSwitches: Number(process.env.MAX_TAB_SWITCHES || 3),
+  // Platform brand (not tied to any one school). Change the name here or via
+  // APP_NAME; the frontend reads it from GET /api/platform.
+  brand: {
+    name: process.env.APP_NAME || 'Isuzuma',
+    tagline: process.env.APP_TAGLINE || 'Digital exam preparation for universities and secondary schools',
+    url: process.env.APP_URL || 'http://localhost:3000',
+    supportEmail: process.env.SUPPORT_EMAIL || 'support@example.org',
+  },
+  // School used when an older client signs in without choosing one.
+  defaultInstitution: (process.env.DEFAULT_INSTITUTION || 'UR').toUpperCase(),
 };
 
 // Separate key for signing verifiable credentials (HMAC). Falls back to the

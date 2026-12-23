@@ -8,8 +8,9 @@ import {
   Users,
   User,
   X,
+  ClipboardCheck,
 } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
+import { SchoolLogo } from '@/components/brand/Brand';
 import { staffService } from '@/services/staffService';
 
 interface NavItem {
@@ -25,6 +26,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { label: 'Overview', icon: LayoutDashboard, tab: 'overview' },
       { label: 'Assessments', icon: BookOpen, tab: 'exams' },
       { label: 'Question Bank', icon: UploadCloud, tab: 'upload' },
+      { label: 'Marking', icon: ClipboardCheck, tab: 'marking' },
     ],
   },
   {
@@ -55,6 +57,7 @@ export default function StaffSidebar({
   const location = useLocation();
   const currentTab = location.pathname.split('/').pop() || 'overview';
   const staff = staffService.getStoredStaff();
+  const school = staffService.getStoredInstitution();
 
   return (
     <>
@@ -69,20 +72,20 @@ export default function StaffSidebar({
 
       {/* Sidebar - static on desktop, slide-out drawer on mobile */}
       <aside
-        className={`fixed left-0 top-0 lg:top-14 bottom-0 z-50 lg:z-40 w-64 lg:w-48 bg-[#003852] flex flex-col border-r border-[#002738] transition-transform duration-200 ease-in-out ${
+        className={`fixed left-0 top-0 lg:top-14 bottom-0 z-50 lg:z-40 w-64 lg:w-48 bg-ur-navy flex flex-col border-r border-ur-navy-deep transition-transform duration-200 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Mobile drawer header with close button (hidden on desktop) */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10 lg:hidden">
           <div className="flex items-center gap-2.5">
-            <img src={urLogo} alt="UR" className="h-6 w-6 object-contain" />
+            <SchoolLogo institution={school} className="h-7 w-7 text-[9px]" rounded="rounded-md" />
             <div className="leading-tight">
               <span className="block text-xs font-bold text-white uppercase tracking-wider">
                 Staff Menu
               </span>
-              <span className="block text-[10px] text-white/60">
-                Examination Portal
+              <span className="block text-[10px] text-white/60 truncate max-w-[10rem]">
+                {school?.shortName || 'Examination portal'}
               </span>
             </div>
           </div>
@@ -97,10 +100,10 @@ export default function StaffSidebar({
         </div>
 
         {/* Navigation items */}
-        <nav className="flex-1 px-2 pb-3 overflow-y-auto" aria-label="Staff console">
+        <nav className="flex-1 px-3 pb-3 overflow-y-auto" aria-label="Staff console">
           {NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <p className="px-1.5 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/40">{group.label}</p>
+              <p className="px-3 pt-5 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/35">{group.label}</p>
               <div className="space-y-0.5">
           {group.items.map(({ label, icon: Icon, tab }) => {
             const isActive =
@@ -121,23 +124,23 @@ export default function StaffSidebar({
                     onMobileClose();
                   }
                 }}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors group ${
+                className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-colors group ${
                   isActive
-                    ? 'bg-[#004D70] text-white shadow-xs'
-                    : 'text-white/70 hover:bg-white/8 hover:text-white'
+                    ? 'bg-white/10 text-white before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-gradient-to-b before:from-ur-primary before:to-ur-accent'
+                    : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 transition-colors ${
                     isActive
-                      ? 'text-white'
-                      : 'text-white/50 group-hover:text-white/80'
+                      ? 'text-ur-primary-light'
+                      : 'text-white/45 group-hover:text-white/80'
                   }`}
                 />
                 <span className="truncate">{label}</span>
                 {tab === 'monitor' && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-ur-accent animate-pulse" />
                 )}
               </NavLink>
             );
@@ -148,10 +151,10 @@ export default function StaffSidebar({
         </nav>
 
         {/* Footer: who is signed in, and with which role */}
-        <div className="px-3.5 py-3 border-t border-white/10 shrink-0">
+        <div className="px-5 py-4 border-t border-white/10 shrink-0">
           <p className="text-[11px] font-semibold text-white/85 truncate">{staff?.fullName || 'Staff member'}</p>
           <p className="text-[10px] text-white/50">
-            {staff?.role === 'admin' ? 'Administrator · all programmes' : 'Lecturer · own programme'}
+            {staff?.role === 'admin' ? `Administrator · ${school?.shortName || 'whole school'}` : 'Lecturer · own programme'}
           </p>
         </div>
       </aside>

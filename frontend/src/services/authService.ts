@@ -1,5 +1,6 @@
 import apiClient from './api';
 import type { Student, LoginCredentials, RegisterCredentials } from '@/types';
+import { platformService, type Institution } from './platformService';
 
 // Storage keys for active student session
 const TOKEN_KEY = 'auth_token';
@@ -17,9 +18,10 @@ function normalizeStudent(student: Student): Student {
 
 export const authService = {
   // Call backend API to authenticate student credentials
-  async login(credentials: LoginCredentials): Promise<{ token: string; student: Student }> {
+  async login(credentials: LoginCredentials): Promise<{ token: string; student: Student; institution: Institution | null }> {
     const cleanReg = credentials.registrationNumber.trim();
     const payload = {
+      institutionCode: credentials.institutionCode,
       registrationNumber: cleanReg,
       password: credentials.password,
     };
@@ -33,10 +35,10 @@ export const authService = {
       throw new Error('The authentication API returned an invalid login response.');
     }
 
-    return { token, student: normalizeStudent(rawStudent) };
+    return { token, student: normalizeStudent(rawStudent), institution: (resData.institution as Institution) || null };
   },
 
-  // Call backend API to register a new student account (UR API verifies student profile)
+  // Call backend API to register a new student account (the school registry verifies the profile)
   async register(credentials: RegisterCredentials): Promise<{ token: string; student: Student }> {
     const response = await apiClient.post('/auth/register', {
       registrationNumber: credentials.registrationNumber.trim(),
@@ -63,6 +65,7 @@ export const authService = {
     });
     // Keep the cached copy (navbar, header avatar) in step with the server.
     if (localStorage.getItem(TOKEN_KEY)) {
+      if (resData?.institution) platformService.setActiveInstitution(resData.institution as Institution);
       localStorage.setItem(PROFILE_KEY, JSON.stringify(student));
       window.dispatchEvent(new Event('auth-change'));
     }
@@ -80,11 +83,12 @@ export const authService = {
     } finally {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(PROFILE_KEY);
+      platformService.setActiveInstitution(null);
       window.dispatchEvent(new Event('auth-change'));
     }
   },
 
-  // Request a 6-digit password reset code sent to the student's university email
+  // Request a 6-digit password reset code sent to the student's school email
   async requestPasswordResetOtp(email: string): Promise<{ message?: string }> {
     const response = await apiClient.post('/auth/forgot-password', {
       email: email.trim(),
@@ -146,7 +150,8 @@ export const authService = {
   },
 
   // Store authentication token and profile in localStorage
-  saveSession(token: string, student: Student): void {
+  saveSession(token: string, student: Student, institution?: Institution | null): void {
+    if (institution !== undefined) platformService.setActiveInstitution(institution);
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(PROFILE_KEY, JSON.stringify(student));
     window.dispatchEvent(new Event('auth-change'));
@@ -190,6 +195,7 @@ export const authService = {
     }
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(PROFILE_KEY);
+    platformService.setActiveInstitution(null);
     window.dispatchEvent(new Event('auth-change'));
   },
 };

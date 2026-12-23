@@ -2,11 +2,13 @@ import mongoose from 'mongoose';
 
 const courseSchema = new mongoose.Schema(
   {
-    code: { type: String, required: true, unique: true, trim: true, uppercase: true },
+    institution: { type: mongoose.Schema.Types.ObjectId, ref: 'Institution', required: true, index: true },
+    // Unique per institution.
+    code: { type: String, required: true, trim: true, uppercase: true },
     title: { type: String, required: true },
     description: { type: String, default: '' },
     program: { type: String, required: true, index: true },
-    college: { type: String, default: 'College of Science and Technology' },
+    college: { type: String, default: '' },
     yearOfStudy: { type: Number, required: true, index: true },
     credits: { type: Number, default: 10 },
     semester: { type: String, enum: ['I', 'II', 'Annual'], default: 'I' },
@@ -21,6 +23,7 @@ const courseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-courseSchema.index({ program: 1, yearOfStudy: 1 });
+courseSchema.index({ institution: 1, code: 1 }, { unique: true, name: 'institution_code_unique' });
+courseSchema.index({ institution: 1, program: 1, yearOfStudy: 1 });
 
 export const Course = mongoose.model('Course', courseSchema);

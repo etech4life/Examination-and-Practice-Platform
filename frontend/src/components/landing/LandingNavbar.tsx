@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
   X,
-  Phone,
   Mail,
   FileText,
   LayoutDashboard,
@@ -13,8 +12,11 @@ import {
   LogOut,
   ChevronDown,
   BookOpen,
+  BadgeCheck,
+  ArrowRight,
 } from 'lucide-react';
-import urLogo from '@/assets/university-of-rwanda-logo.png';
+import { useBrand, useInstitution } from '@/hooks/useBrand';
+import { PlatformMark, SchoolLogo } from '@/components/brand/Brand';
 import { authService } from '@/services/authService';
 import type { Student } from '@/types';
 
@@ -24,6 +26,10 @@ export default function LandingNavbar() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => authService.isAuthenticated());
   const [student, setStudent] = useState<Student | null>(() => authService.getStoredStudent());
   const [headerHeight, setHeaderHeight] = useState(104);
+  const brand = useBrand();
+  const institution = useInstitution();
+  // Signed-in students see their own school; visitors see the platform.
+  const school = isAuthenticated ? institution : null;
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navBarRef = useRef<HTMLDivElement>(null);
@@ -108,7 +114,13 @@ export default function LandingNavbar() {
     .filter(Boolean)
     .slice(0, 2)
     .map((n) => n[0]?.toUpperCase())
-    .join('') || 'UR';
+    .join('') || 'ME';
+
+  const guestLinks = [
+    { label: 'How it works', href: '/#how-it-works' },
+    { label: 'Features', href: '/#features' },
+    { label: 'For schools', href: '/#for-schools' },
+  ];
 
   const studentNavItems = [
     { id: 'overview', label: 'Dashboard', to: tabPath('overview'), icon: LayoutDashboard },
@@ -120,63 +132,54 @@ export default function LandingNavbar() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white shadow-xs">
+      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white/95 backdrop-blur-md shadow-[0_8px_24px_-14px_#14285138]">
         <div ref={navBarRef}>
           {/* Top contact bar */}
-      <div className="bg-[#004D70] text-white text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 sm:px-8 border-b border-white/10">
+      <div className="bg-ur-primary-dark text-white text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 sm:px-8 border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <span className="font-semibold text-white tracking-wide uppercase text-[11px] sm:text-xs whitespace-nowrap">
-              University of Rwanda
+              {brand.name}
             </span>
             <span className="text-white/40 hidden sm:inline">|</span>
-            <a
-              href="tel:+250796194401"
-              className="hidden sm:inline-flex items-center gap-1.5 text-white hover:underline transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-white" />
-              <span>Helpdesk: +250 796 194 401</span>
-            </a>
+            <span className="hidden sm:inline text-white/85 truncate">
+              {school ? school.name : 'Exam practice for universities and secondary schools'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <a
-              href="tel:+250796194401"
-              aria-label="Call Helpdesk: +250 796 194 401"
-              title="Helpdesk: +250 796 194 401"
-              className="sm:hidden inline-flex items-center justify-center p-1 rounded-full text-white hover:bg-white/10 transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-white" />
-            </a>
-
-            <a
-              href="mailto:exams.support@ur.ac.rw"
-              aria-label="Email Helpdesk: exams.support@ur.ac.rw"
-              title="exams.support@ur.ac.rw"
-              className="inline-flex items-center gap-1.5 text-white hover:underline transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5 text-white" />
-              <span className="hidden sm:inline">exams.support@ur.ac.rw</span>
-            </a>
+            {brand.supportEmail && (
+              <a
+                href={`mailto:${brand.supportEmail}`}
+                aria-label={`Email support: ${brand.supportEmail}`}
+                title={brand.supportEmail}
+                className="inline-flex items-center gap-1.5 text-white hover:underline transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-white" />
+                <span className="hidden sm:inline">{brand.supportEmail}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>
 
       {/* Main navigation bar */}
-      <div className="bg-[#00618B] text-white px-4 sm:px-8 py-2">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="dts-rule bg-transparent text-black px-4 sm:px-8 border-b border-slate-200">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 min-h-[72px]">
           {/* Logo and institution header */}
           <Link to="/" className="flex items-center gap-3.5 shrink-0">
-            <img
-              src={urLogo}
-              alt="University of Rwanda"
-              className="h-12 w-12 sm:h-13 sm:w-13 object-contain shrink-0"
-            />
-            <div className="flex flex-col">
-              <span className="text-sm sm:text-base font-bold tracking-tight uppercase leading-tight text-white">
-                University of Rwanda
+            {school ? (
+              <span className="rounded-lg bg-white p-1 shrink-0 ring-1 ring-slate-200">
+                <SchoolLogo institution={school} className="h-10 w-10 sm:h-11 sm:w-11" />
               </span>
-              <span className="text-[11px] sm:text-xs text-white/90 font-medium tracking-wide">
+            ) : (
+              <PlatformMark className="h-11 w-11 sm:h-12 sm:w-12 shrink-0" />
+            )}
+            <div className="flex flex-col min-w-0">
+              <span className="text-base sm:text-lg font-black tracking-tight leading-tight text-ur-primary-dark truncate max-w-[14rem] sm:max-w-xs">
+                {school ? school.name : brand.name}
+              </span>
+              <span className="text-[10px] sm:text-[11px] text-ur-muted font-semibold uppercase tracking-[0.12em] mt-0.5">
                 {isAuthenticated && student?.department
                   ? `${student.department}`
                   : 'Online Exam Practice Platform'}
@@ -194,10 +197,10 @@ export default function LandingNavbar() {
                   <Link
                     key={item.id}
                     to={item.to}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-[2px] transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold rounded-lg transition-colors ${
                       isActive
-                        ? 'bg-[#004D70] text-white'
-                        : 'text-white/85 hover:text-white hover:bg-white/10'
+                        ? 'bg-ur-primary-soft text-ur-ink'
+                        : 'text-ur-muted hover:text-ur-ink hover:bg-slate-50'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -207,13 +210,13 @@ export default function LandingNavbar() {
               })}
 
               {/* Student Profile Dropdown */}
-              <div className="relative ml-3 pl-3 border-l border-white/20" ref={dropdownRef}>
+              <div className="relative ml-3 pl-3 border-l border-slate-200" ref={dropdownRef}>
                 <button
                   type="button"
                   onClick={() => setIsProfileOpen(!isProfileOpen)}
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-[2px] hover:bg-white/10 transition-colors cursor-pointer text-left"
+                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer text-left"
                 >
-                  <div className="w-8 h-8 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-8 h-8 rounded-full bg-ur-primary text-white ring-2 ring-ur-primary/25 font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
                     {student?.profilePicture ? (
                       <img
                         src={student.profilePicture}
@@ -225,25 +228,25 @@ export default function LandingNavbar() {
                     )}
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-xs font-bold text-white leading-tight max-w-[140px] truncate">
+                    <span className="text-xs font-bold text-black leading-tight max-w-[140px] truncate">
                       {displayName}
                     </span>
-                    <span className="text-[10px] text-white/80 tabular-nums">
+                    <span className="text-[10px] text-ur-muted tabular-nums">
                       {student?.registrationNumber || 'Student'}
                     </span>
                   </div>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-white/80 transition-transform ${
+                    className={`w-3.5 h-3.5 text-ur-muted transition-transform ${
                       isProfileOpen ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
 
                 {isProfileOpen && (
-                  <div className="absolute right-0 mt-2 w-64 bg-white text-black shadow-xl border border-slate-200 rounded-[2px] py-2 z-50">
+                  <div className="absolute right-0 mt-2 w-64 bg-white text-black shadow-[0_10px_30px_#0000001f] border border-slate-200 rounded-xl p-1.5 z-50">
                     <div className="px-4 py-2.5 border-b border-slate-100">
                       <p className="text-xs font-bold text-black truncate">{displayName}</p>
-                      <p className="text-[11px] text-[#00618B] font-semibold mt-0.5">
+                      <p className="text-[11px] text-ur-ink font-semibold mt-0.5">
                         ID: {student?.registrationNumber}
                       </p>
                       {student?.college && (
@@ -259,7 +262,7 @@ export default function LandingNavbar() {
                         onClick={() => setIsProfileOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-black hover:bg-slate-50 transition-colors"
                       >
-                        <User className="w-3.5 h-3.5 text-[#00618B]" />
+                        <User className="w-3.5 h-3.5 text-ur-ink" />
                         <span>My Profile</span>
                       </Link>
                       <Link
@@ -267,7 +270,7 @@ export default function LandingNavbar() {
                         onClick={() => setIsProfileOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-black hover:bg-slate-50 transition-colors"
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#00618B]" />
+                        <FileText className="w-3.5 h-3.5 text-ur-ink" />
                         <span>Exam Guidelines</span>
                       </Link>
                     </div>
@@ -278,7 +281,7 @@ export default function LandingNavbar() {
                         onClick={handleLogout}
                         className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-black hover:bg-slate-50 transition-colors cursor-pointer text-left"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-[#004D70]" />
+                        <LogOut className="w-3.5 h-3.5 text-ur-primary-dark" />
                         <span>Sign Out</span>
                       </button>
                     </div>
@@ -288,39 +291,57 @@ export default function LandingNavbar() {
             </div>
           ) : (
             /* Guest Desktop Links */
-            <div className="hidden sm:flex items-center gap-6">
+            <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
+              {guestLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="px-3.5 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink rounded-md transition-colors"
+                >
+                  {link.label}
+                </a>
+              ))}
               <Link
                 to="/guidelines"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline transition-colors"
+                className="px-3.5 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink rounded-md transition-colors"
               >
-                <FileText className="w-4 h-4 text-white" />
-                <span>Exam Guidelines</span>
+                Guidelines
               </Link>
-
-              <div className="flex items-center gap-3">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 rounded-full transition-colors"
-                >
-                  Sign In
-                </Link>
-              </div>
-            </div>
+              <Link
+                to="/verify"
+                className="px-3.5 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink rounded-md transition-colors"
+              >
+                Verify certificate
+              </Link>
+              <span className="mx-2 h-6 w-px bg-slate-200" aria-hidden="true" />
+              <Link
+                to="/staff/login"
+                className="px-3.5 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink rounded-md transition-colors"
+              >
+                Staff
+              </Link>
+              <Link
+                to="/login"
+                className="ml-1 inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white bg-ur-primary hover:bg-ur-primary-hover hover:-translate-y-px hover:shadow-[0_4px_12px_#23a8de59] rounded-lg transition-all"
+              >
+                Sign in
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </nav>
           )}
 
           {/* Mobile/Tablet Hamburger Button */}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className={`${
-              isAuthenticated ? 'lg:hidden' : 'sm:hidden'
-            } p-2 rounded-md hover:bg-white/10 text-white cursor-pointer`}
-            aria-label="Toggle navigation menu"
+            className="lg:hidden p-2 rounded-lg hover:bg-slate-100 text-black cursor-pointer"
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? (
-              <X className="w-6 h-6 text-white" />
+              <X className="w-6 h-6" />
             ) : (
-              <Menu className="w-6 h-6 text-white" />
+              <Menu className="w-6 h-6" />
             )}
           </button>
         </div>
@@ -330,15 +351,13 @@ export default function LandingNavbar() {
       {/* Mobile Dropdown Drawer */}
       {isMobileMenuOpen && (
         <div
-          className={`${
-            isAuthenticated ? 'lg:hidden' : 'sm:hidden'
-          } bg-[#004D70] text-white border-t border-white/15 px-4 py-3.5 space-y-3 shadow-lg`}
+          className={`lg:hidden bg-ur-primary-dark text-white border-t border-white/15 px-4 py-3.5 space-y-3 shadow-lg`}
         >
           {isAuthenticated ? (
             /* Authenticated Mobile Drawer */
             <>
-              <div className="p-3 bg-white/10 rounded-[2px] flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-white text-[#004D70] font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+              <div className="p-3 bg-white/10 rounded-lg flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-white text-ur-primary-dark font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden">
                   {student?.profilePicture ? (
                     <img
                       src={student.profilePicture}
@@ -366,8 +385,8 @@ export default function LandingNavbar() {
                       key={item.id}
                       to={item.to}
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className={`flex items-center justify-between p-2.5 rounded-[2px] text-xs font-semibold transition-colors ${
-                        isActive ? 'bg-[#00618B] text-white' : 'text-white/90 hover:bg-white/10'
+                      className={`flex items-center justify-between p-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                        isActive ? 'bg-ur-primary text-white' : 'text-white/90 hover:bg-white/10'
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -382,8 +401,8 @@ export default function LandingNavbar() {
                 <Link
                   to={tabPath('profile')}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between p-2.5 rounded-[2px] text-xs font-semibold transition-colors ${
-                    currentTab === 'profile' ? 'bg-[#00618B] text-white' : 'text-white/90 hover:bg-white/10'
+                  className={`flex items-center justify-between p-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    currentTab === 'profile' ? 'bg-ur-primary text-white' : 'text-white/90 hover:bg-white/10'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -398,7 +417,7 @@ export default function LandingNavbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-bold bg-white text-[#004D70] rounded-[2px] hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-bold bg-white text-ur-primary-dark rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>
@@ -408,27 +427,49 @@ export default function LandingNavbar() {
           ) : (
             /* Guest Mobile Drawer */
             <>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
+                {guestLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="block p-2.5 rounded-lg text-sm font-medium text-white hover:bg-white/10 transition-colors"
+                  >
+                    {link.label}
+                  </a>
+                ))}
                 <Link
                   to="/guidelines"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-lg text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+                  className="flex items-center gap-2 p-2.5 rounded-lg text-sm font-medium text-white hover:bg-white/10 transition-colors"
                 >
-                  <span className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-white shrink-0" />
-                    <span>Exam Guidelines</span>
-                  </span>
-                  <span className="text-white/60 font-sans text-sm leading-none">&gt;</span>
+                  <FileText className="w-4 h-4 shrink-0" />
+                  Exam guidelines
+                </Link>
+                <Link
+                  to="/verify"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 p-2.5 rounded-lg text-sm font-medium text-white hover:bg-white/10 transition-colors"
+                >
+                  <BadgeCheck className="w-4 h-4 shrink-0" />
+                  Verify a certificate
                 </Link>
               </div>
 
-              <div className="pt-2 border-t border-white/15">
+              <div className="pt-3 border-t border-white/15 grid grid-cols-2 gap-2">
+                <Link
+                  to="/staff/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="py-2.5 px-3 text-center text-sm font-semibold text-white border border-white/30 rounded-lg hover:bg-white/10 transition-colors"
+                >
+                  Staff sign-in
+                </Link>
                 <Link
                   to="/login"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block py-2.5 px-3 text-center text-xs font-bold text-white border border-white/30 rounded-full hover:bg-white/10 transition-colors"
+                  className="py-2.5 px-3 text-center text-sm font-semibold text-white bg-ur-accent rounded-lg hover:bg-ur-accent-hover transition-colors"
                 >
-                  Sign In
+                  Student sign-in
                 </Link>
               </div>
             </>

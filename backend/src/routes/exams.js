@@ -1,9 +1,11 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { Assessment } from '../models/Assessment.js';
 import { Course } from '../models/Course.js';
 import { ExamSession } from '../models/ExamSession.js';
 import { PastPaper } from '../models/PastPaper.js';
 import { currentSettings } from '../services/settingsService.js';
+import { sameId } from '../utils/tenant.js';
 import { authenticate } from '../middleware/auth.js';
 import { ApiError, asyncHandler, requireFields } from '../utils/errors.js';
 import {
@@ -46,6 +48,7 @@ async function findOwnedSession(sessionId, studentId) {
   return session;
 }
 
+const NOT_YOUR_SCHOOL = 'Assessment not found.';
 const NOT_YOUR_YEAR = 'This assessment is not part of your registered academic year.';
 
 // Resolves an assessment the student may sit, plus how to build its questions.
@@ -61,10 +64,14 @@ async function loadAssessmentForStudent(assessmentId, student) {
   }
   const course = await Course.findById(assessment.course);
   if (!course) throw new ApiError(404, 'Assessment course not found.');
+  // Another school's assessment is reported as missing, not forbidden.
+  if (!sameId(course.institution, student.institution)) throw new ApiError(404, NOT_YOUR_SCHOOL);
 
   if (assessment.pastPaper) {
     const paper = await PastPaper.findById(assessment.pastPaper).lean();
-    if (!paper || !paper.verified) throw new ApiError(404, 'Past paper not found.');
+    if (!paper || !paper.verified || !sameId(paper.institution, student.institution)) {
+      throw new ApiError(404, 'Past paper not found.');
+    }
     if (paper.program !== student.program || paper.yearOfStudy !== student.yearOfStudy) {
       throw new ApiError(403, NOT_YOUR_YEAR);
     }
@@ -77,18 +84,83 @@ async function loadAssessmentForStudent(assessmentId, student) {
   return {
     assessment,
     course,
-    buildQuestions: () => buildQuestionInstances(course._id, assessment.questionCount),
+    buildQuestions: () => buildQuestionInstances(course._id, assessment),
   };
+}
+
+// Too many wrong access codes in a row from one student slows them down,
+// so a short code cannot be guessed by brute force.
+const startLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.student?._id || req.ip),
+  message: { message: 'Too many attempts to open this exam. Please wait a few minutes.' },
+});
+
+const fmtWhen = (date) =>
+  new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Kigali' });
+
+// Schedule, attempt limit and access code. Only checked when a NEW attempt
+// would start: an attempt already in progress can always be resumed.
+async function assertMayStartNewAttempt(assessment, student, accessCode) {
+  const now = Date.now();
+  if (assessment.opensAt && now < new Date(assessment.opensAt).getTime()) {
+    throw new ApiError(403, `This assessment opens on ${fmtWhen(assessment.opensAt)}.`, {
+      code: 'NOT_OPEN',
+      opensAt: assessment.opensAt,
+    });
+  }
+  if (assessment.closesAt && now >= new Date(assessment.closesAt).getTime()) {
+    throw new ApiError(403, `This assessment closed on ${fmtWhen(assessment.closesAt)}.`, {
+      code: 'CLOSED',
+      closesAt: assessment.closesAt,
+    });
+  }
+  if (assessment.maxAttempts > 0) {
+    const used = await ExamSession.countDocuments({
+      student: student._id,
+      assessment: assessment._id,
+      status: { $ne: 'in_progress' },
+    });
+    if (used >= assessment.maxAttempts) {
+      throw new ApiError(
+        403,
+        `You have used all ${assessment.maxAttempts} attempt${assessment.maxAttempts === 1 ? '' : 's'} for this assessment.`,
+        { code: 'NO_ATTEMPTS_LEFT' }
+      );
+    }
+  }
+  if (assessment.accessCode) {
+    const given = String(accessCode ?? '').trim();
+    if (!given) {
+      throw new ApiError(403, 'Enter the access code your invigilator gives you.', { code: 'ACCESS_CODE_REQUIRED' });
+    }
+    if (given.toUpperCase() !== assessment.accessCode.toUpperCase()) {
+      throw new ApiError(403, 'That access code is not correct.', { code: 'ACCESS_CODE_WRONG' });
+    }
+  }
 }
 
 router.post(
   '/start',
+  startLimiter,
   asyncHandler(async (req, res) => {
     requireFields(req.body, ['assessmentId']);
     const { assessment, course, buildQuestions } = await loadAssessmentForStudent(
       req.body.assessmentId,
       req.student
     );
+
+    const active = await ExamSession.findOne({
+      student: req.student._id,
+      status: 'in_progress',
+      assessment: assessment._id,
+    }).select('_id');
+    if (!active && !assessment.pastPaper) {
+      await assertMayStartNewAttempt(assessment, req.student, req.body.accessCode);
+    }
 
     const { session, resumed } = await startOrResumeSession({
       student: req.student,
@@ -141,10 +213,23 @@ router.post(
     }
 
     const now = new Date();
+    let endsAt = now.getTime() + session.durationSeconds * 1000;
+    // A scheduled paper ends at its closing time (plus the candidate's extra
+    // time), even for a student who starts late.
+    const assessment = await Assessment.findById(session.assessment).select('closesAt').lean();
+    if (assessment?.closesAt) {
+      const hardStop = new Date(assessment.closesAt).getTime() + (session.extraSeconds || 0) * 1000;
+      if (hardStop <= now.getTime()) {
+        throw new ApiError(403, 'This assessment has closed.', { code: 'CLOSED' });
+      }
+      endsAt = Math.min(endsAt, hardStop);
+    }
     session.begun = true;
     session.begunAt = now;
     session.startedAt = now;
-    session.endsAt = new Date(now.getTime() + session.durationSeconds * 1000);
+    session.endsAt = new Date(endsAt);
+    // Keep remaining-time maths consistent with a shortened window.
+    session.durationSeconds = Math.round((endsAt - now.getTime()) / 1000);
     await session.save();
     await populateSession(session);
 
@@ -337,7 +422,7 @@ router.post(
 
     // Rules are admin-configurable (Rules & Security): the limit, and whether
     // reaching it auto-submits or only flags the session for review.
-    const { maxTabSwitches, integrityAction } = currentSettings();
+    const { maxTabSwitches, integrityAction } = currentSettings(session.institution || req.student.institution);
     if (integrityAction === 'auto_submit' && session.tabSwitchCount >= maxTabSwitches) {
       await finalizeSession(session, {
         autoSubmitted: true,

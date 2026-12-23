@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { Student } from '../models/Student.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/errors.js';
+import { getInstitution } from '../services/institutionService.js';
 
 export async function authenticate(req, _res, next) {
   try {
@@ -38,6 +39,17 @@ export async function authenticate(req, _res, next) {
 
     if (student.enrollmentStatus !== 'active') {
       throw new ApiError(403, 'Your enrollment is not active.');
+    }
+
+    // Everyone except the platform super-admin belongs to a school, and a
+    // suspended school locks out all of its users at once.
+    if (student.role !== 'superadmin') {
+      const institution = await getInstitution(student.institution);
+      if (!institution) throw new ApiError(401, 'Your school is no longer registered on the platform.');
+      if (institution.status !== 'active') {
+        throw new ApiError(403, `${institution.name} is not currently active on the platform.`, { code: 'INSTITUTION_SUSPENDED' });
+      }
+      req.institution = institution;
     }
 
     req.student = student;

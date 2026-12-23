@@ -3,21 +3,29 @@ import { hashPassword, verifyPasswordHash } from '../utils/password.js';
 
 const studentSchema = new mongoose.Schema(
   {
+    // Owning school. Required for everyone except the platform super-admin.
+    institution: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      required() {
+        return this.role !== 'superadmin';
+      },
+      index: true,
+    },
+    // Unique per institution (two schools may issue the same number).
     registrationNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       uppercase: true,
-      index: true,
     },
     studentId: { type: String, required: true },
     fullName: { type: String, required: true },
     email: { type: String },
     program: { type: String, required: true },
     department: { type: String },
-    college: { type: String, default: 'College of Science and Technology' },
-    campus: { type: String, default: 'Kigali' },
+    college: { type: String, default: '' },
+    campus: { type: String, default: '' },
     yearOfStudy: { type: Number, required: true, min: 1, max: 6 },
     academicYear: { type: String, required: true },
     enrollmentStatus: {
@@ -27,11 +35,15 @@ const studentSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['student', 'lecturer', 'admin'],
+      // admin = school administrator; superadmin = platform operator.
+      enum: ['student', 'lecturer', 'admin', 'superadmin'],
       default: 'student',
       index: true,
     },
     tokenVersion: { type: Number, default: 0 },
+    // Exam access arrangement: extra time on every timed attempt, in percent
+    // of the paper's duration (e.g. 25 = 60 min becomes 75 min).
+    extraTimePercent: { type: Number, default: 0, min: 0, max: 200 },
     lastLoginAt: { type: Date },
     // Per-account brute-force protection (independent of per-IP rate limits,
     // which a distributed attacker can sidestep).
@@ -45,6 +57,8 @@ const studentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+studentSchema.index({ institution: 1, registrationNumber: 1 }, { unique: true, name: 'institution_registration_unique' });
 
 studentSchema.pre('save', function (next) {
   if (!this.isModified('passwordHash')) return next();
@@ -64,6 +78,7 @@ studentSchema.methods.verifyPassword = function verifyPassword(candidate) {
 
 studentSchema.methods.toProfile = function toProfile() {
   return {
+    institutionId: this.institution ? String(this.institution) : null,
     registrationNumber: this.registrationNumber,
     studentId: this.studentId,
     fullName: this.fullName,

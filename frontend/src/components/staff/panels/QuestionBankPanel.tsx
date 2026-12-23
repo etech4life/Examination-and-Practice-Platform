@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
   Archive,
+  FilePen,
   ChevronDown,
   Download,
   FileQuestion,
@@ -24,6 +25,8 @@ import {
   type StaffModule,
 } from '@/services/staffService';
 import { CSV_TEMPLATE, JSON_TEMPLATE, downloadText, readQuestionFile } from '../questionImport';
+import { levelText } from '../format';
+import PaperEditor from './PaperEditor';
 import {
   Badge,
   Card,
@@ -106,6 +109,7 @@ export default function QuestionBankPanel() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadModules = useCallback(async () => {
@@ -234,7 +238,7 @@ export default function QuestionBankPanel() {
     return (
       <Card>
         <EmptyState icon={FileQuestion} title="No modules in your scope">
-          Modules are assigned from the University registry for your programme.
+          Modules are assigned by your school for your programme.
         </EmptyState>
       </Card>
     );
@@ -261,7 +265,7 @@ export default function QuestionBankPanel() {
                     setExpanded(null);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-md cursor-pointer transition-colors ${
-                    m.id === moduleId ? 'bg-[#004D70] text-white' : 'hover:bg-slate-100 text-slate-800'
+                    m.id === moduleId ? 'bg-ur-primary text-white' : 'hover:bg-ur-primary-soft text-slate-800'
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2">
@@ -282,8 +286,8 @@ export default function QuestionBankPanel() {
           <Card bodyClassName="p-4 sm:p-5">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#00618B]">
-                  {module?.program} · Year {module?.yearOfStudy}
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">
+                  {module?.program} · {levelText(module?.yearOfStudy)}
                 </p>
                 <h2 className="text-base font-extrabold text-slate-900">
                   <span className="font-mono">{module?.code}</span> · {module?.title}
@@ -301,8 +305,11 @@ export default function QuestionBankPanel() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
+                <button type="button" onClick={() => setEditorOpen(true)} className={primaryButton}>
+                  <FilePen className="w-4 h-4" /> Paper editor
+                </button>
                 <button type="button" onClick={() => setImportOpen(true)} className={secondaryButton}>
-                  <Upload className="w-3.5 h-3.5" /> Import file
+                  <Upload className="w-3.5 h-3.5" /> Import CSV / JSON
                 </button>
                 <button
                   type="button"
@@ -310,7 +317,7 @@ export default function QuestionBankPanel() {
                     setFormError(null);
                     setForm(blankForm(topicFilter ? topics.find((t) => t.key === topicFilter)?.title : topics[0]?.title));
                   }}
-                  className={primaryButton}
+                  className={secondaryButton}
                 >
                   <Plus className="w-3.5 h-3.5" /> Add question
                 </button>
@@ -338,7 +345,7 @@ export default function QuestionBankPanel() {
               </select>
               <div className="flex border border-slate-300 rounded-md overflow-hidden text-xs font-bold shrink-0" role="group" aria-label="Status">
                 {(['active', 'archived'] as const).map((key) => (
-                  <button key={key} type="button" onClick={() => setStatus(key)} aria-pressed={status === key} className={`px-3 py-2 capitalize cursor-pointer ${status === key ? 'bg-[#004D70] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
+                  <button key={key} type="button" onClick={() => setStatus(key)} aria-pressed={status === key} className={`px-3 py-2 capitalize cursor-pointer ${status === key ? 'bg-ur-primary-dark text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
                     {key}
                   </button>
                 ))}
@@ -378,7 +385,7 @@ export default function QuestionBankPanel() {
                         <div className="flex items-center gap-1 shrink-0">
                           {status === 'active' ? (
                             <>
-                              <button type="button" onClick={() => openEdit(q)} disabled={q.mutated} title={q.mutated ? 'Generated questions are edited in the seed data' : 'Edit'} aria-label="Edit question" className="p-1.5 rounded text-slate-500 hover:text-[#004D70] hover:bg-slate-100 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
+                              <button type="button" onClick={() => openEdit(q)} disabled={q.mutated} title={q.mutated ? 'Generated questions are edited in the seed data' : 'Edit'} aria-label="Edit question" className="p-1.5 rounded text-slate-500 hover:text-ur-primary-dark hover:bg-slate-100 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
                               <button type="button" onClick={() => void setActive(q, false)} disabled={busyId === q.id} title="Archive" aria-label="Archive question" className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer">
@@ -433,6 +440,21 @@ export default function QuestionBankPanel() {
         saving={saving}
         onSubmit={submitForm}
       />
+
+      {module && editorOpen && (
+        <PaperEditor
+          module={module}
+          topics={topics}
+          onClose={() => setEditorOpen(false)}
+          onSaved={async (message) => {
+            setEditorOpen(false);
+            setStatus('active');
+            setNotice({ tone: 'success', text: message });
+            await loadQuestions();
+            void refreshCounts();
+          }}
+        />
+      )}
 
       {module && (
         <ImportModal
@@ -539,7 +561,7 @@ function QuestionFormModal({
                     aria-label={`Option ${letter(i)} is correct`}
                     checked={form.correctAnswer === letter(i)}
                     onChange={() => update({ correctAnswer: letter(i) })}
-                    className="accent-[#004D70] w-4 h-4 shrink-0 cursor-pointer"
+                    className="accent-ur-primary-dark w-4 h-4 shrink-0 cursor-pointer"
                   />
                   <span className="w-5 text-xs font-bold text-slate-500">{letter(i)}.</span>
                   <input
@@ -566,7 +588,7 @@ function QuestionFormModal({
                 </div>
               ))}
               {form.options.length < 8 && (
-                <button type="button" onClick={() => update({ options: [...form.options, ''] })} className="text-xs font-bold text-[#004D70] hover:underline cursor-pointer">
+                <button type="button" onClick={() => update({ options: [...form.options, ''] })} className="text-xs font-bold text-ur-primary-dark hover:underline cursor-pointer">
                   + Add option
                 </button>
               )}
@@ -577,7 +599,7 @@ function QuestionFormModal({
             <fieldset className="flex gap-3">
               <legend className="text-xs font-bold text-slate-700 mb-1">Correct answer</legend>
               {['true', 'false'].map((value) => (
-                <label key={value} className={`flex-1 px-3 py-2 rounded-md border text-sm font-semibold capitalize cursor-pointer ${form.correctAnswer === value ? 'border-[#004D70] bg-[#004D70]/5' : 'border-slate-300'}`}>
+                <label key={value} className={`flex-1 px-3 py-2 rounded-md border text-sm font-semibold capitalize cursor-pointer ${form.correctAnswer === value ? 'border-ur-primary-dark bg-ur-primary-dark/5' : 'border-slate-300'}`}>
                   <input type="radio" name="qf-tf" className="sr-only" checked={form.correctAnswer === value} onChange={() => update({ correctAnswer: value })} />
                   {value}
                 </label>
@@ -708,9 +730,9 @@ function ImportModal({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
-          className={`border-2 border-dashed rounded-md p-6 text-center transition-colors ${dragging ? 'border-[#004D70] bg-[#004D70]/5' : 'border-slate-300 bg-slate-50'}`}
+          className={`border-2 border-dashed rounded-md p-6 text-center transition-colors ${dragging ? 'border-ur-primary-dark bg-ur-primary-dark/5' : 'border-slate-300 bg-slate-50'}`}
         >
-          <Upload className="w-6 h-6 text-[#004D70] mx-auto mb-2" />
+          <Upload className="w-6 h-6 text-ur-primary-dark mx-auto mb-2" />
           <p className="text-sm font-bold text-slate-800">Drop a .json or .csv file here</p>
           <p className="text-xs text-slate-500 mt-0.5">Up to 200 questions and 2 MB per file</p>
           <button type="button" onClick={() => inputRef.current?.click()} className={`${secondaryButton} mt-3`}>
@@ -731,10 +753,10 @@ function ImportModal({
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
           <span>Templates:</span>
-          <button type="button" onClick={() => downloadText('ur-question-template.csv', CSV_TEMPLATE, 'text/csv')} className="inline-flex items-center gap-1 font-bold text-[#004D70] hover:underline cursor-pointer">
+          <button type="button" onClick={() => downloadText('question-template.csv', CSV_TEMPLATE, 'text/csv')} className="inline-flex items-center gap-1 font-bold text-ur-primary-dark hover:underline cursor-pointer">
             <Download className="w-3 h-3" /> CSV (Excel)
           </button>
-          <button type="button" onClick={() => downloadText('ur-question-template.json', JSON_TEMPLATE, 'application/json')} className="inline-flex items-center gap-1 font-bold text-[#004D70] hover:underline cursor-pointer">
+          <button type="button" onClick={() => downloadText('question-template.json', JSON_TEMPLATE, 'application/json')} className="inline-flex items-center gap-1 font-bold text-ur-primary-dark hover:underline cursor-pointer">
             <Download className="w-3 h-3" /> JSON
           </button>
           <span className="text-slate-400">· Types: mcq, truefalse, numeric, short, essay</span>
