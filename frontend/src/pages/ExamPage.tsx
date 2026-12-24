@@ -697,74 +697,83 @@ export default function ExamPage() {
         {announcement}
       </div>
 
-      <header className="sticky top-0 z-30 bg-ur-primary-dark text-white px-4 sm:px-8 py-2.5 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 bg-ur-primary-dark text-white shadow-[0_4px_20px_-8px_#00000066]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <CurrentSchoolMark className="w-8 h-8" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/75 tabular-nums">
-                {courseCode} · {MODE_LABEL[session.mode] || session.mode} · Candidate {candidate}
+            <CurrentSchoolMark className="w-9 h-9 shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-[11px] font-semibold text-white/60 truncate tabular-nums">
+                {courseCode} · {MODE_LABEL[session.mode] || session.mode}
               </p>
-              <h1 className="text-sm font-extrabold truncate">{title}</h1>
+              <h1 className="text-[15px] font-bold truncate">{title}</h1>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+
+          <span
+            role="timer"
+            aria-label={`Time remaining ${formatClock(remaining)}`}
+            className={`px-4 h-10 rounded-xl tabular-nums text-lg font-extrabold tracking-tight inline-flex items-center gap-2 transition-colors ${
+              critical
+                ? 'bg-red-600 text-white animate-pulse'
+                : urgent
+                  ? 'bg-amber-400 text-black'
+                  : 'bg-white/10 text-white ring-1 ring-white/15'
+            }`}
+          >
+            <Clock className="w-4 h-4 opacity-80" />
+            {formatClock(remaining)}
+          </span>
+
+          <div className="flex items-center justify-end gap-2.5">
             <SaveIndicator state={saveState} />
             <span
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 ${
-                tabSwitches > 0 ? 'bg-red-600 border-red-400' : 'bg-white/10 border-white/20 text-white/90'
+              className={`h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums ${
+                tabSwitches > 0 ? 'bg-red-600 text-white' : 'bg-white/10 text-white/80'
               }`}
-              title="Tab switches counted by the server"
+              title="Times you left the exam tab"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              Strikes {tabSwitches}/{session.maxTabSwitches}
-            </span>
-            <span
-              role="timer"
-              aria-label={`Time remaining ${formatClock(remaining)}`}
-              className={`px-3 py-1.5 rounded-lg border tabular-nums text-sm font-extrabold inline-flex items-center gap-1.5 ${
-                critical
-                  ? 'bg-red-600 border-red-300 animate-pulse'
-                  : urgent
-                    ? 'bg-amber-400 border-amber-200 text-black'
-                    : 'bg-white text-ur-primary-dark border-white'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              {formatClock(remaining)}
+              {tabSwitches}/{session.maxTabSwitches}
             </span>
             <button
               type="button"
               onClick={() => setShowConfirm(true)}
               disabled={submitting}
-              className="px-3.5 py-1.5 bg-ur-primary hover:bg-black disabled:opacity-60 border border-white/25 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 bg-ur-accent hover:bg-ur-accent-hover disabled:opacity-60 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              Submit
+              <span className="hidden sm:inline">Submit</span>
             </button>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto mt-2 h-1 bg-white/15 rounded-full overflow-hidden" aria-hidden>
-          <div className="h-full bg-white/80 transition-all" style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }} />
+        <div className="h-1 bg-white/10" aria-hidden>
+          <div
+            className="h-full bg-gradient-to-r from-ur-primary to-ur-accent transition-all duration-500"
+            style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }}
+          />
         </div>
       </header>
 
       {!isFullscreen && document.fullscreenEnabled && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-8 py-2">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-amber-900">
+        <div className="bg-amber-50 border-b border-amber-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-amber-900">
             <span className="inline-flex items-center gap-1.5">
-              <Expand className="w-3.5 h-3.5" /> You are not in full-screen mode.
+              <Expand className="w-3.5 h-3.5" /> Full screen is off
             </span>
-            <button type="button" onClick={() => void enterFullscreen()} className="underline font-bold cursor-pointer">
-              Return to full screen
+            <button
+              type="button"
+              onClick={() => void enterFullscreen()}
+              className="h-7 px-3 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-md inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Expand className="w-3 h-3" /> Go full screen
             </button>
           </div>
         </div>
       )}
 
       {banner && (
-        <div className="bg-red-50 border-b border-red-200 px-4 sm:px-8 py-2" role="alert">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs font-bold text-red-700">
+        <div className="bg-red-50 border-b border-red-200" role="alert">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2 flex items-center justify-between gap-3 text-xs font-bold text-red-700">
             <span className="inline-flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" /> {banner}
             </span>
@@ -776,55 +785,58 @@ export default function ExamPage() {
       )}
 
       <main
-        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 ${
+        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 ${
           strikeWarning ? 'blur-sm pointer-events-none' : ''
         }`}
       >
         <section className="lg:col-span-8 min-w-0" aria-label={`Question ${currentIndex + 1} of ${total}`}>
           {question && (
-            <div className="relative bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col min-h-[460px]">
+            <div className="relative bg-white border border-slate-200 rounded-2xl shadow-[0_1px_3px_#0000000f,0_8px_24px_-12px_#0000001a] overflow-hidden flex flex-col min-h-[480px]">
               <div
                 aria-hidden
-                className="pointer-events-none select-none absolute inset-0 overflow-hidden opacity-[0.035] flex flex-wrap items-center justify-around gap-12 -rotate-12"
+                className="pointer-events-none select-none absolute inset-0 overflow-hidden opacity-[0.025] flex flex-wrap items-center justify-around gap-16 -rotate-12"
               >
                 {Array.from({ length: 8 }).map((_, i) => (
                   <span key={i} className="tabular-nums font-extrabold text-lg whitespace-nowrap">
-                    {institution?.code || 'EXAM'}-EXAM · {candidate}
+                    {institution?.code || 'EXAM'} · {candidate}
                   </span>
                 ))}
               </div>
 
-              <div className="relative z-10 bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="relative z-10 px-5 sm:px-8 pt-6 flex items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-1 bg-ur-primary-dark text-white text-xs font-extrabold rounded-lg">
-                    Question {currentIndex + 1} of {total}
+                  <span className="text-sm font-extrabold text-ur-primary-dark tabular-nums">
+                    Question {currentIndex + 1}
+                    <span className="text-black/35 font-bold"> / {total}</span>
+                  </span>
+                  <span className="w-1 h-1 rounded-full bg-slate-300" aria-hidden />
+                  <span className="px-2 py-0.5 bg-ur-primary-soft text-ur-ink text-[11px] font-bold rounded-md tabular-nums">
+                    {question.marks} mark{question.marks === 1 ? '' : 's'}
                   </span>
                   {question.topicTitle && (
-                    <span className="px-2 py-0.5 bg-white border border-slate-200 text-[11px] font-semibold text-black/75 rounded-lg">
+                    <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/65 rounded-md">
                       {question.topicTitle}
                     </span>
                   )}
-                  <span className="text-[11px] font-bold text-black/60">
-                    {question.marks} mark{question.marks === 1 ? '' : 's'}
-                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => toggleFlag(question.instanceId)}
                   aria-pressed={flagged.includes(question.instanceId)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                  title={flagged.includes(question.instanceId) ? 'Remove flag' : 'Flag to revisit'}
+                  className={`shrink-0 h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     flagged.includes(question.instanceId)
-                      ? 'bg-amber-100 border-amber-300 text-amber-900'
-                      : 'bg-white border-slate-200 text-black/70 hover:bg-slate-100'
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'text-black/55 hover:bg-slate-100 hover:text-black'
                   }`}
                 >
-                  <Bookmark className="w-3 h-3" />
-                  {flagged.includes(question.instanceId) ? 'Flagged for review' : 'Flag for review'}
+                  <Bookmark className={`w-3.5 h-3.5 ${flagged.includes(question.instanceId) ? 'fill-amber-500 text-amber-500' : ''}`} />
+                  {flagged.includes(question.instanceId) ? 'Flagged' : 'Flag'}
                 </button>
               </div>
 
-              <div className="relative z-10 p-4 sm:p-6 flex-1 space-y-5">
-                <h2 id="q-prompt" className="text-base sm:text-lg font-bold leading-relaxed whitespace-pre-line">
+              <div className="relative z-10 px-5 sm:px-8 pt-4 pb-6 flex-1 space-y-6">
+                <h2 id="q-prompt" className="text-lg sm:text-xl font-semibold leading-relaxed text-ur-primary-dark whitespace-pre-line">
                   {question.prompt}
                 </h2>
 
@@ -839,140 +851,159 @@ export default function ExamPage() {
                           role="radio"
                           aria-checked={selected}
                           onClick={() => setAnswer(question.instanceId, option.key)}
-                          className={`w-full text-left flex items-start gap-3 p-3.5 rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary ${
+                          className={`w-full text-left flex items-center gap-3.5 px-4 py-3.5 rounded-xl border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary ${
                             selected
-                              ? 'border-ur-primary bg-ur-primary/8 ring-1 ring-ur-primary'
-                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                              ? 'border-ur-primary bg-ur-primary-soft'
+                              : 'border-slate-200 bg-white hover:border-ur-primary/40 hover:bg-slate-50'
                           }`}
                         >
                           <span
-                            className={`w-6 h-6 rounded-full border text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${
-                              selected ? 'bg-ur-primary border-ur-primary text-white' : 'bg-slate-50 border-slate-300 text-black/75'
+                            className={`w-8 h-8 rounded-lg text-sm font-extrabold flex items-center justify-center shrink-0 transition-colors ${
+                              selected ? 'bg-ur-primary text-white' : 'bg-slate-100 text-black/70'
                             }`}
                           >
                             {optionLabel(option.key, index)}
                           </span>
-                          <span className="text-sm font-medium leading-snug">{option.text}</span>
+                          <span className="flex-1 text-sm font-medium leading-snug">{option.text}</span>
+                          {selected && <CheckCircle2 className="w-5 h-5 text-ur-primary shrink-0" />}
                         </button>
                       );
                     })}
                   </div>
                 ) : question.type === 'numeric' ? (
-                  <div className="space-y-1">
-                    <label htmlFor="numeric-answer" className="text-xs font-bold text-black/70">
-                      Your answer (number)
+                  <div className="space-y-1.5">
+                    <label htmlFor="numeric-answer" className="text-[11px] font-bold uppercase tracking-wider text-black/50">
+                      Your answer
                     </label>
                     <input
                       id="numeric-answer"
                       type="text"
                       inputMode="decimal"
                       autoComplete="off"
+                      placeholder="0"
                       value={answer}
                       onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
-                      className="block w-full max-w-sm p-3 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15"
+                      className="block w-full max-w-xs h-12 px-4 border-2 border-slate-200 rounded-xl text-base font-semibold tabular-nums focus:outline-none focus:border-ur-primary"
                     />
                   </div>
                 ) : (
-                  <div className="space-y-1">
-                    <label htmlFor="text-answer" className="text-xs font-bold text-black/70">
+                  <div className="space-y-1.5">
+                    <label htmlFor="text-answer" className="text-[11px] font-bold uppercase tracking-wider text-black/50">
                       Your answer
                     </label>
-                    <textarea
-                      id="text-answer"
-                      value={answer}
-                      spellCheck={false}
-                      onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
-                      rows={question.type === 'essay' ? 10 : 5}
-                      className="block w-full p-3 border border-slate-300 rounded-lg text-sm leading-relaxed focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15"
-                    />
-                    <p className="text-[11px] text-black/55 tabular-nums">
-                      {wordCount} word{wordCount === 1 ? '' : 's'}
-                      {question.type === 'essay' && ' · Essays are marked against the model answer and marking scheme.'}
-                    </p>
+                    <div className="border-2 border-slate-200 rounded-xl focus-within:border-ur-primary transition-colors overflow-hidden bg-white">
+                      <textarea
+                        id="text-answer"
+                        value={answer}
+                        spellCheck={false}
+                        placeholder="Type your answer here…"
+                        onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
+                        rows={question.type === 'essay' ? 12 : 7}
+                        className="block w-full px-4 py-3.5 text-[15px] leading-relaxed resize-y focus:outline-none placeholder:text-black/30"
+                      />
+                      <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-black/50 tabular-nums">
+                        <span>{wordCount} word{wordCount === 1 ? '' : 's'}</span>
+                        {answer && (
+                          <button
+                            type="button"
+                            onClick={() => setAnswer(question.instanceId, '')}
+                            className="inline-flex items-center gap-1 hover:text-red-600 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" /> Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
                 {hintsAllowed && (
-                  <div className="border border-indigo-100 bg-indigo-50/60 rounded-lg p-3.5 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-indigo-950 inline-flex items-center gap-1.5">
-                        <Lightbulb className="w-3.5 h-3.5" /> Socratic hints
-                        <span className="font-medium text-indigo-900/70">guide your method; they never give the answer</span>
-                      </p>
+                  <div className="space-y-2">
+                    {questionHints.map((hint, i) => (
+                      <div key={i} className="flex gap-2.5 p-3 bg-violet-50 border border-violet-100 rounded-xl text-[13px] text-violet-950 leading-relaxed">
+                        <Lightbulb className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
+                        <p>
+                          <span className="font-bold">Hint {i + 1} · </span>
+                          {hint}
+                        </p>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={askHint}
                         disabled={hintLoading || questionHints.length >= 3 || hintsRemaining === 0}
-                        className="px-3 py-1.5 bg-white border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] font-bold text-indigo-950 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-8 px-3 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-violet-800 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        {hintLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                        {hintLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
                         {questionHints.length === 0 ? 'Get a hint' : questionHints.length >= 3 ? 'No more hints' : 'Another hint'}
                       </button>
+                      {hintsRemaining !== null && (
+                        <span className="text-[11px] font-semibold text-black/45 tabular-nums">{hintsRemaining} left</span>
+                      )}
                     </div>
-                    {questionHints.map((hint, i) => (
-                      <p key={i} className="text-xs text-indigo-950 leading-relaxed">
-                        <span className="font-bold">Hint {i + 1}: </span>
-                        {hint}
-                      </p>
-                    ))}
-                    {hintsRemaining !== null && (
-                      <p className="text-[10px] text-indigo-900/60">{hintsRemaining} hints left for this session.</p>
-                    )}
                   </div>
                 )}
               </div>
 
-              <div className="relative z-10 px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  {answer && (
-                    <button
-                      type="button"
-                      onClick={() => setAnswer(question.instanceId, '')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-black/60 hover:text-red-600 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Clear answer
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-2.5">
+              <div className="relative z-10 px-5 sm:px-8 py-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => goTo(currentIndex - 1)}
+                  disabled={currentIndex === 0}
+                  className="h-10 px-4 text-sm font-bold text-black/70 rounded-lg hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Previous
+                </button>
+                {options.length > 0 && answer && (
                   <button
                     type="button"
-                    onClick={() => goTo(currentIndex - 1)}
-                    disabled={currentIndex === 0}
-                    className="px-3.5 py-2 bg-white border border-slate-300 text-xs font-bold rounded-lg hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => setAnswer(question.instanceId, '')}
+                    className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-black/45 hover:text-red-600 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" /> Previous
+                    <RotateCcw className="w-3.5 h-3.5" /> Clear choice
                   </button>
-                  {currentIndex < total - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => goTo(currentIndex + 1)}
-                      className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      Next <ChevronRight className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm(true)}
-                      className="px-4 py-2 bg-ur-primary-dark hover:bg-black text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" /> Review and submit
-                    </button>
-                  )}
-                </div>
+                )}
+                {currentIndex < total - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(currentIndex + 1)}
+                    className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    Next <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm(true)}
+                    className="h-10 px-5 bg-ur-accent hover:bg-ur-accent-hover text-white text-sm font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Send className="w-4 h-4" /> Finish
+                  </button>
+                )}
               </div>
             </div>
           )}
         </section>
 
-        <aside className="lg:col-span-4 space-y-4 min-w-0">
-          <nav className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4" aria-label="Question navigator">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">Questions</h3>
-              <span className="text-xs font-bold text-ur-ink tabular-nums">
-                {answeredCount}/{total} answered
-              </span>
+        <aside className="lg:col-span-4 space-y-4 min-w-0 lg:sticky lg:top-24 self-start">
+          <nav
+            className="bg-white border border-slate-200 rounded-2xl shadow-[0_1px_3px_#0000000f] p-5 space-y-4"
+            aria-label="Question navigator"
+          >
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <h3 className="text-sm font-extrabold text-ur-primary-dark">Questions</h3>
+                <span className="text-xs font-bold text-black/55 tabular-nums">
+                  <span className="text-ur-ink">{answeredCount}</span> / {total} answered
+                </span>
+              </div>
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden" aria-hidden>
+                <div
+                  className="h-full bg-ur-accent rounded-full transition-all duration-500"
+                  style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }}
+                />
+              </div>
             </div>
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, index) => {
@@ -986,44 +1017,46 @@ export default function ExamPage() {
                     onClick={() => goTo(index)}
                     aria-current={isCurrent ? 'step' : undefined}
                     aria-label={`Question ${index + 1}${isAnswered ? ', answered' : ', not answered'}${isFlagged ? ', flagged' : ''}`}
-                    className={`relative h-10 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                    className={`relative aspect-square rounded-xl text-sm font-extrabold tabular-nums transition-all cursor-pointer ${
                       isCurrent
-                        ? 'bg-ur-primary text-white border-ur-primary'
+                        ? 'bg-ur-primary-dark text-white shadow-md ring-2 ring-ur-primary ring-offset-2'
                         : isAnswered
-                          ? 'bg-ur-primary/10 text-ur-primary-dark border-ur-primary/40'
-                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-ur-accent/12 text-green-800 hover:bg-ur-accent/20'
+                          : 'bg-slate-100 text-black/60 hover:bg-slate-200'
                     }`}
                   >
                     {index + 1}
                     {isFlagged && (
-                      <Bookmark className="w-2.5 h-2.5 absolute top-0.5 right-0.5 fill-amber-500 text-amber-500" aria-hidden />
+                      <Bookmark className="w-3 h-3 absolute -top-1 -right-1 fill-amber-500 text-amber-500" aria-hidden />
                     )}
                   </button>
                 );
               })}
             </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-black/70 pt-3 border-t border-slate-200">
-              <Legend className="bg-ur-primary">Current</Legend>
-              <Legend className="bg-ur-primary/15 border border-ur-primary">Answered</Legend>
-              <Legend className="bg-slate-100 border border-slate-300">Not answered</Legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] font-semibold text-black/55 pt-3 border-t border-slate-100">
+              <Legend className="bg-ur-accent/25">Answered</Legend>
+              <Legend className="bg-slate-200">Open</Legend>
               <span className="inline-flex items-center gap-1.5">
-                <Bookmark className="w-3 h-3 fill-amber-500 text-amber-500" /> Flagged ({flaggedCount})
+                <Bookmark className="w-3 h-3 fill-amber-500 text-amber-500" /> Flagged · {flaggedCount}
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowConfirm(true)}
+              disabled={submitting}
+              className="w-full h-10 border-2 border-ur-accent text-green-800 hover:bg-ur-accent hover:text-white disabled:opacity-60 text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Send className="w-4 h-4" /> Submit exam
+            </button>
           </nav>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2 text-xs">
-            <p className="font-extrabold uppercase tracking-wider text-[11px] inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-ur-ink" /> Integrity monitoring active
-            </p>
-            <ul className="space-y-1 text-black/70 list-disc pl-4">
-              <li>Server-timed: the clock keeps running if you leave.</li>
-              <li>
-                Leaving the tab is a strike ({Math.max(0, session.maxTabSwitches - tabSwitches)} left before{' '}
-                {flagOnly ? 'the attempt is flagged' : 'auto-submit'}).
-              </li>
-              <li>Copy, paste, screenshots and focus changes are logged.</li>
-            </ul>
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-3 divide-x divide-slate-100 text-center">
+            <IntegrityItem icon={<ShieldCheck className="w-4 h-4 text-ur-accent" />} label="Monitored" />
+            <IntegrityItem
+              icon={<ShieldAlert className={`w-4 h-4 ${tabSwitches > 0 ? 'text-red-600' : 'text-ur-ink'}`} />}
+              label={`${Math.max(0, session.maxTabSwitches - tabSwitches)} strikes left`}
+            />
+            <IntegrityItem icon={<Clock className="w-4 h-4 text-ur-ink" />} label="Server timed" />
           </div>
         </aside>
       </main>
@@ -1156,7 +1189,7 @@ function Rule({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 function SaveIndicator({ state }: { state: SaveState }) {
   const map: Record<SaveState, { text: string; icon: ReactNode; cls: string }> = {
-    idle: { text: 'Autosave on', icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: 'text-white/80' },
+    idle: { text: 'Autosave', icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: 'text-white/80' },
     saving: { text: 'Saving…', icon: <Loader2 className="w-3.5 h-3.5 animate-spin" />, cls: 'text-white/90' },
     saved: { text: 'All answers saved', icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: 'text-emerald-200' },
     error: { text: 'Offline, retrying…', icon: <CloudOff className="w-3.5 h-3.5" />, cls: 'text-amber-300' },
@@ -1175,6 +1208,15 @@ function Legend({ className, children }: { className: string; children: ReactNod
     <span className="inline-flex items-center gap-1.5">
       <span className={`w-3 h-3 rounded-lg ${className}`} /> {children}
     </span>
+  );
+}
+
+function IntegrityItem({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1 px-1">
+      {icon}
+      <span className="text-[11px] font-semibold text-black/60 leading-tight">{label}</span>
+    </div>
   );
 }
 
