@@ -188,6 +188,8 @@ export default function StudentDashboard() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedExamBrief, setSelectedExamBrief] = useState<ExamLaunch | null>(null);
+  const [doneFilter, setDoneFilter] = useState<'all' | 'passed' | 'failed' | 'held'>('all');
+  const [doneModule, setDoneModule] = useState('all');
   const [modules, setModules] = useState<ModuleItem[]>([]);
   const [moduleQuery, setModuleQuery] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
@@ -1371,99 +1373,200 @@ export default function StudentDashboard() {
         )}
 
         {/* DONE EXAMS TAB */}
-        {activeTab === 'done' && (
-          <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
-            <div className="p-5 border-b border-slate-200">
-              <h2 className="text-lg font-extrabold text-black">Done Exams & Performance History</h2>
-              <p className="text-xs text-black/60">
-                Review scores, completion dates, and step by step worked answers for submitted tests.
-              </p>
-            </div>
+        {activeTab === 'done' && (() => {
+          const graded = completedExams.filter((e) => !e.withheld);
+          const passedCount = graded.filter((e) => e.passed).length;
+          const avg = graded.length ? Math.round(graded.reduce((s, e) => s + e.percentage, 0) / graded.length) : 0;
+          const best = graded.length ? Math.max(...graded.map((e) => e.percentage)) : 0;
+          const doneModules = Array.from(new Set(completedExams.map((e) => e.courseCode))).sort();
+          const rows = completedExams.filter(
+            (e) =>
+              (doneModule === 'all' || e.courseCode === doneModule) &&
+              (doneFilter === 'all' ||
+                (doneFilter === 'held' ? e.withheld : !e.withheld && (doneFilter === 'passed' ? e.passed : !e.passed)))
+          );
+          const modeChip: Record<string, string> = {
+            practice: 'bg-sky-50 text-sky-800',
+            mock: 'bg-violet-50 text-violet-800',
+            exam: 'bg-ur-primary-dark text-white',
+            past_paper: 'bg-slate-100 text-slate-700',
+          };
+          const modeName: Record<string, string> = { practice: 'Practice', mock: 'Mock', exam: 'Exam', past_paper: 'Past paper' };
+          const tabs: { id: typeof doneFilter; label: string; n: number }[] = [
+            { id: 'all', label: 'All', n: completedExams.length },
+            { id: 'passed', label: 'Passed', n: passedCount },
+            { id: 'failed', label: 'Below pass', n: graded.length - passedCount },
+            { id: 'held', label: 'Awaiting', n: completedExams.length - graded.length },
+          ];
+          return (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  { label: 'Attempts', value: String(completedExams.length), icon: FileText, tone: 'text-ur-ink' },
+                  { label: 'Passed', value: `${passedCount}/${graded.length}`, icon: CheckCircle2, tone: 'text-ur-accent' },
+                  { label: 'Average', value: `${avg}%`, icon: TrendingUp, tone: 'text-ur-ink' },
+                  { label: 'Best', value: `${best}%`, icon: Award, tone: 'text-amber-500' },
+                ].map((t) => (
+                  <div key={t.label} className="bg-white border border-ur-border rounded-2xl px-4 py-3.5 flex items-center gap-3 shadow-[0_1px_2px_#0000000a]">
+                    <t.icon className={`w-7 h-7 shrink-0 ${t.tone}`} strokeWidth={1.7} />
+                    <div>
+                      <p className="text-[11px] font-semibold text-black/50">{t.label}</p>
+                      <p className="text-xl font-extrabold tabular-nums text-ur-primary-dark leading-tight">{t.value}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-            <div className="p-5">
-              {completedExams.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-black/60">
-                        <th className="py-3 pr-4">Module</th>
-                        <th className="py-3 pr-4">Exam Title</th>
-                        <th className="py-3 pr-4">Submitted</th>
-                        <th className="py-3 pr-4">Time Used</th>
-                        <th className="py-3 pr-4">Score</th>
-                        <th className="py-3 pr-4">Result</th>
-                        <th className="py-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 text-xs">
-                      {completedExams.map((item) => (
-                        <tr key={item.id} className="hover:bg-slate-50">
-                          <td className="py-3.5 pr-4 font-bold text-ur-primary-dark">{item.courseCode}</td>
-                          <td className="py-3.5 pr-4 font-semibold text-black">{item.examTitle}</td>
-                          <td className="py-3.5 pr-4 text-black/70 whitespace-nowrap">
-                            {formatDate(item.completedAt, true)}
-                          </td>
-                          <td className="py-3.5 pr-4 text-black/70 whitespace-nowrap">
-                            {formatMinutes(item.durationUsedMinutes)}
-                          </td>
-                          <td className="py-3.5 pr-4 font-bold text-ur-ink whitespace-nowrap tabular-nums">
-                            {item.withheld ? '—' : `${item.score}/${item.totalMarks} (${item.percentage}%)`}
-                          </td>
-                          <td className="py-3.5 pr-4">
-                            {item.withheld ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-slate-200 bg-slate-50 text-[10px] font-bold uppercase rounded-lg text-slate-600">
-                                <EyeOff className="w-3 h-3" /> Awaiting result
-                              </span>
-                            ) : (
+              <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base font-extrabold text-ur-primary-dark">Results</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold" role="group" aria-label="Filter by result">
+                      {tabs
+                        .filter((t) => t.id === 'all' || t.n > 0)
+                        .map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setDoneFilter(t.id)}
+                            aria-pressed={doneFilter === t.id}
+                            className={`h-8 px-3 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                              doneFilter === t.id ? 'bg-white text-ur-primary-dark shadow-sm' : 'text-black/55 hover:text-black'
+                            }`}
+                          >
+                            {t.label}
+                            <span className="text-black/35 tabular-nums">{t.n}</span>
+                          </button>
+                        ))}
+                    </div>
+                    {doneModules.length > 1 && (
+                      <select
+                        value={doneModule}
+                        onChange={(e) => setDoneModule(e.target.value)}
+                        aria-label="Filter by module"
+                        className="h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-ur-primary-dark cursor-pointer focus:outline-none focus:border-ur-primary"
+                      >
+                        <option value="all">All modules</option>
+                        {doneModules.map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+
+                {completedExams.length === 0 ? (
+                  <div className="py-14 text-center space-y-3">
+                    <CheckCircle2 className="w-10 h-10 text-slate-300 mx-auto" strokeWidth={1.5} />
+                    <p className="text-sm font-bold text-black">No results yet</p>
+                    <button
+                      type="button"
+                      onClick={() => switchTab('modules')}
+                      className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      Start practising <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : rows.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-black/50">No results match.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {rows.map((item) => {
+                      const pct = Math.max(0, Math.min(100, item.percentage));
+                      const tone = item.withheld ? 'slate' : item.passed ? 'green' : 'red';
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            disabled={item.withheld}
+                            onClick={() => openReview(item)}
+                            className="group w-full text-left px-5 py-4 grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_minmax(0,1fr)_200px_auto] items-center gap-4 hover:bg-slate-50 disabled:hover:bg-white disabled:cursor-default cursor-pointer transition-colors"
+                          >
                             <span
-                              className={`inline-block px-2 py-0.5 border text-[10px] font-bold uppercase rounded-lg ${
-                                item.passed
-                                  ? 'bg-green-50 border-green-200 text-green-700'
-                                  : 'bg-red-50 border-red-200 text-red-700'
+                              className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 tabular-nums ${
+                                tone === 'green'
+                                  ? 'bg-green-50 text-green-700'
+                                  : tone === 'red'
+                                    ? 'bg-red-50 text-red-600'
+                                    : 'bg-slate-100 text-slate-500'
                               }`}
                             >
-                              {item.passed ? 'Passed' : 'Below pass mark'}
+                              {item.withheld ? (
+                                <EyeOff className="w-5 h-5" />
+                              ) : (
+                                <span className="text-sm font-extrabold leading-none">{Math.round(pct)}%</span>
+                              )}
                             </span>
-                            )}
-                            {item.autoSubmitted && (
-                              <span className="block pt-1 text-[10px] text-black/55">Auto-submitted at time-out</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 text-right">
-                            {!item.withheld && (
-                            <button
-                              type="button"
-                              onClick={() => openReview(item)}
-                              className="px-3 py-1.5 bg-ur-primary text-white text-[11px] font-bold rounded-lg hover:bg-ur-primary-dark cursor-pointer"
+
+                            <span className="min-w-0 space-y-1">
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-sm font-bold text-black truncate">{item.examTitle}</span>
+                                {item.mode && (
+                                  <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${modeChip[item.mode] ?? 'bg-slate-100 text-slate-700'}`}>
+                                    {modeName[item.mode] ?? item.mode}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold text-black/50">
+                                <span className="text-ur-primary-dark font-bold">{item.courseCode}</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Calendar className="w-3 h-3" /> {formatDate(item.completedAt, true)}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3" /> {formatMinutes(item.durationUsedMinutes)}
+                                </span>
+                                {item.autoSubmitted && (
+                                  <span className="inline-flex items-center gap-1 text-amber-700">
+                                    <Timer className="w-3 h-3" /> Timed out
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+
+                            <span className="hidden sm:block space-y-1.5">
+                              {item.withheld ? (
+                                <span className="text-xs font-bold text-slate-500">Awaiting result</span>
+                              ) : (
+                                <>
+                                  <span className="flex items-baseline justify-between text-xs">
+                                    <span className={`font-bold ${tone === 'green' ? 'text-green-700' : 'text-red-600'}`}>
+                                      {item.passed ? 'Passed' : 'Below pass'}
+                                    </span>
+                                    <span className="font-bold tabular-nums text-black/60">
+                                      {item.score}/{item.totalMarks}
+                                    </span>
+                                  </span>
+                                  <span className="relative block h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <span
+                                      className={`absolute inset-y-0 left-0 rounded-full ${tone === 'green' ? 'bg-green-500' : 'bg-red-500'}`}
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </span>
+                                </>
+                              )}
+                            </span>
+
+                            <span
+                              className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors ${
+                                item.withheld
+                                  ? 'text-slate-400'
+                                  : 'text-ur-ink group-hover:bg-ur-primary group-hover:text-white'
+                              }`}
                             >
-                              View Answers
-                            </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="py-14 text-center space-y-2.5">
-                  <CheckCircle2 className="w-9 h-9 text-slate-300 mx-auto" />
-                  <p className="text-sm font-bold text-black">You Have Not Completed Any Exams Yet</p>
-                  <p className="text-xs text-black/60 max-w-md mx-auto">
-                    Once you complete and submit a practice exam, your official score transcript and detailed solution explanations will be stored here.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => switchTab('remaining')}
-                    className="mt-2 px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Go to Past Paper Exams
-                  </button>
-                </div>
-              )}
+                              {item.withheld ? <Lock className="w-3.5 h-3.5" /> : <>Review <ArrowRight className="w-3.5 h-3.5" /></>}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* CERTIFICATES TAB */}
         {activeTab === 'certificates' && (
