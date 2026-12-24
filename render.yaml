@@ -1,27 +1,42 @@
 services:
-  # One service: Express serves the API under /api and the built React app
-  # (frontend/dist) for every other path, so no CORS or SPA rewrites are needed.
+  # One service hosts both parts: Express serves the API under /api and the
+  # built React app (frontend/dist) for every other path, so the frontend and
+  # backend share one URL (no CORS setup, no SPA rewrite rules).
   - type: web
-    name: ur-exam-platform
-    env: node
+    name: isuzuma
+    runtime: node
+    plan: free
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
+      # unpdf (PDF reading in the paper editor) needs Node 22+.
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
+      # MongoDB Atlas connection string (Render has no MongoDB of its own).
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CREDENTIAL_SECRET
         generateValue: true
+      # Public address of this service, e.g. https://isuzuma.onrender.com
+      # (used in certificate links and emails).
+      - key: APP_URL
+        sync: false
+      # AI (Groq or any OpenAI-compatible provider). Optional: without it the
+      # built-in parser and keyword marking are used.
       - key: AI_BASE_URL
         sync: false
       - key: AI_API_KEY
         sync: false
       - key: AI_MODEL
         sync: false
+      # SMTP for staff sign-in codes. Optional: without it codes appear in the
+      # Render logs only, so set it before real staff use the site.
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT
