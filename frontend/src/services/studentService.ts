@@ -150,6 +150,7 @@ export interface CertificateEligibility {
   /** Evidence printed on the certificate: frozen at issue time once issued. */
   metrics: CertificateMetrics;
   verificationCode?: string;
+  signature?: string;
   issuedAt?: string;
   expiresAt?: string;
   academicYear?: string;
@@ -220,7 +221,7 @@ interface BackendEligibility {
   alreadyIssued?: boolean;
   checks?: EligibilityCheck[];
   metrics?: Partial<CertificateMetrics>;
-  credential?: { code?: string; issuedAt?: string; expiresAt?: string; evidence?: Partial<CertificateMetrics> } | null;
+  credential?: { code?: string; signature?: string; issuedAt?: string; expiresAt?: string; evidence?: Partial<CertificateMetrics> } | null;
 }
 
 function readinessLevel(attempts: number, average: number): string {
@@ -338,6 +339,7 @@ export const studentService = {
       averageScore: data.metrics?.averagePercentage ?? 0,
       requiredScore: typeof averageTarget === 'number' ? averageTarget : 70,
       verificationCode: data.credential?.code,
+      signature: data.credential?.signature,
       issuedAt: data.credential?.issuedAt,
       academicYear: data.academicYear,
       alreadyIssued: Boolean(data.alreadyIssued),

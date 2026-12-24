@@ -1712,6 +1712,7 @@ export default function StudentDashboard() {
                     }
                   }
                   code={certificate?.verificationCode}
+                  signature={certificate?.signature}
                   issuedAt={certificate?.issuedAt}
                   expiresAt={certificate?.expiresAt}
                   issued={Boolean(certificate?.alreadyIssued)}
