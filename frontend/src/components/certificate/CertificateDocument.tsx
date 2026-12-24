@@ -89,14 +89,14 @@ function Seal({ issued, schoolName, shortName, logo, platformName }: { issued: b
 function SignatureLine({ top, label, sub }: { top: string; label: string; sub?: string }) {
   return (
     <div className="min-w-0">
-      <p className="h-[2.2cqw] flex items-end text-[1.5cqw] leading-none truncate" style={{ fontFamily: SERIF, color: NAVY, fontStyle: 'italic' }}>
+      <p className="h-[2.4cqw] flex items-end text-[1.55cqw] leading-none truncate" style={{ fontFamily: SERIF, color: NAVY, fontStyle: 'italic' }}>
         {top || '\u00a0'}
       </p>
-      <div className="mt-[0.35cqw] h-px w-full" style={{ background: `${NAVY}66` }} />
-      <p className="mt-[0.45cqw] uppercase tracking-[0.14em] font-bold text-[0.72cqw]" style={{ color: NAVY }}>
+      <div className="mt-[0.4cqw] h-[0.1cqw] w-full" style={{ background: `${NAVY}80` }} />
+      <p className="mt-[0.5cqw] uppercase tracking-[0.14em] font-bold text-[0.85cqw]" style={{ color: NAVY }}>
         {label}
       </p>
-      {sub && <p className="text-[0.72cqw] text-black/50 truncate">{sub}</p>}
+      <p className="mt-[0.1cqw] h-[1.2cqw] text-[0.85cqw] text-black/55 truncate">{sub || '\u00a0'}</p>
     </div>
   );
 }
@@ -123,6 +123,16 @@ export default function CertificateDocument({
   const verifyUrl = code ? `${window.location.origin}/verify/${code}` : '';
   const print = fingerprint(signature);
   const microtext = `${schoolName.toUpperCase()} \u00b7 ${code || 'SPECIMEN'} \u00b7 ${platformName.toUpperCase()} \u00b7 `.repeat(12);
+  const details = [
+    { label: labels.studentId, value: registrationNumber || '—' },
+    { label: labels.group, value: program || '—' },
+    { label: labels.level, value: yearOfStudy ? `${labels.level} ${yearOfStudy}` : '—' },
+    { label: labels.division, value: college || '—' },
+    { label: 'Institution', value: schoolName },
+    { label: 'Academic year', value: academicYear || '—' },
+    { label: 'Issued', value: issued && issuedAt ? longDate(issuedAt) : 'On approval' },
+    { label: 'Valid until', value: issued && expiresAt ? longDate(expiresAt) : '—' },
+  ];
   const evidence = [
     { label: 'Graded sessions', value: String(metrics.gradedAttempts) },
     { label: 'Average score', value: `${metrics.averagePercentage}%` },
@@ -172,97 +182,125 @@ export default function CertificateDocument({
         </aside>
 
         {/* ---------- Right: the award ---------- */}
-        <section className="relative flex-1 min-w-0 h-full flex flex-col px-[5cqw] pt-[4.2cqw] pb-[2.4cqw]">
+        <section className="relative flex-1 min-w-0 h-full flex flex-col px-[4.6cqw] pt-[3.6cqw] pb-[1.6cqw]">
           {institution?.logo && (
             <img
               src={institution.logo}
               alt=""
               aria-hidden="true"
-              className="absolute right-[6cqw] top-1/2 -translate-y-1/2 w-[30cqw] opacity-[0.035] pointer-events-none"
+              className="absolute right-[5cqw] top-[42%] -translate-y-1/2 w-[26cqw] opacity-[0.035] pointer-events-none"
             />
           )}
           {!issued && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20" aria-hidden="true">
-              <span className="-rotate-[18deg] border-[0.3cqw] border-slate-400/40 text-slate-400/40 font-extrabold tracking-[0.4em] px-[3cqw] py-[0.6cqw] text-[6cqw]">
+              <span className="-rotate-[18deg] border-[0.3cqw] border-slate-400/35 text-slate-400/35 font-extrabold tracking-[0.4em] px-[3cqw] py-[0.6cqw] text-[6cqw]">
                 SPECIMEN
               </span>
             </div>
           )}
 
+          {/* Title + number */}
           <div className="relative flex items-start justify-between gap-[2cqw]">
             <div>
-              <p className="uppercase tracking-[0.45em] font-bold text-[1cqw]" style={{ color: GOLD }}>
-                Certificate
+              <p className="uppercase tracking-[0.45em] font-bold text-[1.05cqw]" style={{ color: GOLD }}>
+                Certificate of
               </p>
-              <h2 className="mt-[0.5cqw] font-semibold leading-[0.95] text-[4.4cqw]" style={{ fontFamily: SERIF, color: NAVY }}>
+              <h2 className="mt-[0.4cqw] font-semibold leading-[0.95] text-[4.2cqw]" style={{ fontFamily: SERIF, color: NAVY }}>
                 Exam Readiness
               </h2>
-              <p className="mt-[0.6cqw] uppercase tracking-[0.28em] font-semibold text-[0.8cqw] text-black/45">
-                Digital examination programme
-              </p>
             </div>
-            <div className="text-right shrink-0">
-              <p className="uppercase tracking-[0.18em] font-bold text-[0.7cqw] text-black/40">Certificate no.</p>
-              <p className="font-bold tabular-nums tracking-wider text-[1.05cqw]" style={{ color: NAVY }}>
-                {code || '— — — —'}
+            <div className="text-right shrink-0 pt-[0.3cqw]">
+              <p className="uppercase tracking-[0.18em] font-bold text-[0.8cqw] text-black/45">Certificate no.</p>
+              <p className="mt-[0.2cqw] font-bold tabular-nums tracking-wider text-[1.2cqw]" style={{ color: NAVY }}>
+                {code || 'Assigned on issue'}
               </p>
             </div>
           </div>
 
-          <p className="relative mt-[2.6cqw] italic text-[1.45cqw] text-black/55" style={{ fontFamily: SERIF }}>
+          {/* Recipient */}
+          <p className="relative mt-[2cqw] italic text-[1.5cqw] text-black/55" style={{ fontFamily: SERIF }}>
             This certifies that
           </p>
-          <p className="relative mt-[0.3cqw] font-bold leading-[1.05] text-[4.4cqw] truncate" style={{ fontFamily: SERIF, color: INK }}>
+          <p className="relative mt-[0.2cqw] font-bold leading-[1.05] text-[4.1cqw] truncate" style={{ fontFamily: SERIF, color: INK }}>
             {fullName}
           </p>
-          <div className="relative mt-[0.6cqw] h-[0.2cqw] w-[14cqw]" style={{ background: `linear-gradient(90deg, ${GOLD}, transparent)` }} aria-hidden="true" />
-          <p className="relative mt-[0.8cqw] font-semibold tabular-nums text-[1.05cqw]" style={{ color: NAVY_2 }}>
-            {labels.studentId} {registrationNumber || '—'}
-            {program ? ` \u00b7 ${program}` : ''}
-            {yearOfStudy ? ` \u00b7 ${labels.level} ${yearOfStudy}` : ''}
-          </p>
-          <p className="relative mt-[1.3cqw] max-w-[50cqw] leading-relaxed text-[1.2cqw] text-black/70" style={{ fontFamily: SERIF }}>
+          <div className="relative mt-[0.5cqw] h-[0.2cqw] w-[16cqw]" style={{ background: `linear-gradient(90deg, ${GOLD}, transparent)` }} aria-hidden="true" />
+          <p className="relative mt-[1cqw] max-w-[56cqw] leading-[1.55] text-[1.3cqw] text-black/75" style={{ fontFamily: SERIF }}>
             has completed the module practice, mock and final-simulation assessments under timed,
             server-controlled and integrity-monitored conditions, meeting every readiness criterion set by {shortName}.
           </p>
 
-          <dl className="relative mt-[1.8cqw] grid grid-cols-4 max-w-[52cqw]">
-            {evidence.map((item, index) => (
-              <div key={item.label} className={`py-[0.2cqw] ${index ? 'pl-[1.6cqw] border-l' : ''}`} style={{ borderColor: `${GOLD}66` }}>
-                <dd className="font-extrabold tabular-nums text-[1.65cqw] leading-tight" style={{ color: NAVY }}>
+          {/* Student record */}
+          <dl
+            className="relative mt-[1.8cqw] grid grid-cols-4 rounded-[0.5cqw] overflow-hidden"
+            style={{ boxShadow: `inset 0 0 0 0.1cqw ${GOLD}55`, background: '#FBF8F1' }}
+          >
+            {details.map((item, index) => (
+              <div
+                key={item.label}
+                className="px-[1.3cqw] py-[0.85cqw] min-w-0"
+                style={{
+                  borderLeft: index % 4 ? `0.1cqw solid ${GOLD}33` : undefined,
+                  borderTop: index >= 4 ? `0.1cqw solid ${GOLD}33` : undefined,
+                }}
+              >
+                <dt className="uppercase tracking-[0.12em] font-bold text-[0.78cqw] text-black/45 truncate">{item.label}</dt>
+                <dd className="mt-[0.2cqw] font-bold text-[1.1cqw] leading-snug truncate tabular-nums" style={{ color: NAVY }}>
                   {item.value}
                 </dd>
-                <dt className="uppercase tracking-wider font-semibold text-[0.68cqw] text-black/45">{item.label}</dt>
               </div>
             ))}
           </dl>
 
-          {/* Signatures + verification */}
-          <div className="relative mt-auto grid grid-cols-[1fr_1fr_auto] items-end gap-[3cqw]">
+          {/* Performance */}
+          <div className="relative mt-[1.4cqw] flex items-center gap-[1.6cqw]">
+            <p className="uppercase tracking-[0.16em] font-bold text-[0.8cqw] shrink-0" style={{ color: GOLD }}>
+              Performance record
+            </p>
+            <span className="h-px flex-1" style={{ background: `${GOLD}55` }} aria-hidden="true" />
+          </div>
+          <dl className="relative mt-[0.7cqw] grid grid-cols-4">
+            {evidence.map((item, index) => (
+              <div key={item.label} className={index ? 'pl-[1.4cqw] border-l' : ''} style={{ borderColor: `${GOLD}55` }}>
+                <dd className="font-extrabold tabular-nums text-[1.75cqw] leading-tight" style={{ color: NAVY }}>
+                  {item.value}
+                </dd>
+                <dt className="uppercase tracking-wider font-semibold text-[0.78cqw] text-black/50">{item.label}</dt>
+              </div>
+            ))}
+          </dl>
+
+          {/* Footer: signatures + verification */}
+          <footer
+            className="relative mt-auto pt-[1.4cqw] grid grid-cols-[1fr_1fr_auto] items-end gap-[2.6cqw] border-t"
+            style={{ borderColor: `${NAVY}1f` }}
+          >
+            <SignatureLine
+              top={issued ? `${shortName} Examinations Office` : ''}
+              label="Head of Examinations"
+              sub={schoolName}
+            />
             <SignatureLine
               top={issued ? longDate(issuedAt) : ''}
               label="Date of issue"
-              sub={issued && expiresAt ? `Valid until ${longDate(expiresAt)}` : undefined}
+              sub={issued && expiresAt ? `Valid until ${longDate(expiresAt)}` : `Issued by ${shortName}`}
             />
-            <SignatureLine top={issued ? `${shortName} Examinations` : ''} label="Examinations office" sub={schoolName} />
 
-            <div className="flex items-end gap-[1.1cqw]">
-              <div className="text-right space-y-[0.25cqw]">
-                <p className="uppercase tracking-[0.16em] font-bold text-[0.68cqw]" style={{ color: NAVY }}>
-                  {issued ? 'Scan to verify' : 'Verification'}
+            <div className="flex items-end gap-[1.2cqw]">
+              <div className="text-right">
+                <p className="uppercase tracking-[0.16em] font-bold text-[0.85cqw]" style={{ color: NAVY }}>
+                  Scan to verify
                 </p>
-                <p className="text-[0.72cqw] text-black/55 leading-snug max-w-[13cqw] break-all">
-                  {verifyUrl ? verifyUrl.replace(/^https?:\/\//, '') : 'QR code and link added on issue'}
+                <p className="mt-[0.25cqw] text-[0.85cqw] text-black/60 leading-snug max-w-[15cqw] break-all">
+                  {verifyUrl ? verifyUrl.replace(/^https?:\/\//, '') : `${window.location.host}/verify`}
                 </p>
-                {print && (
-                  <p className="text-[0.66cqw] text-black/45 tabular-nums font-mono leading-snug">
-                    HMAC-SHA256 · {print}
-                  </p>
-                )}
+                <p className="mt-[0.25cqw] text-[0.78cqw] text-black/50 font-mono tabular-nums leading-snug">
+                  {print ? `HMAC-SHA256 ${print}` : 'Digitally signed on issue'}
+                </p>
               </div>
               <div
-                className="w-[8.2cqw] h-[8.2cqw] p-[0.45cqw] bg-white rounded-[0.4cqw] shrink-0"
-                style={{ boxShadow: `0 0 0 0.12cqw ${NAVY}33` }}
+                className="w-[8.6cqw] h-[8.6cqw] p-[0.5cqw] bg-white rounded-[0.4cqw] shrink-0"
+                style={{ boxShadow: `0 0 0 0.12cqw ${NAVY}40` }}
               >
                 {verifyUrl && issued ? (
                   <QRCodeSVG
@@ -276,20 +314,22 @@ export default function CertificateDocument({
                   />
                 ) : (
                   <div
-                    className="w-full h-full rounded-[0.2cqw] flex items-center justify-center text-center text-[0.65cqw] font-bold uppercase tracking-wider text-slate-400"
+                    className="w-full h-full rounded-[0.2cqw] flex items-center justify-center text-center text-[0.8cqw] font-bold uppercase tracking-wider text-slate-400 leading-tight"
                     style={{ background: 'repeating-linear-gradient(45deg, #F1F5F9 0 0.4cqw, #fff 0.4cqw 0.8cqw)' }}
                   >
-                    QR
+                    QR on
+                    <br />
+                    issue
                   </div>
                 )}
               </div>
             </div>
-          </div>
+          </footer>
 
           {/* Microtext security line */}
           <p
-            className="relative mt-[1.4cqw] whitespace-nowrap overflow-hidden text-[0.42cqw] tracking-[0.1em] font-semibold leading-none select-none"
-            style={{ color: `${GOLD}` }}
+            className="relative mt-[1cqw] whitespace-nowrap overflow-hidden text-[0.5cqw] tracking-[0.12em] font-semibold leading-none select-none"
+            style={{ color: GOLD }}
             aria-hidden="true"
           >
             {microtext}
