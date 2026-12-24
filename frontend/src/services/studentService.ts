@@ -155,7 +155,46 @@ export interface CertificateEligibility {
   expiresAt?: string;
   academicYear?: string;
   alreadyIssued?: boolean;
+  /** This year's certificate exists but the school revoked it. */
+  revoked?: boolean;
+  revokedAt?: string | null;
+  revokedReason?: string;
+  /** Snapshot printed on the issued certificate (or the school's current one for a preview). */
+  signatory?: CertificateSignatory | null;
+  recipient?: CertificateRecipient | null;
   checks: EligibilityCheck[];
+}
+
+export interface CertificateSignatory {
+  name: string;
+  title: string;
+  signatureImage?: string;
+}
+
+export interface CertificateRecipient {
+  fullName: string;
+  registrationNumber: string;
+  program?: string;
+  yearOfStudy?: number | null;
+  college?: string;
+}
+
+export type CredentialStatus = 'issued' | 'revoked';
+
+export interface StudentCredential {
+  id: string;
+  code: string;
+  title: string;
+  academicYear: string;
+  status: CredentialStatus;
+  issuedAt: string;
+  expiresAt?: string;
+  revokedAt?: string | null;
+  revokedReason?: string;
+  evidence: CertificateMetrics;
+  recipient?: CertificateRecipient | null;
+  signatory?: CertificateSignatory | null;
+  signature?: string;
 }
 
 export interface ReviewQuestion {
@@ -221,7 +260,18 @@ interface BackendEligibility {
   alreadyIssued?: boolean;
   checks?: EligibilityCheck[];
   metrics?: Partial<CertificateMetrics>;
-  credential?: { code?: string; signature?: string; issuedAt?: string; expiresAt?: string; evidence?: Partial<CertificateMetrics> } | null;
+  revoked?: boolean;
+  signatory?: CertificateSignatory | null;
+  credential?: {
+    code?: string;
+    signature?: string;
+    issuedAt?: string;
+    expiresAt?: string;
+    revokedAt?: string | null;
+    revokedReason?: string;
+    evidence?: Partial<CertificateMetrics>;
+    recipient?: CertificateRecipient | null;
+  } | null;
 }
 
 function readinessLevel(attempts: number, average: number): string {
@@ -343,8 +393,19 @@ export const studentService = {
       issuedAt: data.credential?.issuedAt,
       academicYear: data.academicYear,
       alreadyIssued: Boolean(data.alreadyIssued),
+      revoked: Boolean(data.revoked),
+      revokedAt: data.credential?.revokedAt ?? null,
+      revokedReason: data.credential?.revokedReason || '',
+      signatory: data.signatory?.name || data.signatory?.title ? data.signatory : null,
+      recipient: data.credential?.recipient?.fullName ? data.credential.recipient : null,
       checks,
     };
+  },
+
+  // GET /credentials/mine: every certificate this student holds, revoked included.
+  async getMyCredentials(): Promise<StudentCredential[]> {
+    const response = await apiClient.get('/credentials/mine');
+    return (response.data?.credentials || []) as StudentCredential[];
   },
 
   // POST /credentials/issue: mints the signed annual credential once eligible.

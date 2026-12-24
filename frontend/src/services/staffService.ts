@@ -639,6 +639,53 @@ async function setExtraTime(registrationNumber: string, extraTimePercent: number
   });
 }
 
+// ------------------------------------------------------------------
+// Certificates: register, revocation, signatory
+// ------------------------------------------------------------------
+export interface IssuedCertificate {
+  code: string;
+  title: string;
+  academicYear: string;
+  status: 'issued' | 'revoked';
+  issuedAt: string;
+  expiresAt?: string;
+  revokedAt?: string | null;
+  revokedReason?: string;
+  revokedBy?: string;
+  holder: string;
+  registrationNumber: string;
+  program: string;
+}
+
+export interface CertificateSettings {
+  signatoryName: string;
+  signatoryTitle: string;
+  signatureImage: string;
+}
+
+async function getCertificates(params: { q?: string; status?: 'issued' | 'revoked' | '' } = {}): Promise<{
+  credentials: IssuedCertificate[];
+  totals: { issued: number; revoked: number };
+  canEdit: boolean;
+}> {
+  const query = new URLSearchParams();
+  if (params.q) query.set('q', params.q);
+  if (params.status) query.set('status', params.status);
+  return staffRequest({ method: 'GET', url: `/staff/credentials${query.toString() ? `?${query}` : ''}` });
+}
+
+async function setCertificateStatus(code: string, action: 'revoke' | 'reinstate', reason?: string): Promise<{ message: string }> {
+  return staffRequest({ method: 'POST', url: `/staff/credentials/${encodeURIComponent(code)}/${action}`, data: { reason } });
+}
+
+async function getCertificateSettings(): Promise<{ settings: CertificateSettings; canEdit: boolean }> {
+  return staffRequest({ method: 'GET', url: '/staff/certificate-settings' });
+}
+
+async function saveCertificateSettings(settings: CertificateSettings): Promise<{ settings: CertificateSettings; message: string }> {
+  return staffRequest({ method: 'PUT', url: '/staff/certificate-settings', data: settings });
+}
+
 async function getQuestions(
   moduleId: string,
   status: 'active' | 'archived' | 'all' = 'active'
@@ -746,6 +793,10 @@ export const staffService = {
   getMarkingAttempt,
   saveMarks,
   setExtraTime,
+  getCertificates,
+  setCertificateStatus,
+  getCertificateSettings,
+  saveCertificateSettings,
   getQuestions,
   importQuestions,
   updateQuestion,

@@ -12,8 +12,10 @@ import {
   Users,
   ClipboardCheck,
   Settings2,
+  Wrench,
+  type LucideIcon,
 } from 'lucide-react';
-import { Badge, Card, EmptyState, Notice, Spinner, StatTile, inputClass, primaryButton } from '@/components/staff/ui';
+import { Badge, EmptyState, Notice, Spinner, StatTile, inputClass, primaryButton } from '@/components/staff/ui';
 import { formatDateTime } from '@/components/staff/format';
 import { PlatformLogo, SchoolLogo } from '@/components/brand/Brand';
 import RegisterSchoolModal from '@/components/platform/RegisterSchoolModal';
@@ -21,10 +23,34 @@ import ManageSchoolModal from '@/components/platform/ManageSchoolModal';
 import { useBrand } from '@/hooks/useBrand';
 import { staffErrorMessage, staffService } from '@/services/staffService';
 import { platformAdminService, type ManagedSchool, type PlatformTotals } from '@/services/platformAdminService';
-import { schoolTypeName } from '@/services/platformService';
+import { schoolTypeName, type SchoolType } from '@/services/platformService';
 
-type TypeFilter = 'all' | 'university' | 'secondary';
+type TypeFilter = 'all' | SchoolType;
 type StatusFilter = 'all' | 'active' | 'suspended';
+
+const TYPE_TABS: Array<{ id: TypeFilter; label: string; icon?: LucideIcon }> = [
+  { id: 'all', label: 'All' },
+  { id: 'university', label: 'Universities', icon: GraduationCap },
+  { id: 'tvet', label: 'TVET / Polytechnics', icon: Wrench },
+  { id: 'secondary', label: 'Secondary schools', icon: School },
+];
+const TYPE_ICON: Record<SchoolType, LucideIcon> = { university: GraduationCap, tvet: Wrench, secondary: School };
+const TYPE_TONE: Record<SchoolType, string> = {
+  university: 'bg-violet-50 text-violet-700',
+  tvet: 'bg-orange-50 text-orange-700',
+  secondary: 'bg-emerald-50 text-emerald-700',
+};
+const OWNERSHIP_LABEL: Record<string, string> = { public: 'Public', private: 'Private', 'government-aided': 'Government-aided' };
+
+/** "Year 1–4 · 2 semesters" or "Senior 4–6 · 3 terms". */
+function levelSummary(school: ManagedSchool) {
+  const levels = [...(school.levels || [])].sort((a, b) => a - b);
+  const label = school.labels?.level || 'Year';
+  const range = levels.length ? `${label} ${levels[0]}${levels.length > 1 ? `–${levels[levels.length - 1]}` : ''}` : label;
+  const period = (school.labels?.period || (school.type === 'secondary' ? 'Term' : 'Semester')).toLowerCase();
+  const count = school.periodsPerYear || (school.type === 'secondary' ? 3 : 2);
+  return `${range} · ${count} ${period}${count === 1 ? '' : 's'}`;
+}
 
 // Platform operator console: every partner school at a glance, registration of
 // new schools with their first administrator, branding, wording and status.
@@ -68,7 +94,7 @@ function PlatformConsole() {
       (school) =>
         (typeFilter === 'all' || school.type === typeFilter) &&
         (statusFilter === 'all' || school.status === statusFilter) &&
-        (!q || [school.name, school.shortName, school.code, school.city || ''].some((field) => field.toLowerCase().includes(q)))
+        (!q || [school.name, school.shortName, school.code, school.city || '', school.district || ''].some((field) => field.toLowerCase().includes(q)))
     );
   }, [schools, query, typeFilter, statusFilter]);
 
@@ -121,7 +147,7 @@ function PlatformConsole() {
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ur-ink">{brand.name} · Platform Console</p>
             <h1 className="text-xl font-extrabold text-slate-900 leading-tight mt-0.5">Partner schools</h1>
             <p className="text-xs text-slate-500 mt-1">
-              Register universities and secondary schools, set their branding and wording, and suspend or reactivate access.
+              Register universities, TVET colleges and secondary schools, each with its own structure, and suspend or reactivate access.
               Each school’s data stays separate; you see counts, never learners’ answers.
             </p>
           </div>
@@ -142,46 +168,66 @@ function PlatformConsole() {
         )}
 
         {totals && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3">
-            <StatTile icon={Building2} label="Schools" value={totals.schools} sub={`${totals.active} active · ${totals.suspended} suspended`} />
-            <StatTile icon={GraduationCap} label="Universities" value={totals.universities} tone="text-violet-700 bg-violet-100" />
-            <StatTile icon={School} label="Secondary schools" value={totals.secondary} tone="text-emerald-700 bg-emerald-100" />
-            <StatTile icon={Users} label="Learners" value={totals.students.toLocaleString()} sub={`${totals.staff} staff`} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <StatTile icon={Building2} label="Partner schools" value={totals.schools} sub={`${totals.active} active · ${totals.suspended} suspended`} />
+            <StatTile icon={Users} label="Learners" value={totals.students.toLocaleString()} sub={`${totals.staff} staff`} tone="text-violet-700 bg-violet-100" />
             <StatTile icon={ClipboardCheck} label="Graded attempts" value={totals.gradedAttempts.toLocaleString()} tone="text-sky-700 bg-sky-100" />
-            <StatTile icon={Award} label="Certificates" value={totals.certificates.toLocaleString()} tone="text-amber-700 bg-amber-100" />
+            <StatTile icon={Award} label="Certificates issued" value={totals.certificates.toLocaleString()} tone="text-amber-700 bg-amber-100" />
           </div>
         )}
 
-        <Card
-          title="All schools"
-          subtitle={schools ? `${visible.length} of ${schools.length} shown` : undefined}
-          icon={Building2}
-          bodyClassName="p-0"
-          actions={
-            <div className="flex flex-wrap gap-2">
+        <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden" aria-labelledby="schools-heading">
+          <div className="px-4 sm:px-5 pt-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="schools-heading" className="text-sm font-extrabold text-slate-900">All schools</h2>
+              {schools && <p className="text-[11px] text-slate-500">{visible.length} of {schools.length} shown</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                 <input
+                  type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search name, code or city"
+                  placeholder="Search name, code or district"
                   aria-label="Search schools"
-                  className={`${inputClass} pl-8 w-56 py-1.5 text-xs`}
+                  className={`${inputClass} pl-8 w-60 py-1.5 text-xs`}
                 />
               </div>
-              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TypeFilter)} aria-label="Filter by type" className={`${inputClass} w-auto py-1.5 text-xs`}>
-                <option value="all">All types</option>
-                <option value="university">Universities</option>
-                <option value="secondary">Secondary schools</option>
-              </select>
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} aria-label="Filter by status" className={`${inputClass} w-auto py-1.5 text-xs`}>
                 <option value="all">Any status</option>
                 <option value="active">Active</option>
                 <option value="suspended">Suspended</option>
               </select>
             </div>
-          }
-        >
+          </div>
+
+          {/* Type tabs with counts */}
+          <div role="tablist" aria-label="School type" className="mt-3 px-4 sm:px-5 flex gap-1 overflow-x-auto border-b border-slate-200">
+            {TYPE_TABS.map((tab) => {
+              const count = tab.id === 'all' ? schools?.length ?? 0 : (schools || []).filter((s) => s.type === tab.id).length;
+              const active = typeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTypeFilter(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 -mb-px cursor-pointer ${
+                    active ? 'border-ur-primary-dark text-ur-primary-dark' : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
+                  {tab.label}
+                  <span className={`min-w-5 h-5 px-1.5 rounded-full text-[10px] grid place-items-center tabular-nums ${active ? 'bg-ur-primary-dark text-white' : 'bg-slate-100 text-slate-600'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {!schools && !error && <Spinner label="Loading schools…" />}
           {schools && visible.length === 0 && (
             <EmptyState
@@ -195,7 +241,7 @@ function PlatformConsole() {
                 )
               }
             >
-              {schools.length ? 'Clear the search or change the filters.' : 'Register a university or secondary school to get started.'}
+              {schools.length ? 'Clear the search or change the filters.' : 'Register a university, TVET college or secondary school to get started.'}
             </EmptyState>
           )}
           {visible.length > 0 && (
@@ -203,60 +249,76 @@ function PlatformConsole() {
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-2.5">School</th>
+                    <th className="px-4 sm:px-5 py-2.5">School</th>
+                    <th className="px-4 py-2.5">Type</th>
                     <th className="px-4 py-2.5">Status</th>
                     <th className="px-4 py-2.5 text-right">Learners</th>
                     <th className="px-4 py-2.5 text-right">Staff</th>
                     <th className="px-4 py-2.5 text-right">Modules</th>
                     <th className="px-4 py-2.5 text-right">Attempts</th>
                     <th className="px-4 py-2.5">Last activity</th>
-                    <th className="px-4 py-2.5"><span className="sr-only">Actions</span></th>
+                    <th className="px-4 sm:px-5 py-2.5"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visible.map((school) => (
-                    <tr key={school.id} className={`hover:bg-slate-50/70 ${school.status === 'suspended' ? 'opacity-70' : ''}`}>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3 min-w-[16rem]">
-                          <SchoolLogo institution={school} className="h-9 w-9" />
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 truncate">{school.name}</p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              <span className="font-mono font-semibold text-slate-600">{school.code}</span> · {schoolTypeName(school.type)}
-                              {school.city ? ` · ${school.city}` : ''}
-                            </p>
+                  {visible.map((school) => {
+                    const TypeIcon = TYPE_ICON[school.type] || GraduationCap;
+                    const incomplete = !school.ownership || !school.phone || !school.contactEmail || !school.district;
+                    return (
+                      <tr key={school.id} className={`hover:bg-slate-50/70 ${school.status === 'suspended' ? 'opacity-70' : ''}`}>
+                        <td className="px-4 sm:px-5 py-3">
+                          <div className="flex items-center gap-3 min-w-[16rem]">
+                            <SchoolLogo institution={school} className="h-9 w-9" />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">{school.name}</p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                <span className="font-mono font-semibold text-slate-600">{school.code}</span>
+                                {[school.district || school.city, school.ownership && OWNERSHIP_LABEL[school.ownership]].filter(Boolean).map((part) => ` · ${part}`)}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {school.status === 'active' ? <Badge tone="green">Active</Badge> : <Badge tone="red">Suspended</Badge>}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-semibold">{school.counts.students}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">
-                        {school.counts.admins + school.counts.lecturers}
-                        {school.counts.admins === 0 && <span className="block text-[10px] font-semibold text-amber-700">no admin</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{school.counts.modules}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{school.counts.gradedAttempts}</td>
-                      <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                        {school.counts.lastActivityAt ? formatDateTime(school.counts.lastActivityAt) : 'No attempts yet'}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedId(school.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 cursor-pointer"
-                        >
-                          <Settings2 className="w-3.5 h-3.5" /> Manage
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-bold ${TYPE_TONE[school.type] || TYPE_TONE.university}`}>
+                            <TypeIcon className="w-3 h-3" /> {schoolTypeName(school.type)}
+                          </span>
+                          <p className="mt-0.5 text-[10px] text-slate-500">
+                            {levelSummary(school)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col items-start gap-1">
+                            {school.status === 'active' ? <Badge tone="green">Active</Badge> : <Badge tone="red">Suspended</Badge>}
+                            {incomplete && <span className="text-[10px] font-semibold text-amber-700">Profile incomplete</span>}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums font-semibold">{school.counts.students}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {school.counts.admins + school.counts.lecturers}
+                          {school.counts.admins === 0 && <span className="block text-[10px] font-semibold text-amber-700">no admin</span>}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">{school.counts.modules}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{school.counts.gradedAttempts}</td>
+                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                          {school.counts.lastActivityAt ? formatDateTime(school.counts.lastActivityAt) : 'No attempts yet'}
+                        </td>
+                        <td className="px-4 sm:px-5 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedId(school.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 cursor-pointer"
+                          >
+                            <Settings2 className="w-3.5 h-3.5" /> Manage
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </Card>
+        </section>
       </main>
 
       <RegisterSchoolModal

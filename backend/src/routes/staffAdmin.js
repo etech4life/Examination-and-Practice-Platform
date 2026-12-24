@@ -14,6 +14,11 @@ import { convertPaper, textFromFile } from '../services/questionImport.js';
 import { llmEnabled } from '../services/aiService.js';
 import { applyReleaseRules, recomputeTotals } from '../services/sessionService.js';
 import { sessionSecondsUsed } from '../utils/sessionTime.js';
+import { Credential } from '../models/Credential.js';
+import { Institution } from '../models/Institution.js';
+import { setCredentialStatus } from '../services/credentialService.js';
+import { invalidateInstitutions } from '../services/institutionService.js';
+import { assertImageDataUrl } from '../utils/images.js';
 
 // Staff management API: assessments, question bank, exam rules and account
 // actions. Lecturers manage the modules of their own programme; admins manage
@@ -1033,6 +1038,97 @@ router.put(
       message: percent
         ? `${student.fullName} now gets ${percent}% extra time on new attempts.`
         : `Extra time removed for ${student.fullName}.`,
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Certificates: register, revocation and signatory
+// ---------------------------------------------------------------------------
+router.get(
+  '/credentials',
+  asyncHandler(async (req, res) => {
+    const filter = { institution: req.student.institution };
+    if (['issued', 'revoked'].includes(req.query.status)) filter.status = req.query.status;
+    const q = String(req.query.q || '').trim();
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ code: rx }, { 'recipient.fullName': rx }, { 'recipient.registrationNumber': rx }];
+    }
+    const docs = await Credential.find(filter)
+      .sort({ issuedAt: -1 })
+      .limit(500)
+      .populate('student', 'fullName registrationNumber program')
+      .populate('revokedBy', 'fullName')
+      .lean();
+    const [issued, revoked] = await Promise.all([
+      Credential.countDocuments({ institution: req.student.institution, status: 'issued' }),
+      Credential.countDocuments({ institution: req.student.institution, status: 'revoked' }),
+    ]);
+    res.json({
+      canEdit: isAdmin(req.student),
+      totals: { issued, revoked },
+      credentials: docs.map((c) => ({
+        code: c.code,
+        title: c.title,
+        academicYear: c.academicYear,
+        status: c.status,
+        issuedAt: c.issuedAt,
+        expiresAt: c.expiresAt,
+        revokedAt: c.revokedAt || null,
+        revokedReason: c.revokedReason || '',
+        revokedBy: c.revokedBy?.fullName || '',
+        holder: c.recipient?.fullName || c.student?.fullName || '',
+        registrationNumber: c.recipient?.registrationNumber || c.student?.registrationNumber || '',
+        program: c.recipient?.program || c.student?.program || '',
+      })),
+    });
+  })
+);
+
+router.post(
+  '/credentials/:code/:action(revoke|reinstate)',
+  adminOnly,
+  asyncHandler(async (req, res) => {
+    const credential = await setCredentialStatus(req.student, req.params.code, req.params.action, req.body?.reason);
+    res.json({
+      credential,
+      message: req.params.action === 'revoke' ? `Certificate ${credential.code} revoked.` : `Certificate ${credential.code} reinstated.`,
+    });
+  })
+);
+
+router.get(
+  '/certificate-settings',
+  asyncHandler(async (req, res) => {
+    const school = await Institution.findById(req.student.institution).select('certificate').lean();
+    res.json({ settings: { signatoryName: '', signatoryTitle: '', signatureImage: '', ...(school?.certificate || {}) }, canEdit: isAdmin(req.student) });
+  })
+);
+
+router.put(
+  '/certificate-settings',
+  adminOnly,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const name = String(body.signatoryName ?? '').trim().slice(0, 80);
+    const title = String(body.signatoryTitle ?? '').trim().slice(0, 80);
+    if (Boolean(name) !== Boolean(title)) {
+      throw new ApiError(400, 'Give both the signatory\'s name and their title, or leave both empty.');
+    }
+    const image = body.signatureImage ? assertImageDataUrl(body.signatureImage, { label: 'signature image' }) : '';
+    const school = await Institution.findByIdAndUpdate(
+      req.student.institution,
+      { $set: { 'certificate.signatoryName': name, 'certificate.signatoryTitle': title, 'certificate.signatureImage': image } },
+      { new: true }
+    )
+      .select('certificate')
+      .lean();
+    invalidateInstitutions();
+    res.json({
+      settings: school.certificate,
+      canEdit: true,
+      message: 'Signatory saved. It is printed on certificates issued from now on; issued ones keep their signatory.',
     });
   })
 );

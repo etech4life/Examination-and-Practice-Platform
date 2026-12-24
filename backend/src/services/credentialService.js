@@ -39,12 +39,14 @@ export async function computeEligibility(student, academicYear) {
     })
       .select('score maxScore percentage passed durationSeconds startedAt begunAt submittedAt mode')
       .lean(),
+    // Any status: a revoked certificate still occupies the year, so the
+    // student cannot simply claim a fresh one after it was withdrawn.
     Credential.findOne({
       student: student._id,
       academicYear,
-      status: 'issued',
     }).lean(),
   ]);
+  const institution = await getInstitution(student.institution);
 
   const attempts = sessions.length;
   const percentages = sessions.map((session) => session.percentage || 0);
@@ -107,8 +109,11 @@ export async function computeEligibility(student, academicYear) {
   return {
     academicYear,
     eligible: checks.every((check) => check.met),
-    alreadyIssued: Boolean(existing),
+    alreadyIssued: existing?.status === 'issued',
+    revoked: existing?.status === 'revoked',
     credential: existing ? summarizeCredential(existing) : null,
+    // Who will sign (or signed) this year's certificate.
+    signatory: existing ? existing.signatory || null : currentSignatory(institution),
     checks,
     metrics: {
       gradedAttempts: attempts,
@@ -120,7 +125,17 @@ export async function computeEligibility(student, academicYear) {
   };
 }
 
-function summarizeCredential(credential) {
+export function currentSignatory(institution) {
+  const cert = institution?.certificate || {};
+  if (!cert.signatoryName && !cert.signatoryTitle) return null;
+  return {
+    name: cert.signatoryName || '',
+    title: cert.signatoryTitle || '',
+    signatureImage: cert.signatureImage || '',
+  };
+}
+
+export function summarizeCredential(credential) {
   return {
     id: credential._id,
     code: credential.code,
@@ -132,10 +147,22 @@ function summarizeCredential(credential) {
     status: credential.status,
     issuedAt: credential.issuedAt,
     expiresAt: credential.expiresAt,
+    revokedAt: credential.revokedAt || null,
+    revokedReason: credential.revokedReason || '',
     issuer: credential.issuer,
     evidence: credential.evidence,
+    recipient: credential.recipient || null,
+    signatory: credential.signatory?.name || credential.signatory?.title ? credential.signatory : null,
     signature: credential.signature,
   };
+}
+
+/** "223452022" -> "223•••022": enough to match a paper copy, not to harvest. */
+export function maskIdentifier(value) {
+  const id = String(value || '');
+  if (id.length <= 4) return id ? `${id[0]}•••` : '';
+  const keep = Math.max(2, Math.floor(id.length / 3));
+  return `${id.slice(0, keep)}${'•'.repeat(Math.max(3, id.length - keep * 2))}${id.slice(-keep)}`;
 }
 
 // Legacy credentials (issued before multi-school support) were signed against
@@ -205,6 +232,9 @@ export async function issueCredential(student, academicYear) {
   if (eligibility.alreadyIssued) {
     throw new ApiError(409, 'A credential has already been issued for this academic year.');
   }
+  if (eligibility.revoked) {
+    throw new ApiError(409, 'This year\'s certificate was revoked. Contact your examinations office.');
+  }
   if (!eligibility.eligible) {
     throw new ApiError(
       422,
@@ -213,7 +243,9 @@ export async function issueCredential(student, academicYear) {
     );
   }
 
-  const code = `${institution.code}-EXAM-${academicYear.replace('/', '-')}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  // 64 random bits: the readable prefix is public, so the suffix alone must
+  // make codes impractical to guess or enumerate.
+  const code = `${institution.code}-EXAM-${academicYear.replace('/', '-')}-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
   const title = `Annual Exam-Readiness Credential ${academicYear}`;
   const description =
     `Awarded by ${institution.name} to a learner who sustained strong, verified performance across timed computer-based practice and simulation sessions on ${env.brand.name}.`;
@@ -258,6 +290,14 @@ export async function issueCredential(student, academicYear) {
       platform: env.brand.name,
     },
     evidence: eligibility.metrics,
+    recipient: {
+      fullName: student.fullName,
+      registrationNumber: student.registrationNumber,
+      program: student.program || '',
+      yearOfStudy: student.yearOfStudy ?? null,
+      college: student.college || '',
+    },
+    signatory: currentSignatory(institution) || {},
     badge: { ...badge, proof: { ...badge.proof, proofValue: signature } },
     signature,
   });
@@ -270,12 +310,13 @@ export async function verifyCredential(code) {
     .populate('student', 'fullName registrationNumber program yearOfStudy college institution')
     .lean();
   if (!credential) {
-    return { valid: false, reason: 'Credential not found.' };
+    return { valid: false, status: 'not_found', reason: 'No certificate with this code exists.' };
   }
 
+  const holder = credential.recipient?.fullName ? credential.recipient : credential.student || {};
   const expected = signPayload({
     code: credential.code,
-    subject: credential.student?.registrationNumber,
+    subject: holder.registrationNumber,
     issuedAt: new Date(credential.issuedAt).toISOString(),
     evidence: credential.evidence,
     achievement: credential.badge?.credentialSubject?.achievement?.id || LEGACY_ACHIEVEMENT_ID,
@@ -288,19 +329,21 @@ export async function verifyCredential(code) {
   const notExpired = !credential.expiresAt || new Date(credential.expiresAt) > new Date();
   const institution = await getInstitution(credential.institution || credential.student?.institution);
   const school = publicInstitution(institution);
+  const status = !signatureValid ? 'invalid' : !notRevoked ? 'revoked' : !notExpired ? 'expired' : 'valid';
 
   return {
-    valid: signatureValid && notRevoked && notExpired,
+    valid: status === 'valid',
+    status,
     signatureValid,
     notRevoked,
     notExpired,
-    reason: !signatureValid
-      ? 'Signature does not match the issued record.'
-      : !notRevoked
-        ? 'Credential has been revoked.'
-        : !notExpired
-          ? 'Credential has expired.'
-          : 'Credential is authentic and current.',
+    checkedAt: new Date().toISOString(),
+    reason: {
+      invalid: 'The signature does not match the record issued by the school.',
+      revoked: 'This certificate was revoked by the issuing school.',
+      expired: 'This certificate has passed its validity date.',
+      valid: 'Authentic and current: it matches the record held by the issuing school.',
+    }[status],
     credential: {
       code: credential.code,
       title: credential.title,
@@ -311,22 +354,52 @@ export async function verifyCredential(code) {
       status: credential.status,
       issuedAt: credential.issuedAt,
       expiresAt: credential.expiresAt,
-      issuer: credential.issuer,
+      revokedAt: credential.revokedAt || null,
+      revokedReason: credential.status === 'revoked' ? credential.revokedReason || '' : '',
+      issuer: { name: credential.issuer?.name || '', platform: credential.issuer?.platform || '' },
       platform: credential.issuer?.platform || env.brand.name,
+      signatory: credential.signatory?.name || credential.signatory?.title
+        ? { name: credential.signatory.name || '', title: credential.signatory.title || '' }
+        : null,
       institution: school
         ? { code: school.code, name: school.name, shortName: school.shortName, type: school.type, logo: school.logo, primaryColor: school.primaryColor, city: school.city, country: school.country, labels: school.labels }
         : null,
-      evidence: credential.evidence,
-      student: credential.student
+      // Public page: the full identifier and the Open Badge (which embeds it)
+      // are not returned; a masked number is enough to match a paper copy.
+      student: holder.fullName
         ? {
-            fullName: credential.student.fullName,
-            registrationNumber: credential.student.registrationNumber,
-            program: credential.student.program,
-            yearOfStudy: credential.student.yearOfStudy,
-            college: credential.student.college,
+            fullName: holder.fullName,
+            registrationNumber: maskIdentifier(holder.registrationNumber),
+            program: holder.program || '',
+            yearOfStudy: holder.yearOfStudy ?? null,
+            college: holder.college || '',
           }
         : null,
-      badge: credential.badge,
     },
   };
+}
+
+export async function setCredentialStatus(staff, code, action, reason) {
+  const credential = await Credential.findOne({
+    code: String(code || '').trim().toUpperCase(),
+    institution: staff.institution,
+  });
+  if (!credential) throw new ApiError(404, 'Certificate not found.');
+  if (action === 'revoke') {
+    const why = String(reason || '').trim().slice(0, 300);
+    if (why.length < 5) throw new ApiError(400, 'Give a short reason for revoking (at least 5 characters).');
+    if (credential.status === 'revoked') throw new ApiError(409, 'This certificate is already revoked.');
+    credential.status = 'revoked';
+    credential.revokedAt = new Date();
+    credential.revokedReason = why;
+    credential.revokedBy = staff._id;
+  } else {
+    if (credential.status === 'issued') throw new ApiError(409, 'This certificate is already active.');
+    credential.status = 'issued';
+    credential.revokedAt = null;
+    credential.revokedReason = '';
+    credential.revokedBy = null;
+  }
+  await credential.save();
+  return summarizeCredential(credential.toObject());
 }

@@ -11,14 +11,17 @@ export interface InstitutionLabels {
   level: string; // "Year", "Senior"
   group: string; // "Programme", "Combination"
   division: string; // "College", "Faculty", "Section"
+  period?: string; // "Semester" or "Term"
 }
+
+export type SchoolType = 'university' | 'tvet' | 'secondary';
 
 export interface Institution {
   id: string;
   code: string;
   name: string;
   shortName: string;
-  type: 'university' | 'secondary';
+  type: SchoolType;
   country?: string;
   city?: string;
   logo: string;
@@ -26,6 +29,7 @@ export interface Institution {
   website?: string;
   labels: InstitutionLabels;
   levels: number[];
+  periodsPerYear?: number;
   studentIdHint: string;
   studentIdPattern?: string;
 }
@@ -51,6 +55,7 @@ export const DEFAULT_LABELS: InstitutionLabels = {
   level: 'Year',
   group: 'Programme',
   division: 'College',
+  period: 'Semester',
 };
 
 const ACTIVE_KEY = 'active_institution'; // the signed-in student's school
@@ -165,7 +170,13 @@ export function normalizeStudentId(value: string): string {
 }
 
 export function schoolTypeName(type?: string): string {
-  return type === 'secondary' ? 'Secondary school' : 'University';
+  return type === 'secondary' ? 'Secondary school' : type === 'tvet' ? 'TVET / Polytechnic' : 'University';
+}
+
+/** "Semester I" at a university, "Term 2" at a secondary school. */
+export function periodName(institution: Institution | null | undefined, period?: string | number | null): string {
+  const label = institution?.labels?.period || (institution?.type === 'secondary' ? 'Term' : 'Semester');
+  return period === undefined || period === null || period === '' ? label : `${label} ${period}`;
 }
 
 // ---------- colour helpers ----------

@@ -7,6 +7,7 @@ import MarkingPanel from './panels/MarkingPanel';
 import LiveMonitorPanel from './panels/LiveMonitorPanel';
 import StudentsPanel from './panels/StudentsPanel';
 import ProfilePanel from './panels/ProfilePanel';
+import CertificatesPanel from './panels/CertificatesPanel';
 import { staffService } from '@/services/staffService';
 
 // Every panel is backed by the staff API (routes/staff.js, routes/staffAdmin.js).
@@ -19,6 +20,7 @@ const STAFF_TABS = {
   rules: { title: 'Rules & Security', description: 'Integrity rules for timed assessments.', Panel: RulesPanel },
   monitor: { title: 'Live Monitoring', description: 'Sessions in progress and integrity events.', Panel: LiveMonitorPanel },
   students: { title: 'Students', description: 'Results, integrity and account status.', Panel: StudentsPanel },
+  certificates: { title: 'Certificates', description: 'Issued certificates, revocation and the signatory.', Panel: CertificatesPanel },
   profile: { title: 'My Profile', description: 'Your account and sign-in security.', Panel: ProfilePanel },
 } as const;
 

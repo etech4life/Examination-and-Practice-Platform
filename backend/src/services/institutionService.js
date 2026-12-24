@@ -61,8 +61,10 @@ export function publicInstitution(doc) {
       level: doc.labels?.level || 'Year',
       group: doc.labels?.group || 'Programme',
       division: doc.labels?.division || 'College',
+      period: doc.labels?.period || (doc.type === 'secondary' ? 'Term' : 'Semester'),
     },
     levels: doc.levels?.length ? doc.levels : [1, 2, 3, 4],
+    periodsPerYear: doc.periodsPerYear || (doc.type === 'secondary' ? 3 : 2),
     studentIdHint: doc.studentIdHint || '',
     // Public on purpose: lets the sign-in form check the format before sending.
     studentIdPattern: doc.studentIdPattern || '',

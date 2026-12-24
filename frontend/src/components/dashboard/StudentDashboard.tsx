@@ -7,7 +7,6 @@ import {
   BookOpen,
   Search,
   ArrowRight,
-  Printer,
   ShieldCheck,
   Calendar,
   Building2,
@@ -31,16 +30,14 @@ import {
   Lightbulb,
   Timer,
   CircleDashed,
-  BadgeCheck,
-  Copy,
   KeyRound,
   CalendarClock,
   RotateCcw,
   type LucideIcon,
 } from 'lucide-react';
-import CertificateDocument from '@/components/certificate/CertificateDocument';
+import CertificatesTab from '@/components/certificate/CertificatesTab';
 import { useBrand, useInstitution } from '@/hooks/useBrand';
-import { labelsOf } from '@/services/platformService';
+import { labelsOf, periodName } from '@/services/platformService';
 import { authService } from '@/services/authService';
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
 import { getPasswordValidationError } from '@/utils/passwordValidation';
@@ -192,7 +189,6 @@ export default function StudentDashboard() {
   const [doneModule, setDoneModule] = useState('all');
   const [modules, setModules] = useState<ModuleItem[]>([]);
   const [moduleQuery, setModuleQuery] = useState('');
-  const [linkCopied, setLinkCopied] = useState(false);
   const [activeSession, setActiveSession] = useState<ExamSessionData | null>(null);
   const [selectedReviewExam, setSelectedReviewExam] = useState<CompletedExamItem | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -405,33 +401,6 @@ export default function StudentDashboard() {
       setCredentialMessage({ type: 'error', text: ERROR_TEXT(err, 'The credential could not be issued.') });
     } finally {
       setClaimingCredential(false);
-    }
-  };
-
-  // Print only the certificate, on A4 landscape with no margins.
-  const printCertificate = () => {
-    const pageStyle = document.createElement('style');
-    pageStyle.textContent = '@page { size: A4 landscape; margin: 0; }';
-    document.head.appendChild(pageStyle);
-    document.body.classList.add('printing-certificate');
-    const cleanup = () => {
-      document.body.classList.remove('printing-certificate');
-      pageStyle.remove();
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    window.print();
-  };
-
-  const copyVerificationLink = async () => {
-    if (!certificate?.verificationCode) return;
-    const url = `${window.location.origin}/verify/${certificate.verificationCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 2500);
-    } catch {
-      setCredentialMessage({ type: 'success', text: `Verification link: ${url}` });
     }
   };
 
@@ -1064,45 +1033,32 @@ export default function StudentDashboard() {
         {/* MY MODULES TAB: GET /courses, filtered by the server to the student's school, programme and level */}
         {activeTab === 'modules' && (
           <div className="space-y-5">
-            {/* Toolbar: summary + search */}
-            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Page header: title + search */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-lg font-extrabold text-black">My Registered Modules</h2>
-                <p className="text-xs text-black/60">
-                  {student?.program || 'Your programme'} · {yearLabel} · {modules.length} module
-                  {modules.length === 1 ? '' : 's'} from the {schoolShort} registry
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ur-primary-dark">My modules</h2>
+                <p className="mt-1 text-sm text-black/60">
+                  {student?.program || 'Your programme'} · {yearLabel} · {modules.length} registered module
+                  {modules.length === 1 ? '' : 's'}
                 </p>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <ol className="hidden lg:flex items-center gap-1.5 text-[11px] font-semibold text-black/60" aria-label="How to progress">
-                  {['Practice', 'Mock', 'Final'].map((step, i) => (
-                    <li key={step} className="inline-flex items-center gap-1.5">
-                      <span className="w-4 h-4 rounded-full bg-ur-primary-dark text-white text-[9px] font-bold flex items-center justify-center">
-                        {i + 1}
-                      </span>
-                      {step}
-                      {i < 2 && <ArrowRight className="w-3 h-3 text-black/30" />}
-                    </li>
-                  ))}
-                </ol>
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={moduleQuery}
-                    onChange={(e) => setModuleQuery(e.target.value)}
-                    placeholder="Search modules or topics…"
-                    aria-label="Search modules"
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-ur-primary"
-                  />
-                </div>
+              <div className="relative w-full md:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={moduleQuery}
+                  onChange={(e) => setModuleQuery(e.target.value)}
+                  placeholder="Search modules or topics"
+                  aria-label="Search modules"
+                  className="w-full h-10 pl-10 pr-3 text-sm border border-ur-border rounded-xl bg-white shadow-[0_1px_2px_#0000000a] placeholder:text-black/40 focus:outline-none focus:border-ur-primary focus:ring-4 focus:ring-ur-primary/10"
+                />
               </div>
             </div>
 
             {isLoading ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-busy="true">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-busy="true">
                 {[0, 1].map((i) => (
-                  <div key={i} className="h-80 bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] animate-pulse" />
+                  <div key={i} className="h-96 bg-white border border-ur-border rounded-2xl animate-pulse" />
                 ))}
               </div>
             ) : filteredModules.length === 0 ? (
@@ -1125,164 +1081,184 @@ export default function StudentDashboard() {
                   const tracks = [...module.assessments].sort(
                     (a, b) => TRACK_ORDER.indexOf(a.mode) - TRACK_ORDER.indexOf(b.mode)
                   );
+                  const extraTopics = module.topics.length - 4;
+                  const barTone = module.best >= 70 ? 'bg-green-600' : module.best >= 50 ? 'bg-ur-primary' : 'bg-amber-500';
                   return (
-                    <article key={module.id} className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
-                      <div className="p-5 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-black/55">
-                              <span className="px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase rounded-lg">
-                                {module.code}
-                              </span>
-                              {[module.semester && `Semester ${module.semester}`, module.credits && `${module.credits} credits`]
+                    <article
+                      key={module.id}
+                      className="group bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] hover:shadow-[0_6px_20px_-6px_#0f172a26] transition-shadow overflow-hidden flex flex-col"
+                    >
+                      {/* Header */}
+                      <div className="p-5 sm:p-6 pb-0">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2 py-0.5 bg-ur-primary-dark text-white text-[11px] font-bold tracking-wide rounded-md">
+                              {module.code}
+                            </span>
+                            <span className="text-xs text-black/50 truncate">
+                              {[module.semester && periodName(institution, module.semester), module.credits && `${module.credits} credits`]
                                 .filter(Boolean)
                                 .join(' · ')}
-                            </div>
-                            <h3 className="text-lg font-extrabold text-black leading-snug">{module.title}</h3>
+                            </span>
                           </div>
                           <span
-                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-bold uppercase tracking-wide rounded-lg ${readiness.className}`}
+                            className={`shrink-0 inline-flex items-center gap-1 h-6 px-2.5 border text-[11px] font-bold rounded-full ${readiness.className}`}
                           >
-                            <readiness.icon className="w-3 h-3" />
+                            <readiness.icon className="w-3.5 h-3.5" />
                             {readiness.label}
                           </span>
                         </div>
-
+                        <h3 className="mt-3 text-lg sm:text-xl font-extrabold tracking-tight text-black leading-snug">{module.title}</h3>
                         {module.description && (
-                          <p className="text-xs text-black/65 leading-relaxed">{module.description}</p>
+                          <p className="mt-1.5 text-sm text-black/60 leading-relaxed line-clamp-2">{module.description}</p>
                         )}
-
-                        {/* Best score bar against the 50% pass line */}
-                        <div className="space-y-1.5">
-                          <div className="flex items-baseline justify-between text-[11px]">
-                            <span className="font-bold text-black/70">Best score</span>
-                            <span className="text-black/55 tabular-nums">
-                              {module.attempts ? (
-                                <>
-                                  <strong className="text-black">{module.best}%</strong> best · {module.average}% average ·{' '}
-                                  {module.attempts} attempt{module.attempts === 1 ? '' : 's'}
-                                </>
-                              ) : (
-                                'No attempts yet'
-                              )}
-                            </span>
-                          </div>
-                          <div className="relative h-2 bg-slate-100 rounded-full">
-                            {module.best > 0 && (
-                              <div
-                                className={`absolute inset-y-0 left-0 rounded-full ${
-                                  module.best >= 70 ? 'bg-green-600' : module.best >= 50 ? 'bg-ur-primary' : 'bg-amber-500'
-                                }`}
-                                style={{ width: `${Math.min(100, module.best)}%` }}
-                              />
-                            )}
-                            <div className="absolute -top-0.5 -bottom-0.5 left-1/2 w-px bg-slate-400" title="50% pass mark" />
-                          </div>
-                        </div>
-
                         {module.topics.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {module.topics.slice(0, 6).map((topic) => (
-                              <span
+                          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Topics">
+                            {module.topics.slice(0, 4).map((topic) => (
+                              <li
                                 key={topic.key}
-                                className="px-2 py-0.5 bg-slate-50 border border-slate-200 text-[10px] font-semibold text-black/65 rounded-full"
+                                className="px-2.5 py-1 bg-slate-100/80 text-[11px] font-semibold text-black/65 rounded-md"
                               >
                                 {topic.title}
-                              </span>
+                              </li>
                             ))}
-                          </div>
+                            {extraTopics > 0 && (
+                              <li
+                                className="px-2.5 py-1 text-[11px] font-semibold text-black/45"
+                                title={module.topics.slice(4).map((t) => t.title).join(', ')}
+                              >
+                                +{extraTopics} more
+                              </li>
+                            )}
+                          </ul>
                         )}
                       </div>
 
-                      {/* Tracks as a progression */}
-                      <ol className="border-t border-slate-200 bg-slate-50/60 p-3 space-y-2">
-                        {tracks.length === 0 && (
-                          <li className="px-2 py-2 text-xs text-black/55">No tracks published for this module yet.</li>
-                        )}
-                        {tracks.map((assessment, index) => {
-                          const meta = MODE_META[assessment.mode] || MODE_META.practice;
-                          const isNext = assessment.mode === recommended;
-                          const TrackIcon = meta.icon;
-                          return (
-                            <li
-                              key={assessment.id}
-                              className={`flex items-center gap-3 p-3 bg-white border rounded-lg ${
-                                isNext ? 'border-ur-primary ring-1 ring-ur-primary/30' : 'border-slate-200'
-                              }`}
-                            >
-                              <span
-                                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${meta.className}`}
-                                aria-hidden
-                              >
-                                <TrackIcon className="w-4 h-4" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-[10px] font-bold text-black/40">STEP {index + 1}</span>
-                                  <span className="text-xs font-bold text-black">{assessment.title}</span>
-                                  {isNext && (
-                                    <span className="px-1.5 py-0.5 bg-ur-primary text-white text-[9px] font-bold uppercase tracking-wide rounded-lg">
-                                      Recommended
-                                    </span>
+                      {/* Performance */}
+                      <div className="mx-5 sm:mx-6 mt-5 rounded-xl border border-ur-border">
+                        <dl className="grid grid-cols-3 divide-x divide-ur-border">
+                          {[
+                            { label: 'Best', value: module.attempts ? `${module.best}%` : '—' },
+                            { label: 'Average', value: module.attempts ? `${module.average}%` : '—' },
+                            { label: 'Attempts', value: String(module.attempts || 0) },
+                          ].map((s) => (
+                            <div key={s.label} className="px-4 py-3">
+                              <dt className="text-[10px] font-bold uppercase tracking-wider text-black/45">{s.label}</dt>
+                              <dd className="mt-0.5 text-lg font-extrabold tabular-nums text-ur-primary-dark">{s.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <div className="px-4 pb-3.5">
+                          <div className="relative h-1.5 bg-slate-100 rounded-full" aria-label={`Best score ${module.best}% against a 50% pass mark`} role="img">
+                            {module.best > 0 && (
+                              <div className={`absolute inset-y-0 left-0 rounded-full ${barTone}`} style={{ width: `${Math.min(100, module.best)}%` }} />
+                            )}
+                            <span className="absolute -top-1 -bottom-1 left-1/2 w-0.5 -ml-px rounded-full bg-ur-primary-dark/60" />
+                          </div>
+                          <div className="mt-1 flex justify-between text-[10px] font-semibold text-black/40 tabular-nums">
+                            <span>0</span>
+                            <span>Pass 50%</span>
+                            <span>100</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Tracks as a connected path */}
+                      <div className="mt-5 border-t border-ur-border">
+                        {tracks.length === 0 ? (
+                          <p className="px-6 py-4 text-sm text-black/55">No tracks published for this module yet.</p>
+                        ) : (
+                          <ol className="py-2">
+                            {tracks.map((assessment, index) => {
+                              const meta = MODE_META[assessment.mode] || MODE_META.practice;
+                              const isNext = assessment.mode === recommended;
+                              const TrackIcon = meta.icon;
+                              const last = index === tracks.length - 1;
+                              const locked = assessment.availability !== undefined && assessment.availability !== 'open';
+                              return (
+                                <li key={assessment.id} className={`relative flex items-center gap-4 px-5 sm:px-6 py-3 ${isNext ? 'bg-ur-primary-soft/40' : ''}`}>
+                                  {isNext && <span className="absolute left-0 inset-y-0 w-[3px] bg-ur-primary" aria-hidden />}
+                                  {/* Connector */}
+                                  {!last && (
+                                    <span className="absolute left-[calc(1.25rem+19px)] sm:left-[calc(1.5rem+19px)] top-[calc(50%+20px)] h-[calc(100%-40px)] w-px bg-ur-border z-[1]" aria-hidden />
                                   )}
-                                </div>
-                                <p className="text-[11px] text-black/55 mt-0.5 flex flex-wrap items-center gap-x-2">
-                                  <span className="inline-flex items-center gap-1">
-                                    <Clock className="w-3 h-3" />
-                                    {assessment.durationMinutes} min
+                                  <span
+                                    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${meta.className}`}
+                                    aria-hidden
+                                  >
+                                    <TrackIcon className="w-[18px] h-[18px]" />
                                   </span>
-                                  <span>{assessment.questionCount} questions</span>
-                                  {assessment.maxAttempts ? (
-                                    <span>· {assessment.attemptsUsed || 0}/{assessment.maxAttempts} attempts</span>
-                                  ) : (
-                                    <span className="hidden sm:inline">· {meta.blurb}</span>
-                                  )}
-                                  {assessment.requiresCode && (
-                                    <span className="inline-flex items-center gap-1" title="Your invigilator gives you an access code">
-                                      <KeyRound className="w-3 h-3" /> Code
-                                    </span>
-                                  )}
-                                </p>
-                                {availabilityText(assessment) && (
-                                  <p className={`text-[11px] mt-0.5 font-semibold inline-flex items-center gap-1 ${assessment.availability === 'open' ? 'text-ur-ink' : 'text-amber-700'}`}>
-                                    <CalendarClock className="w-3 h-3" /> {availabilityText(assessment)}
-                                  </p>
-                                )}
-                              </div>
-                              <button
-                                type="button"
-                                disabled={!isActiveStudent || (assessment.availability !== undefined && assessment.availability !== 'open')}
-                                onClick={() =>
-                                  setSelectedExamBrief({
-                                    kind: 'assessment',
-                                    id: assessment.id,
-                                    courseCode: module.code,
-                                    courseTitle: module.title,
-                                    examTitle: assessment.title,
-                                    durationMinutes: assessment.durationMinutes,
-                                    questionCount: assessment.questionCount,
-                                    mode: assessment.mode,
-                                    hintsAllowed: assessment.hintsAllowed || assessment.mode === 'practice',
-                                    requiresCode: assessment.requiresCode,
-                                    closesAt: assessment.closesAt,
-                                    maxAttempts: assessment.maxAttempts,
-                                    attemptsUsed: assessment.attemptsUsed,
-                                    resultsRelease: assessment.resultsRelease,
-                                  })
-                                }
-                                aria-label={`Start ${assessment.title} for ${module.code}`}
-                                className={`px-3.5 py-2 text-[11px] font-bold rounded-lg shrink-0 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                                  isNext
-                                    ? 'bg-ur-primary hover:bg-ur-primary-dark text-white'
-                                    : 'bg-white border border-slate-300 hover:bg-slate-50 text-black'
-                                }`}
-                              >
-                                Start <ArrowRight className="w-3 h-3" />
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ol>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                      <span className="text-sm font-bold text-black">{assessment.title}</span>
+                                      {isNext && (
+                                        <span className="px-1.5 py-px bg-ur-primary text-white text-[10px] font-bold rounded">
+                                          Up next
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="mt-0.5 text-xs text-black/55 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                                      <span className="font-semibold text-black/45">Step {index + 1}</span>
+                                      <span className="inline-flex items-center gap-1">
+                                        <Clock className="w-3 h-3" />
+                                        {assessment.durationMinutes} min
+                                      </span>
+                                      <span>{assessment.questionCount} questions</span>
+                                      {assessment.maxAttempts ? (
+                                        <span>
+                                          {assessment.attemptsUsed || 0}/{assessment.maxAttempts} attempts
+                                        </span>
+                                      ) : (
+                                        <span className="hidden xl:inline text-black/45">{meta.blurb}</span>
+                                      )}
+                                      {assessment.requiresCode && (
+                                        <span className="inline-flex items-center gap-1" title="Your invigilator gives you an access code">
+                                          <KeyRound className="w-3 h-3" /> Code
+                                        </span>
+                                      )}
+                                    </p>
+                                    {availabilityText(assessment) && (
+                                      <p className={`text-[11px] mt-0.5 font-semibold inline-flex items-center gap-1 ${assessment.availability === 'open' ? 'text-ur-ink' : 'text-amber-700'}`}>
+                                        <CalendarClock className="w-3 h-3" /> {availabilityText(assessment)}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={!isActiveStudent || locked}
+                                    onClick={() =>
+                                      setSelectedExamBrief({
+                                        kind: 'assessment',
+                                        id: assessment.id,
+                                        courseCode: module.code,
+                                        courseTitle: module.title,
+                                        examTitle: assessment.title,
+                                        durationMinutes: assessment.durationMinutes,
+                                        questionCount: assessment.questionCount,
+                                        mode: assessment.mode,
+                                        hintsAllowed: assessment.hintsAllowed || assessment.mode === 'practice',
+                                        requiresCode: assessment.requiresCode,
+                                        closesAt: assessment.closesAt,
+                                        maxAttempts: assessment.maxAttempts,
+                                        attemptsUsed: assessment.attemptsUsed,
+                                        resultsRelease: assessment.resultsRelease,
+                                      })
+                                    }
+                                    aria-label={`Start ${assessment.title} for ${module.code}`}
+                                    className={`h-9 px-4 text-xs font-bold rounded-lg shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                                      isNext
+                                        ? 'bg-ur-primary hover:bg-ur-primary-dark text-white shadow-sm'
+                                        : 'bg-white border border-ur-border hover:border-slate-300 hover:bg-slate-50 text-ur-ink'
+                                    }`}
+                                  >
+                                    Start <ArrowRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                      </div>
                     </article>
                   );
                 })}
@@ -1570,235 +1546,25 @@ export default function StudentDashboard() {
 
         {/* CERTIFICATES TAB */}
         {activeTab === 'certificates' && (
-          <div className="space-y-6">
-            {/* Status and actions */}
-            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] overflow-hidden">
-              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-5">
-                <div className="flex items-start gap-4 min-w-0 flex-1">
-                  <div
-                    className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center ${
-                      certificate?.alreadyIssued
-                        ? 'bg-green-50 text-green-700'
-                        : isCertEligible
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-ur-primary/10 text-ur-ink'
-                    }`}
-                  >
-                    {certificate?.alreadyIssued ? <BadgeCheck className="w-6 h-6" /> : <Award className="w-6 h-6" />}
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-ur-ink">
-                      Exam Readiness Certificate{certificate?.academicYear ? ` · ${certificate.academicYear}` : ''}
-                    </span>
-                    <h2 className="text-lg font-extrabold text-black leading-snug">
-                      {isLoading
-                        ? 'Checking your eligibility...'
-                        : certificate?.alreadyIssued
-                          ? 'Your certificate has been issued'
-                          : isCertEligible
-                            ? 'You have met every requirement'
-                            : `${checksMet} of ${checksTotal || 6} requirements met`}
-                    </h2>
-                    <p className="text-xs text-black/65 leading-relaxed max-w-2xl">
-                      {certificate?.alreadyIssued
-                        ? `Issued ${formatDate(certificate.issuedAt)}. Anyone can confirm it is genuine with the verification code, so you can share it with employers or other institutions.`
-                        : isCertEligible
-                          ? `Claim your certificate to have it signed and recorded by ${schoolShort}. The evidence below is frozen at the moment of issue.`
-                          : `Complete your module practice, mock and final-simulation assessments with strong results to unlock a verifiable ${institution?.name || 'school'} certificate.`}
-                    </p>
-                    {!certificate?.alreadyIssued && checksTotal > 0 && (
-                      <div className="pt-2 flex items-center gap-3 max-w-md">
-                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${isCertEligible ? 'bg-green-600' : 'bg-ur-primary'}`}
-                            style={{ width: `${Math.round((checksMet / checksTotal) * 100)}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-bold tabular-nums text-black/60">
-                          {checksMet}/{checksTotal}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
-                  {certificate?.alreadyIssued ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={printCertificate}
-                        className="px-4 py-2.5 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
-                      >
-                        <Printer className="w-4 h-4" />
-                        Print or save as PDF
-                      </button>
-                      <button
-                        type="button"
-                        onClick={copyVerificationLink}
-                        className="px-4 py-2.5 bg-white border border-slate-300 hover:border-ur-primary hover:text-ur-ink text-black text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
-                      >
-                        {linkCopied ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-                        {linkCopied ? 'Link copied' : 'Copy verification link'}
-                      </button>
-                      {certificate.verificationCode && (
-                        <Link
-                          to={`/verify/${certificate.verificationCode}`}
-                          target="_blank"
-                          rel="noopener"
-                          className="px-4 py-2.5 bg-white border border-slate-300 hover:border-ur-primary hover:text-ur-ink text-black text-xs font-bold rounded-lg flex items-center gap-2"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                          Verify
-                        </Link>
-                      )}
-                    </>
-                  ) : isCertEligible ? (
-                    <button
-                      type="button"
-                      onClick={handleClaimCredential}
-                      disabled={claimingCredential}
-                      className="px-5 py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
-                    >
-                      <Award className="w-4 h-4" />
-                      {claimingCredential ? 'Issuing certificate...' : 'Claim my certificate'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => switchTab('modules')}
-                      className="px-5 py-2.5 bg-ur-primary-dark hover:bg-ur-primary text-white text-xs font-bold rounded-lg flex items-center gap-2 cursor-pointer"
-                    >
-                      Continue with my modules
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {credentialMessage && (
-                <div
-                  role="status"
-                  className={`px-5 sm:px-6 py-3 text-xs font-semibold border-t ${
-                    credentialMessage.type === 'error'
-                      ? 'bg-red-50 border-red-200 text-red-700'
-                      : 'bg-green-50 border-green-200 text-green-700'
-                  }`}
-                >
-                  {credentialMessage.text}
-                </div>
-              )}
-            </div>
-
-            {/* Certificate */}
-            <div className="bg-slate-100 border border-slate-200 rounded-lg p-3 sm:p-6 lg:p-8">
-              <div className="max-w-5xl mx-auto shadow-[0_12px_40px_-12px_rgba(0,56,82,0.35)] ur-certificate-print">
-                <CertificateDocument
-                  fullName={displayName}
-                  registrationNumber={student?.registrationNumber}
-                  program={student?.program}
-                  yearOfStudy={student?.yearOfStudy}
-                  college={student?.college}
-                  institution={institution}
-                  platformName={brand.name}
-                  academicYear={certificate?.academicYear || (student?.academicYear ? String(student.academicYear) : undefined)}
-                  metrics={
-                    certificate?.metrics || {
-                      gradedAttempts: 0,
-                      averagePercentage: 0,
-                      bestPercentage: 0,
-                      passRate: 0,
-                      studyMinutes: 0,
-                    }
-                  }
-                  code={certificate?.verificationCode}
-                  signature={certificate?.signature}
-                  issuedAt={certificate?.issuedAt}
-                  expiresAt={certificate?.expiresAt}
-                  issued={Boolean(certificate?.alreadyIssued)}
-                />
-              </div>
-              {!certificate?.alreadyIssued && (
-                <p className="mt-3 text-center text-[11px] text-black/55">
-                  Specimen preview. The watermark is removed and a verification code is assigned once the certificate is issued.
-                </p>
-              )}
-            </div>
-
-            {/* Requirements */}
-            <div className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-black">Requirements</h3>
-                  <p className="text-xs text-black/60">
-                    Measured from your graded sessions this academic year. All must be met.
-                  </p>
-                </div>
-                {checksTotal > 0 && (
-                  <span className="text-[11px] font-bold text-ur-ink tabular-nums">
-                    {checksMet}/{checksTotal} met
-                  </span>
-                )}
-              </div>
-
-              {isLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {[0, 1, 2].map((key) => (
-                    <div key={key} className="h-20 bg-slate-100 rounded-lg animate-pulse" />
-                  ))}
-                </div>
-              ) : checksTotal > 0 ? (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {certificate!.checks.map((check) => {
-                    const unit = /percentage|passRate/i.test(check.key) ? '%' : check.key === 'studyMinutes' ? ' min' : '';
-                    const numeric = typeof check.target === 'number' && typeof check.value === 'number';
-                    const progress = numeric
-                      ? Math.min(100, Math.round(((check.value as number) / (check.target as number)) * 100))
-                      : check.met
-                        ? 100
-                        : 0;
-                    return (
-                      <li
-                        key={check.key}
-                        className={`p-4 border rounded-lg ${check.met ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-white'}`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="text-xs font-semibold text-black/80 leading-snug">{check.label}</span>
-                          {check.met ? (
-                            <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" aria-label="Met" />
-                          ) : (
-                            <CircleDashed className="w-4 h-4 text-slate-400 shrink-0" aria-label="Not yet met" />
-                          )}
-                        </div>
-                        <p className="mt-2 text-lg font-extrabold tabular-nums text-black">
-                          {numeric ? `${check.value}${unit}` : check.value}
-                          {numeric && (
-                            <span className="text-xs font-semibold text-black/50">
-                              {' '}/ {check.target}{unit} required
-                            </span>
-                          )}
-                        </p>
-                        <div className="mt-2 h-1 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${check.met ? 'bg-green-600' : 'bg-ur-primary'}`}
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="text-xs text-black/60">Eligibility could not be loaded. Please refresh the page.</p>
-              )}
-
-              <p className="flex items-start gap-2 text-[11px] text-black/55 leading-relaxed pt-1">
-                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                Certificates are signed by the platform and recorded against your registration number. The public
-                verification page confirms the holder, evidence and validity without exposing any other personal data.
-              </p>
-            </div>
-          </div>
+          <CertificatesTab
+            student={{
+              fullName: displayName,
+              registrationNumber: student?.registrationNumber,
+              program: student?.program,
+              yearOfStudy: student?.yearOfStudy,
+              college: student?.college,
+              academicYear: student?.academicYear ? String(student.academicYear) : undefined,
+            }}
+            eligibility={certificate}
+            loading={isLoading}
+            institution={institution}
+            platformName={brand.name}
+            platformUrl={brand.url}
+            claiming={claimingCredential}
+            message={credentialMessage}
+            onClaim={handleClaimCredential}
+            onContinue={() => switchTab('modules')}
+          />
         )}
 
         {/* MY PROFILE TAB: registry record from GET /auth/me (read-only), photo, PIN, sessions */}

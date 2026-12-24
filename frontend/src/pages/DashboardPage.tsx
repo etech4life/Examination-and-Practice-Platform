@@ -17,7 +17,7 @@ export default function DashboardPage() {
           <StudentDashboard />
         </main>
       </div>
-      <LandingFooter />
+      <LandingFooter showCta={false} />
     </div>
   );
 }

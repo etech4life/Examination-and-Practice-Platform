@@ -9,6 +9,7 @@ import {
   User,
   X,
   ClipboardCheck,
+  Award,
 } from 'lucide-react';
 import { SchoolLogo } from '@/components/brand/Brand';
 import { staffService } from '@/services/staffService';
@@ -40,6 +41,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     label: 'People',
     items: [
       { label: 'Students', icon: Users, tab: 'students' },
+      { label: 'Certificates', icon: Award, tab: 'certificates' },
       { label: 'My Profile', icon: User, tab: 'profile' },
     ],
   },

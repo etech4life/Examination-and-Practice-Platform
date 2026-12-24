@@ -12,7 +12,7 @@ import { draftFromSchool, draftToInput, validateDraft, type DraftErrors, type Sc
 type Tab = 'details' | 'wording' | 'branding' | 'staff' | 'status';
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'details', label: 'Details' },
-  { id: 'wording', label: 'Wording & sign-in' },
+  { id: 'wording', label: 'Structure & sign-in' },
   { id: 'branding', label: 'Logo' },
   { id: 'staff', label: 'Administrators' },
   { id: 'status', label: 'Status' },
@@ -49,7 +49,14 @@ export default function ManageSchoolModal({
     const found = validateDraft(draft);
     setErrors(found);
     if (Object.keys(found).length) {
-      setMessage({ tone: 'error', text: 'Fix the highlighted fields first.' });
+      // Open the tab that holds the first problem.
+      const structureKeys = ['labels', 'levels', 'periodsPerYear', 'studentIdPattern'];
+      const onStructure = Object.keys(found).every((key) => structureKeys.includes(key));
+      setTab(onStructure ? 'wording' : 'details');
+      setMessage({
+        tone: 'error',
+        text: found.ownership && !school.ownership ? 'Complete the school profile: choose its ownership on the Details tab.' : 'Fix the highlighted fields first.',
+      });
       return;
     }
     setSaving(true);
@@ -148,7 +155,7 @@ export default function ManageSchoolModal({
       )}
 
       {(tab === 'details' || tab === 'wording') && (
-        <SchoolDetailsFields draft={draft} onChange={setDraft} errors={errors} disabled={saving} section={tab} />
+        <SchoolDetailsFields draft={draft} onChange={setDraft} errors={errors} disabled={saving} section={tab} confirmTypeChange />
       )}
 
       {tab === 'wording' && (

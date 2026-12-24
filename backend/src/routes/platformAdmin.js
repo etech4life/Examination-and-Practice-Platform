@@ -20,13 +20,20 @@ router.use(authenticate, requireRole('superadmin'));
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
-const TYPES = ['university', 'secondary'];
-const LABEL_KEYS = ['studentId', 'level', 'group', 'division'];
+const PHONE_PATTERN = /^\+?[0-9 ()-]{7,20}$/;
+const OWNERSHIP = ['public', 'private', 'government-aided'];
+// Each kind of school has its own structure: what a student ID, a level and a
+// study group are called, which levels exist and how the year is divided.
+const TYPES = ['university', 'tvet', 'secondary'];
+const TYPE_NAMES = { university: 'University', tvet: 'TVET / Polytechnic', secondary: 'Secondary school' };
+const LABEL_KEYS = ['studentId', 'level', 'group', 'division', 'period'];
 const DEFAULT_LABELS = {
-  university: { studentId: 'Registration number', level: 'Year', group: 'Programme', division: 'College' },
-  secondary: { studentId: 'Student code', level: 'Senior', group: 'Combination', division: 'Section' },
+  university: { studentId: 'Registration number', level: 'Year', group: 'Programme', division: 'College', period: 'Semester' },
+  tvet: { studentId: 'Registration number', level: 'Year', group: 'Trade', division: 'Department', period: 'Semester' },
+  secondary: { studentId: 'Student code', level: 'Senior', group: 'Combination', division: 'Section', period: 'Term' },
 };
-const DEFAULT_LEVELS = { university: [1, 2, 3, 4], secondary: [1, 2, 3, 4, 5, 6] };
+const DEFAULT_LEVELS = { university: [1, 2, 3, 4], tvet: [1, 2, 3], secondary: [1, 2, 3, 4, 5, 6] };
+const DEFAULT_PERIODS = { university: 2, tvet: 2, secondary: 3 };
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 
@@ -87,13 +94,42 @@ function readInstitutionBody(body, { partial }) {
     if (!out.shortName) throw new ApiError(400, 'Short name is required (for example "UR").');
   }
   if (!partial || has('type')) {
-    if (!TYPES.includes(body.type)) throw new ApiError(400, 'Type must be "university" or "secondary".');
+    if (!TYPES.includes(body.type)) throw new ApiError(400, 'Type must be "university", "tvet" or "secondary".');
     out.type = body.type;
   }
+  if (!partial || has('ownership')) {
+    const value = String(body.ownership ?? '');
+    if (!OWNERSHIP.includes(value)) throw new ApiError(400, 'Choose whether the school is public, private or government-aided.');
+    out.ownership = value;
+  }
+  if (has('accreditationRef')) out.accreditationRef = text(body.accreditationRef, 60);
   if (has('country')) out.country = text(body.country, 60) || 'Rwanda';
-  if (has('city')) out.city = text(body.city, 60);
+  if (!partial || has('district')) {
+    out.district = text(body.district, 60);
+    if (!partial && !out.district) throw new ApiError(400, 'Enter the district the school is in.');
+  }
+  if (!partial || has('city')) {
+    out.city = text(body.city, 60);
+    if (!partial && !out.city) throw new ApiError(400, 'Enter the city or town the school is in.');
+  }
+  if (has('address')) out.address = text(body.address, 160);
+  if (!partial || has('phone')) {
+    out.phone = text(body.phone, 30);
+    if ((!partial || out.phone) && !PHONE_PATTERN.test(out.phone)) {
+      throw new ApiError(400, 'Enter the school’s phone number, e.g. +250 788 123 456.');
+    }
+  }
   if (has('website')) out.website = readUrl(body.website);
-  if (has('contactEmail')) out.contactEmail = body.contactEmail ? normalizeEmail(body.contactEmail, 'Contact email') : '';
+  if (!partial) {
+    out.contactEmail = normalizeEmail(body.contactEmail, 'School contact email');
+  } else if (has('contactEmail')) {
+    out.contactEmail = body.contactEmail ? normalizeEmail(body.contactEmail, 'Contact email') : '';
+  }
+  if (has('periodsPerYear')) {
+    const value = Number(body.periodsPerYear);
+    if (!Number.isInteger(value) || value < 1 || value > 4) throw new ApiError(400, 'A year has 1 to 4 semesters or terms.');
+    out.periodsPerYear = value;
+  }
   if (has('emailDomain')) out.emailDomain = text(body.emailDomain, 100).toLowerCase().replace(/^@/, '');
   if (has('primaryColor')) {
     if (!HEX_COLOR.test(String(body.primaryColor))) throw new ApiError(400, 'Brand colour must be a hex value like #00618B.');
@@ -160,6 +196,12 @@ function presentInstitution(doc, counts) {
   return {
     ...publicInstitution(doc),
     status: doc.status,
+    typeName: TYPE_NAMES[doc.type] || 'University',
+    ownership: doc.ownership || '',
+    accreditationRef: doc.accreditationRef || '',
+    district: doc.district || '',
+    address: doc.address || '',
+    phone: doc.phone || '',
     contactEmail: doc.contactEmail || '',
     emailDomain: doc.emailDomain || '',
     studentIdPattern: doc.studentIdPattern || '',
@@ -233,10 +275,10 @@ router.get(
   '/overview',
   asyncHandler(async (_req, res) => {
     const [institutions, counts] = await Promise.all([Institution.find({}).lean(), countsByInstitution()]);
-    const totals = { schools: institutions.length, active: 0, suspended: 0, universities: 0, secondary: 0, students: 0, staff: 0, gradedAttempts: 0, certificates: 0 };
+    const totals = { schools: institutions.length, active: 0, suspended: 0, universities: 0, tvet: 0, secondary: 0, students: 0, staff: 0, gradedAttempts: 0, certificates: 0 };
     for (const doc of institutions) {
       totals[doc.status === 'active' ? 'active' : 'suspended'] += 1;
-      totals[doc.type === 'secondary' ? 'secondary' : 'universities'] += 1;
+      totals[doc.type === 'secondary' ? 'secondary' : doc.type === 'tvet' ? 'tvet' : 'universities'] += 1;
       const row = counts.get(String(doc._id));
       if (row) {
         totals.students += row.students;
@@ -286,6 +328,7 @@ router.post(
       code,
       labels,
       levels: fields.levels || DEFAULT_LEVELS[fields.type],
+      periodsPerYear: fields.periodsPerYear || DEFAULT_PERIODS[fields.type],
       logo,
       status: 'active',
     });

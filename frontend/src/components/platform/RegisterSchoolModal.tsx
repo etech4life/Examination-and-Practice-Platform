@@ -11,7 +11,7 @@ import { EMPTY_DRAFT, draftToInput, validateDraft, type DraftErrors, type School
 type AdminDraft = { fullName: string; email: string; password: string; staffNumber: string };
 const EMPTY_ADMIN: AdminDraft = { fullName: '', email: '', password: '', staffNumber: '' };
 
-const STEPS = ['School', 'Wording & sign-in', 'First administrator'] as const;
+const STEPS = ['School & contact', 'Structure & sign-in', 'First administrator'] as const;
 
 // Three short steps: who the school is, how its learners sign in and what the
 // UI calls things, then the account of the school's first administrator.
@@ -51,13 +51,25 @@ export default function RegisterSchoolModal({
   };
 
   const checkStep = (index: number) => {
-    const all = validateDraft(draft);
+    const all = validateDraft(draft, { creating: true });
     let next: typeof errors = {};
     if (index === 0) {
       if (!/^[A-Z0-9]{2,12}$/.test(code)) next.code = '2 to 12 capital letters or digits, e.g. ULK.';
-      next = { ...next, name: all.name, shortName: all.shortName, primaryColor: all.primaryColor, website: all.website, contactEmail: all.contactEmail };
+      next = {
+        ...next,
+        name: all.name,
+        shortName: all.shortName,
+        ownership: all.ownership,
+        district: all.district,
+        city: all.city,
+        phone: all.phone,
+        primaryColor: all.primaryColor,
+        website: all.website,
+        contactEmail: all.contactEmail,
+        emailDomain: all.emailDomain,
+      };
     } else if (index === 1) {
-      next = { labels: all.labels, levels: all.levels, studentIdPattern: all.studentIdPattern };
+      next = { labels: all.labels, levels: all.levels, periodsPerYear: all.periodsPerYear, studentIdPattern: all.studentIdPattern };
     } else {
       if (admin.fullName.trim().length < 3) next.fullName = 'Enter the administrator’s full name.';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(admin.email.trim())) next.email = 'Enter a valid email address.';

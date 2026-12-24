@@ -49,13 +49,14 @@ async function staffLogin(email, password) {
 const studentLogin = (institutionCode, registrationNumber, password) =>
   api('POST', '/auth/verify', { body: { institutionCode, registrationNumber, password } });
 
-// Re-runnable: remove the school this test creates.
-const old = await db.collection('institutions').findOne({ code: 'TST' });
-if (old) {
-  await db.collection('students').deleteMany({ institution: old._id });
-  await db.collection('institutions').deleteOne({ _id: old._id });
+// Re-runnable: remove the schools this test creates.
+for (const code of ['TST', 'TVT']) {
+  const old = await db.collection('institutions').findOne({ code });
+  if (old) {
+    await db.collection('students').deleteMany({ institution: old._id });
+    await db.collection('institutions').deleteOne({ _id: old._id });
+  }
 }
-
 // ---------- public school list ----------
 let r = await api('GET', '/platform');
 check('GET /platform returns the brand', r.status === 200 && Boolean(r.data.name), r.data?.name);
@@ -163,6 +164,10 @@ const newSchool = {
   shortName: 'TA',
   type: 'secondary',
   city: 'Rubavu',
+  district: 'Rubavu',
+  ownership: 'private',
+  phone: '+250 788 000 111',
+  contactEmail: 'office@tst.example',
   primaryColor: '#123456',
   admin: { fullName: 'Test Administrator', email: 'admin@tst.example', password: 'weak' },
 };
@@ -210,6 +215,46 @@ check('school staff list', r.status === 200 && r.data.staff.length === 1);
 r = await api('POST', `/platform-admin/institutions/${tstId}/admins`, { token: superToken, body: { fullName: 'Second Admin', email: 'second@tst.example', password: 'Str0ng!Pass' } });
 check('add a second administrator', r.status === 201 && r.data.admin.staffNumber === 'TST-ADMIN02', r.data?.admin?.staffNumber);
 
+// ---------- each type of school has its own structure ----------
+const tvetSchool = {
+  code: 'TVT',
+  name: 'Test Polytechnic',
+  shortName: 'TP',
+  type: 'tvet',
+  ownership: 'public',
+  district: 'Musanze',
+  city: 'Musanze',
+  phone: '+250 788 000 222',
+  contactEmail: 'office@tvt.example',
+  accreditationRef: 'RTB/ACC/2021/102',
+  admin: { fullName: 'Polytechnic Administrator', email: 'admin@tvt.example', password: 'Str0ng!Pass' },
+};
+for (const missing of ['ownership', 'district', 'phone', 'contactEmail']) {
+  r = await api('POST', '/platform-admin/institutions', { token: superToken, body: { ...tvetSchool, [missing]: '' } });
+  check(`new school without ${missing} -> 400`, r.status === 400, r.data?.message);
+}
+r = await api('POST', '/platform-admin/institutions', { token: superToken, body: { ...tvetSchool, type: 'college' } });
+check('unknown school type -> 400', r.status === 400);
+r = await api('POST', '/platform-admin/institutions', { token: superToken, body: tvetSchool });
+const tvt = r.data?.institution;
+check(
+  'TVET school gets its own wording, levels and calendar',
+  r.status === 201 && tvt.type === 'tvet' && tvt.labels.group === 'Trade' && tvt.labels.period === 'Semester' && tvt.levels.join() === '1,2,3' && tvt.periodsPerYear === 2,
+  JSON.stringify({ labels: tvt?.labels, levels: tvt?.levels, periods: tvt?.periodsPerYear })
+);
+check('operator sees the school profile', tvt?.ownership === 'public' && tvt?.district === 'Musanze' && tvt?.accreditationRef === 'RTB/ACC/2021/102');
+r = await api('GET', '/institutions');
+const tvtPublic = r.data?.institutions?.find((s) => s.code === 'TVT');
+check('public list keeps contact and accreditation private', tvtPublic && !('phone' in tvtPublic) && !('accreditationRef' in tvtPublic) && tvtPublic.labels.period === 'Semester');
+r = await api('GET', '/platform-admin/overview', { token: superToken });
+check('overview counts TVET schools', r.status === 200 && r.data.totals.tvet >= 1, JSON.stringify(r.data?.totals));
+r = await api('PATCH', `/platform-admin/institutions/${tvt?.id}`, { token: superToken, body: { periodsPerYear: 9 } });
+check('periods per year out of range -> 400', r.status === 400);
+r = await api('PATCH', `/platform-admin/institutions/${tvt?.id}`, { token: superToken, body: { phone: 'call me' } });
+check('invalid phone on update -> 400', r.status === 400);
+r = await api('GET', '/platform-admin/institutions', { token: superToken });
+const dssRow = r.data?.institutions?.find((s) => s.type === 'secondary');
+check('secondary school reads as terms', dssRow?.labels.period === 'Term' && dssRow?.periodsPerYear === 3, JSON.stringify({ p: dssRow?.labels?.period, n: dssRow?.periodsPerYear }));
 console.log(`\n${passed} passed, ${failed} failed`);
 await mongoose.disconnect();
 process.exit(failed ? 1 : 0);
