@@ -11,7 +11,9 @@ import {
   Target,
   Clock,
   ShieldAlert,
-  ListChecks,
+  Check,
+  X,
+  ChevronDown,
   Printer,
   Lightbulb,
   TrendingUp,
@@ -31,33 +33,37 @@ interface Props {
 type Outcome = 'correct' | 'partial' | 'incorrect' | 'unanswered';
 type Filter = 'all' | Outcome;
 
-const OUTCOME: Record<Outcome, { label: string; text: string; bar: string; chip: string; icon: typeof CheckCircle2 }> = {
+const OUTCOME: Record<Outcome, { label: string; text: string; dot: string; tile: string; pill: string; icon: typeof CheckCircle2 }> = {
   correct: {
     label: 'Correct',
     text: 'text-green-700',
-    bar: 'border-l-green-600',
-    chip: 'bg-green-50 border-green-200 text-green-800',
+    dot: 'bg-green-500',
+    tile: 'bg-green-100 text-green-800',
+    pill: 'bg-green-100 text-green-800',
     icon: CheckCircle2,
   },
   partial: {
     label: 'Partly correct',
     text: 'text-amber-700',
-    bar: 'border-l-amber-500',
-    chip: 'bg-amber-50 border-amber-200 text-amber-900',
+    dot: 'bg-amber-400',
+    tile: 'bg-amber-100 text-amber-900',
+    pill: 'bg-amber-100 text-amber-900',
     icon: CircleDot,
   },
   incorrect: {
     label: 'Incorrect',
     text: 'text-red-600',
-    bar: 'border-l-red-500',
-    chip: 'bg-red-50 border-red-200 text-red-700',
+    dot: 'bg-red-500',
+    tile: 'bg-red-100 text-red-700',
+    pill: 'bg-red-100 text-red-700',
     icon: XCircle,
   },
   unanswered: {
     label: 'Not answered',
     text: 'text-slate-500',
-    bar: 'border-l-slate-300',
-    chip: 'bg-slate-100 border-slate-200 text-slate-600',
+    dot: 'bg-slate-300',
+    tile: 'bg-slate-100 text-slate-500',
+    pill: 'bg-slate-100 text-slate-600',
     icon: MinusCircle,
   },
 };
@@ -149,50 +155,54 @@ export default function ExamReview({ session, reason, candidate }: Props) {
     counts.unanswered === total
       ? {
           icon: <Lightbulb className="w-4 h-4" />,
-          text: 'No answers were recorded in this attempt. Retake it and answer every question: unanswered questions always score zero.',
+          text: 'No answers recorded. Try again and answer every question.',
         }
       : counts.unanswered > 0
         ? {
             icon: <Lightbulb className="w-4 h-4" />,
-            text: `${counts.unanswered} question${counts.unanswered === 1 ? ' was' : 's were'} left blank. An attempt at every question usually earns at least partial marks.`,
+            text: `${counts.unanswered} left blank. Answer every question next time.`,
           }
         : weakTopics.length
           ? {
               icon: <Target className="w-4 h-4" />,
-              text: `Focus your revision on ${weakTopics
+              text: `Revise ${weakTopics
                 .slice(0, 2)
                 .map((t) => t.title)
                 .join(' and ')}, then try again.`,
             }
           : {
               icon: <TrendingUp className="w-4 h-4" />,
-              text: 'Strong result across every topic. Try a mock or final simulation next to test yourself under exam conditions.',
+              text: 'Strong in every topic. Take a Mock next.',
             };
+
+  const submittedLabel = new Date(submittedAtMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const filters = (['all', 'correct', 'partial', 'incorrect', 'unanswered'] as Filter[]).filter(
+    (key) => key === 'all' || counts[key as Outcome] > 0
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-black pb-16 print:bg-white">
-      <header className="bg-ur-primary-dark text-white px-4 sm:px-8 py-4 print:bg-white print:text-black print:border-b">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <header className="bg-ur-primary-dark text-white print:bg-white print:text-black print:border-b">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <CurrentSchoolMark />
-            <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-white/75 font-bold print:text-black/60">
-                {courseCode} · Attempt results
-              </p>
-              <h1 className="text-sm sm:text-base font-extrabold truncate">{title}</h1>
+            <CurrentSchoolMark className="w-9 h-9 shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-[11px] font-semibold text-white/60 print:text-black/60">{courseCode} · Results</p>
+              <h1 className="text-[15px] font-bold truncate">{title}</h1>
             </div>
           </div>
           <div className="flex items-center gap-2 print:hidden">
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3 py-2 border border-white/30 hover:bg-white/10 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              title="Print"
+              className="h-9 w-9 sm:w-auto sm:px-3 text-white/85 hover:bg-white/10 text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" /> Print
+              <Printer className="w-4 h-4" /> <span className="hidden sm:inline">Print</span>
             </button>
             <Link
               to="/dashboard/done"
-              className="px-4 py-2 bg-white text-ur-primary-dark text-xs font-bold rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5"
+              className="h-9 px-4 bg-white text-ur-primary-dark text-xs font-bold rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
             </Link>
@@ -200,198 +210,99 @@ export default function ExamReview({ session, reason, candidate }: Props) {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
-        {/* ---------- Score hero ---------- */}
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden" aria-labelledby="score-heading">
-          <div className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center gap-6">
-            <ScoreRing percentage={pct} passMark={passMark} passed={passed} />
+      {/* ---------- Summary band ---------- */}
+      <section className="bg-white border-b border-slate-200" aria-labelledby="score-heading">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-7 flex flex-col md:flex-row md:items-center gap-6 md:gap-8">
+          <ScoreRing percentage={pct} passMark={passMark} passed={passed} />
 
-            <div className="flex-1 min-w-0 space-y-3">
-              <div className="space-y-1">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-lg ${
-                    passed ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-700'
+          <div className="flex-1 min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-bold rounded-full ${
+                  passed ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'
+                }`}
+              >
+                {passed ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                {passed ? 'Passed' : 'Not passed'}
+              </span>
+              <span className="text-xs font-semibold text-black/50 tabular-nums">
+                {submittedLabel} · {candidate}
+                {result.autoSubmitted && ' · auto-submitted'}
+              </span>
+            </div>
+            <h2 id="score-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ur-primary-dark tabular-nums">
+              {result.score}
+              <span className="text-black/35"> / {result.maxScore} marks</span>
+            </h2>
+            {reason && <p className="text-xs text-black/55">{reason}</p>}
+            <p className="flex items-start gap-2 text-sm text-black/75 leading-relaxed max-w-2xl">
+              <span className="text-ur-ink shrink-0 mt-0.5">{insight.icon}</span>
+              <span>{insight.text}</span>
+            </p>
+          </div>
+
+          <div className="flex md:flex-col gap-2.5 shrink-0 print:hidden">
+            {session.theme.assessment.id && (
+              <button
+                type="button"
+                onClick={() => navigate(`/exam/assessment/${session.theme.assessment.id}`)}
+                className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" /> Try again
+              </button>
+            )}
+            <Link
+              to="/dashboard/modules"
+              className="h-10 px-5 border border-slate-300 hover:bg-slate-50 text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5"
+            >
+              <BookOpenCheck className="w-4 h-4" /> Practise more
+            </Link>
+          </div>
+        </div>
+
+        <dl className="max-w-6xl mx-auto px-4 sm:px-8 pb-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat icon={<CheckCircle2 className="w-4 h-4 text-green-600" />} label="Correct" value={`${counts.correct} / ${total}`} />
+          <Stat icon={<CircleDot className="w-4 h-4 text-amber-500" />} label="Partly / wrong" value={`${counts.partial} · ${counts.incorrect}`} />
+          <Stat icon={<Clock className="w-4 h-4 text-ur-ink" />} label="Time" value={formatDuration(timeUsed)} sub={`/ ${Math.round(session.durationSeconds / 60)} min`} />
+          <Stat
+            icon={<ShieldAlert className={`w-4 h-4 ${session.tabSwitchCount ? 'text-amber-600' : 'text-ur-ink'}`} />}
+            label="Tab switches"
+            value={`${session.tabSwitchCount}`}
+            sub={`/ ${session.maxTabSwitches}`}
+            tone={session.tabSwitchCount ? 'text-amber-700' : ''}
+          />
+        </dl>
+      </section>
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* ---------- Answers ---------- */}
+        <section aria-labelledby="review-heading" className="lg:col-span-8 min-w-0 space-y-4 scroll-mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="review-heading" className="text-lg font-extrabold text-ur-primary-dark">
+              Answers & solutions
+            </h2>
+            <div className="flex flex-wrap gap-1 p-1 bg-slate-200/60 rounded-xl text-xs font-bold print:hidden" role="group" aria-label="Filter questions">
+              {filters.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  aria-pressed={filter === key}
+                  className={`h-8 px-3 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    filter === key ? 'bg-white text-ur-primary-dark shadow-sm' : 'text-black/60 hover:text-black'
                   }`}
                 >
-                  {passed ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                  {passed ? 'Passed' : 'Not passed'}
-                </span>
-                <h2 id="score-heading" className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                  {passed
-                    ? `Well done: ${result.score} of ${result.maxScore} marks`
-                    : `${result.score} of ${result.maxScore} marks, ${Math.max(0, passMark - Math.round(pct))} points below the pass mark`}
-                </h2>
-                <p className="text-xs text-black/60">
-                  Graded by the exam server · Candidate <span className="tabular-nums font-semibold">{candidate}</span> ·{' '}
-                  {reason || (result.autoSubmitted ? 'Submitted automatically by the server.' : 'Submitted by the candidate.')}
-                </p>
-              </div>
-
-              <div className="flex items-start gap-2.5 p-3 bg-sky-50 border border-sky-100 rounded-lg text-xs text-ur-navy leading-relaxed">
-                <span className="text-ur-ink shrink-0 mt-px">{insight.icon}</span>
-                <span>{insight.text}</span>
-              </div>
-
-              <div className="flex flex-wrap gap-2.5 print:hidden">
-                {session.theme.assessment.id && (
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/exam/assessment/${session.theme.assessment.id}`)}
-                    className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Try again
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => document.getElementById('review-heading')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <BookOpenCheck className="w-3.5 h-3.5" /> Review worked solutions
+                  {key !== 'all' && <span className={`w-2 h-2 rounded-full ${OUTCOME[key as Outcome].dot}`} aria-hidden />}
+                  {key === 'all' ? 'All' : OUTCOME[key as Outcome].label}
+                  <span className="text-black/40 tabular-nums">{key === 'all' ? total : counts[key as Outcome]}</span>
                 </button>
-              </div>
+              ))}
             </div>
           </div>
-
-          {/* Answer distribution bar */}
-          <div className="px-5 sm:px-7 pb-5">
-            <div className="flex h-2 rounded-full overflow-hidden bg-slate-100" aria-hidden>
-              {(['correct', 'partial', 'incorrect', 'unanswered'] as Outcome[]).map((o) =>
-                counts[o] ? (
-                  <div
-                    key={o}
-                    className={
-                      o === 'correct' ? 'bg-green-600' : o === 'partial' ? 'bg-amber-400' : o === 'incorrect' ? 'bg-red-500' : 'bg-slate-300'
-                    }
-                    style={{ width: `${(counts[o] / total) * 100}%` }}
-                  />
-                ) : null
-              )}
-            </div>
-          </div>
-
-          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 border-t border-slate-200">
-            <Stat icon={<ListChecks className="w-4 h-4" />} label="Correct" value={`${counts.correct} / ${total}`}>
-              {counts.partial ? `+ ${counts.partial} partly correct` : `${counts.incorrect} incorrect`}
-            </Stat>
-            <Stat icon={<MinusCircle className="w-4 h-4" />} label="Unanswered" value={String(counts.unanswered)}>
-              {counts.unanswered ? 'Scored zero' : 'Every question attempted'}
-            </Stat>
-            <Stat icon={<Clock className="w-4 h-4" />} label="Time used" value={formatDuration(timeUsed)}>
-              of {Math.round(session.durationSeconds / 60)} min allowed
-            </Stat>
-            <Stat
-              icon={<ShieldAlert className="w-4 h-4" />}
-              label="Tab switches"
-              value={`${session.tabSwitchCount} / ${session.maxTabSwitches}`}
-              tone={session.tabSwitchCount ? 'text-amber-700' : ''}
-            >
-              {session.tabSwitchCount ? 'Recorded for staff review' : 'No integrity flags'}
-            </Stat>
-          </dl>
-        </section>
-
-        {/* ---------- Topics ---------- */}
-        {topics.length > 0 && (
-          <section className="bg-white border border-slate-200 rounded-lg" aria-labelledby="topics-heading">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-ur-ink" />
-                <div>
-                  <h2 id="topics-heading" className="text-sm font-extrabold">Performance by topic</h2>
-                  <p className="text-xs text-black/60">Weakest first. The line marks the {passMark}% pass mark.</p>
-                </div>
-              </div>
-              {weakTopics.length > 0 && (
-                <span className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-lg">
-                  {weakTopics.length} topic{weakTopics.length === 1 ? '' : 's'} to revise
-                </span>
-              )}
-            </div>
-            <ul className="p-5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              {topics.map((topic) => {
-                const ok = topic.percentage >= passMark;
-                return (
-                  <li key={topic.topic} className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="font-bold truncate">{topic.title}</span>
-                      <span className={`font-bold tabular-nums shrink-0 ${ok ? 'text-green-700' : 'text-red-600'}`}>
-                        {topic.percentage}%
-                        <span className="font-medium text-black/45"> · {topic.awarded}/{topic.max} marks</span>
-                      </span>
-                    </div>
-                    <div className="relative h-2 bg-slate-100 rounded-full">
-                      {topic.percentage > 0 && (
-                        <div
-                          className={`absolute inset-y-0 left-0 rounded-full ${ok ? 'bg-green-600' : 'bg-red-500'}`}
-                          style={{ width: `${Math.min(100, topic.percentage)}%` }}
-                        />
-                      )}
-                      <div
-                        className="absolute -top-0.5 -bottom-0.5 w-0.5 bg-slate-500/60"
-                        style={{ left: `${passMark}%` }}
-                        aria-hidden
-                      />
-                    </div>
-                    <p className="text-[10px] text-black/50">
-                      {topic.questions} question{topic.questions === 1 ? '' : 's'}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {/* ---------- Questions ---------- */}
-        <section aria-labelledby="review-heading" className="space-y-3 scroll-mt-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="review-heading" className="text-sm font-extrabold">Questions and worked solutions</h2>
-              <p className="text-xs text-black/60">Jump to a question, or filter by result.</p>
-            </div>
-            <div className="flex flex-wrap border border-slate-300 rounded-lg overflow-hidden text-xs font-bold bg-white print:hidden" role="group" aria-label="Filter questions">
-              {(['all', 'correct', 'partial', 'incorrect', 'unanswered'] as Filter[])
-                .filter((key) => key === 'all' || counts[key as Outcome] > 0)
-                .map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFilter(key)}
-                    aria-pressed={filter === key}
-                    className={`px-3 py-1.5 border-r last:border-r-0 border-slate-200 cursor-pointer ${
-                      filter === key ? 'bg-ur-primary-dark text-white' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    {key === 'all' ? 'All' : OUTCOME[key as Outcome].label}{' '}
-                    <span className={filter === key ? 'text-white/70' : 'text-black/45'}>
-                      {key === 'all' ? total : counts[key as Outcome]}
-                    </span>
-                  </button>
-                ))}
-            </div>
-          </div>
-
-          {/* Question jump strip */}
-          <nav className="flex flex-wrap gap-1.5 print:hidden" aria-label="Jump to question">
-            {indexed.map(({ index, outcome }) => {
-              const meta = OUTCOME[outcome];
-              return (
-                <a
-                  key={index}
-                  href={`#rq-${index + 1}`}
-                  title={`Question ${index + 1}: ${meta.label}`}
-                  className={`w-9 h-9 flex items-center justify-center border text-xs font-extrabold rounded-lg hover:ring-2 hover:ring-ur-primary/30 ${meta.chip}`}
-                >
-                  {index + 1}
-                </a>
-              );
-            })}
-          </nav>
 
           {shown.length === 0 && (
-            <p className="p-6 bg-white border border-slate-200 text-xs text-center text-black/60 rounded-lg">
-              No questions in this view.
+            <p className="p-8 bg-white border border-slate-200 text-sm text-center text-black/55 rounded-2xl">
+              No questions here.
             </p>
           )}
 
@@ -399,6 +310,78 @@ export default function ExamReview({ session, reason, candidate }: Props) {
             <QuestionCard key={question.instanceId} question={question} number={index + 1} outcome={outcome} />
           ))}
         </section>
+
+        {/* ---------- Side panel ---------- */}
+        <aside className="lg:col-span-4 space-y-4 min-w-0 lg:sticky lg:top-4 print:hidden">
+          <nav className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4" aria-label="Jump to question">
+            <h3 className="text-sm font-extrabold text-ur-primary-dark">Question map</h3>
+            <div className="grid grid-cols-6 gap-2">
+              {indexed.map(({ index, outcome }) => {
+                const meta = OUTCOME[outcome];
+                return (
+                  <a
+                    key={index}
+                    href={`#rq-${index + 1}`}
+                    onClick={() => setFilter('all')}
+                    title={`Question ${index + 1}: ${meta.label}`}
+                    className={`aspect-square flex items-center justify-center text-xs font-extrabold tabular-nums rounded-lg transition hover:scale-105 ${meta.tile}`}
+                  >
+                    {index + 1}
+                  </a>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-3 border-t border-slate-100 text-[11px] font-semibold text-black/55">
+              {(['correct', 'partial', 'incorrect', 'unanswered'] as Outcome[])
+                .filter((o) => counts[o] > 0)
+                .map((o) => (
+                  <span key={o} className="inline-flex items-center gap-1.5">
+                    <span className={`w-2.5 h-2.5 rounded-sm ${OUTCOME[o].dot}`} /> {OUTCOME[o].label}
+                  </span>
+                ))}
+            </div>
+          </nav>
+
+          {topics.length > 0 && (
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4" aria-labelledby="topics-heading">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="topics-heading" className="text-sm font-extrabold text-ur-primary-dark">By topic</h3>
+                {weakTopics.length > 0 && (
+                  <span className="text-[11px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-full">
+                    {weakTopics.length} to revise
+                  </span>
+                )}
+              </div>
+              <ul className="space-y-3.5">
+                {topics.map((topic) => {
+                  const ok = topic.percentage >= passMark;
+                  return (
+                    <li key={topic.topic} className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="font-semibold truncate">{topic.title}</span>
+                        <span className={`font-bold tabular-nums shrink-0 ${ok ? 'text-green-700' : 'text-red-600'}`}>
+                          {topic.percentage}%
+                        </span>
+                      </div>
+                      <div className="relative h-1.5 bg-slate-100 rounded-full" title={`${topic.awarded}/${topic.max} marks`}>
+                        {topic.percentage > 0 && (
+                          <div
+                            className={`absolute inset-y-0 left-0 rounded-full ${ok ? 'bg-green-600' : 'bg-red-500'}`}
+                            style={{ width: `${Math.min(100, topic.percentage)}%` }}
+                          />
+                        )}
+                        <div className="absolute -top-1 -bottom-1 w-px bg-slate-400" style={{ left: `${passMark}%` }} aria-hidden />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-[11px] text-black/45 inline-flex items-center gap-1.5">
+                <span className="w-px h-3 bg-slate-400" aria-hidden /> Pass mark {passMark}%
+              </p>
+            </section>
+          )}
+        </aside>
       </main>
     </div>
   );
@@ -413,9 +396,9 @@ function ScoreRing({ percentage, passMark, passed }: { percentage: number; passM
   const mx = 60 + r * Math.cos((markAngle * Math.PI) / 180);
   const my = 60 + r * Math.sin((markAngle * Math.PI) / 180);
   return (
-    <div className="relative w-36 h-36 shrink-0 self-center md:self-auto" role="img" aria-label={`Score ${percentage}%, pass mark ${passMark}%`}>
+    <div className="relative w-32 h-32 shrink-0 self-center md:self-auto" role="img" aria-label={`Score ${percentage}%, pass mark ${passMark}%`}>
       <svg viewBox="0 0 120 120" className="w-full h-full">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#E2E8F0" strokeWidth="10" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#EEF2F6" strokeWidth="9" />
         {percentage > 0 && (
           <circle
             cx="60"
@@ -423,17 +406,17 @@ function ScoreRing({ percentage, passMark, passed }: { percentage: number; passM
             r={r}
             fill="none"
             stroke={passed ? '#16A34A' : '#EF4444'}
-            strokeWidth="10"
+            strokeWidth="9"
             strokeLinecap="round"
             strokeDasharray={`${(percentage / 100) * c} ${c}`}
             transform="rotate(-90 60 60)"
           />
         )}
-        <circle cx={mx} cy={my} r="4" fill="#0F172A" stroke="#fff" strokeWidth="2" />
+        <circle cx={mx} cy={my} r="3.5" fill="#142851" stroke="#fff" strokeWidth="2" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-extrabold tabular-nums leading-none">{Math.round(percentage)}%</span>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-black/50 mt-1">Pass {passMark}%</span>
+        <span className="text-3xl font-extrabold tabular-nums leading-none text-ur-primary-dark">{Math.round(percentage)}%</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-black/45 mt-1">Pass {passMark}%</span>
       </div>
     </div>
   );
@@ -443,23 +426,25 @@ function Stat({
   icon,
   label,
   value,
+  sub,
   tone = '',
-  children,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
+  sub?: string;
   tone?: string;
-  children?: ReactNode;
 }) {
   return (
-    <div className="p-4 sm:px-5 bg-white">
-      <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-black/55">
-        <span className="text-ur-ink">{icon}</span>
-        {label}
-      </dt>
-      <dd className={`text-xl font-extrabold tabular-nums mt-1 ${tone}`}>{value}</dd>
-      {children && <dd className="text-[11px] text-black/55">{children}</dd>}
+    <div className="px-4 py-3 bg-slate-50 rounded-xl flex items-center gap-3">
+      <span className="w-9 h-9 rounded-lg bg-white shadow-sm flex items-center justify-center shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <dt className="text-[11px] font-semibold text-black/50">{label}</dt>
+        <dd className={`text-base font-extrabold tabular-nums leading-tight ${tone}`}>
+          {value}
+          {sub && <span className="text-xs font-semibold text-black/40"> {sub}</span>}
+        </dd>
+      </div>
     </div>
   );
 }
@@ -475,122 +460,144 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
   return (
     <article
       id={`rq-${number}`}
-      className={`bg-white border border-slate-200 border-l-4 ${meta.bar} rounded-lg p-4 sm:p-5 space-y-3 scroll-mt-6 break-inside-avoid`}
+      className="bg-white border border-slate-200 rounded-2xl overflow-hidden scroll-mt-6 break-inside-avoid shadow-[0_1px_2px_#0000000a]"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-extrabold text-black/45">Question {number}</span>
-            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-bold uppercase tracking-wide rounded-lg ${meta.chip}`}>
-              <Icon className="w-3 h-3" />
-              {meta.label}
+      <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className={`w-7 h-7 rounded-lg text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 ${meta.tile}`}>
+            {number}
+          </span>
+          <span className={`inline-flex items-center gap-1 text-xs font-bold ${meta.text}`}>
+            <Icon className="w-3.5 h-3.5" />
+            {meta.label}
+          </span>
+          {question.topicTitle && (
+            <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/60 rounded-md truncate">
+              {question.topicTitle}
             </span>
-            {question.topicTitle && (
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-black/45">{question.topicTitle}</span>
-            )}
-          </div>
-          <p className="text-sm font-semibold leading-relaxed whitespace-pre-line">{question.prompt}</p>
+          )}
         </div>
-        <span className={`shrink-0 text-sm font-extrabold tabular-nums ${meta.text}`}>
-          {question.feedback?.awarded ?? 0}
-          <span className="text-black/40 font-bold">/{question.marks}</span>
+        <span className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-extrabold tabular-nums inline-flex items-center ${meta.pill}`}>
+          {question.feedback?.awarded ?? 0} / {question.marks}
         </span>
       </div>
 
-      {isChoice ? (
-        <ul className="grid gap-1.5">
-          {options.map((option, i) => {
-            const isCorrect = option.key === question.correctAnswer;
-            const isPicked = option.key === question.answer;
-            return (
-              <li
-                key={option.key}
-                className={`flex items-center gap-2.5 px-3 py-2 border rounded-lg text-xs ${
-                  isCorrect
-                    ? 'border-green-300 bg-green-50'
-                    : isPicked
-                      ? 'border-red-300 bg-red-50'
-                      : 'border-slate-200 bg-white text-black/70'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full border text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
+      <div className="p-5 space-y-4">
+        <p className="text-[15px] font-semibold leading-relaxed whitespace-pre-line text-ur-primary-dark">{question.prompt}</p>
+
+        {isChoice ? (
+          <ul className="grid gap-2">
+            {options.map((option, i) => {
+              const isCorrect = option.key === question.correctAnswer;
+              const isPicked = option.key === question.answer;
+              return (
+                <li
+                  key={option.key}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 border-2 rounded-xl text-sm ${
                     isCorrect
-                      ? 'bg-green-600 border-green-600 text-white'
+                      ? 'border-green-500 bg-green-50'
                       : isPicked
-                        ? 'bg-red-500 border-red-500 text-white'
-                        : 'bg-slate-50 border-slate-300'
+                        ? 'border-red-400 bg-red-50'
+                        : 'border-slate-100 text-black/60'
                   }`}
                 >
-                  {optionLabel(option.key, i)}
-                </span>
-                <span className="flex-1 font-medium">{option.text}</span>
-                {isPicked && (
-                  <span className={`text-[10px] font-bold uppercase ${isCorrect ? 'text-green-700' : 'text-red-600'}`}>
-                    Your answer
+                  <span
+                    className={`w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                      isCorrect ? 'bg-green-600 text-white' : isPicked ? 'bg-red-500 text-white' : 'bg-slate-100'
+                    }`}
+                  >
+                    {isCorrect ? <Check className="w-4 h-4" /> : isPicked ? <X className="w-4 h-4" /> : optionLabel(option.key, i)}
                   </span>
-                )}
-                {isCorrect && !isPicked && <span className="text-[10px] font-bold uppercase text-green-700">Correct answer</span>}
+                  <span className="flex-1 font-medium">{option.text}</span>
+                  {isPicked && (
+                    <span className={`text-[11px] font-bold ${isCorrect ? 'text-green-700' : 'text-red-600'}`}>Your answer</span>
+                  )}
+                  {isCorrect && !isPicked && <span className="text-[11px] font-bold text-green-700">Correct answer</span>}
+                </li>
+              );
+            })}
+            {!question.answered && (
+              <li className="text-xs font-semibold text-black/45 inline-flex items-center gap-1.5 pt-0.5">
+                <MinusCircle className="w-3.5 h-3.5" /> No option chosen
               </li>
-            );
-          })}
-          {!question.answered && <li className="text-[11px] text-black/50 pt-0.5">You did not choose an option.</li>}
-        </ul>
-      ) : (
-        <div className="grid gap-2 md:grid-cols-2">
-          <AnswerBox label="Your answer" tone={question.answered ? 'neutral' : 'empty'}>
-            {question.answered ? question.answer : 'Not answered'}
-          </AnswerBox>
-          {question.correctAnswer && (
-            <AnswerBox label={question.type === 'numeric' ? 'Correct answer' : 'Model answer'} tone="good">
-              {question.correctAnswer}
+            )}
+          </ul>
+        ) : (
+          <div className="space-y-2.5">
+            <AnswerBox label="Your answer" tone={question.answered ? (outcome === 'correct' ? 'good' : outcome === 'partial' ? 'warn' : 'bad') : 'empty'}>
+              {question.answered ? question.answer : 'Not answered'}
             </AnswerBox>
-          )}
-        </div>
-      )}
+            {question.correctAnswer && (
+              <AnswerBox label={question.type === 'numeric' ? 'Correct answer' : 'Model answer'} tone="model">
+                {question.correctAnswer}
+              </AnswerBox>
+            )}
+          </div>
+        )}
 
-      {showAi && (
-        <p className="flex items-start gap-2 p-2.5 bg-indigo-50 border border-indigo-100 rounded-lg text-xs text-indigo-950 leading-relaxed">
-          <Sparkles className="w-3.5 h-3.5 shrink-0 mt-px" />
-          <span>
-            <span className="font-bold">{question.feedback?.teacherMarked ? 'AI feedback (mark confirmed by your teacher): ' : 'Marker feedback: '}</span>
-            {aiFeedback}
-          </span>
-        </p>
-      )}
+        {(showAi || question.feedback?.teacherComment) && (
+          <div className="grid gap-2">
+            {showAi && (
+              <Note icon={<Sparkles className="w-4 h-4 text-violet-500" />} title={question.feedback?.teacherMarked ? 'Feedback · mark confirmed by teacher' : 'Feedback'} cls="bg-violet-50 text-violet-950">
+                {aiFeedback}
+              </Note>
+            )}
+            {question.feedback?.teacherComment && (
+              <Note icon={<MessageSquare className="w-4 h-4 text-emerald-600" />} title="Teacher" cls="bg-emerald-50 text-emerald-950">
+                {question.feedback.teacherComment}
+              </Note>
+            )}
+          </div>
+        )}
 
-      {question.feedback?.teacherComment && (
-        <p className="flex items-start gap-2 p-2.5 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-950 leading-relaxed">
-          <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-px" />
-          <span>
-            <span className="font-bold">Teacher's comment: </span>
-            {question.feedback.teacherComment}
-          </span>
-        </p>
-      )}
-
-      {question.explanation && (
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs leading-relaxed">
-          <p className="font-bold text-ur-primary-dark mb-0.5 inline-flex items-center gap-1.5">
-            <BookOpenCheck className="w-3.5 h-3.5" /> Worked solution
-          </p>
-          <p className="text-black/80">{question.explanation}</p>
-        </div>
-      )}
+        {question.explanation && (
+          <details open={outcome !== 'correct'} className="group border border-slate-200 rounded-xl">
+            <summary className="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between text-sm font-bold text-ur-primary-dark select-none">
+              <span className="inline-flex items-center gap-2">
+                <BookOpenCheck className="w-4 h-4 text-ur-ink" /> Worked solution
+              </span>
+              <ChevronDown className="w-4 h-4 text-black/40 transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="px-4 pb-4 text-sm text-black/75 leading-relaxed whitespace-pre-line">{question.explanation}</p>
+          </details>
+        )}
+      </div>
     </article>
   );
 }
 
-function AnswerBox({ label, tone, children }: { label: string; tone: 'neutral' | 'good' | 'empty'; children: ReactNode }) {
-  const cls =
-    tone === 'good'
-      ? 'border-green-200 bg-green-50/60'
-      : tone === 'empty'
-        ? 'border-dashed border-slate-300 bg-white text-black/45 italic'
-        : 'border-slate-200 bg-white';
+function Note({ icon, title, cls, children }: { icon: ReactNode; title: string; cls: string; children: ReactNode }) {
   return (
-    <div className={`p-3 border rounded-lg text-xs ${cls}`}>
-      <p className={`text-[10px] font-bold uppercase tracking-wide mb-1 not-italic ${tone === 'good' ? 'text-green-800' : 'text-black/50'}`}>
+    <div className={`flex items-start gap-2.5 p-3.5 rounded-xl text-sm leading-relaxed ${cls}`}>
+      <span className="shrink-0 mt-0.5">{icon}</span>
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider opacity-70">{title}</p>
+        <p>{children}</p>
+      </div>
+    </div>
+  );
+}
+
+function AnswerBox({
+  label,
+  tone,
+  children,
+}: {
+  label: string;
+  tone: 'good' | 'warn' | 'bad' | 'empty' | 'model';
+  children: ReactNode;
+}) {
+  const cls = {
+    good: 'border-l-green-500 bg-green-50/50',
+    warn: 'border-l-amber-400 bg-amber-50/50',
+    bad: 'border-l-red-400 bg-red-50/40',
+    empty: 'border-l-slate-300 bg-slate-50 text-black/45 italic',
+    model: 'border-l-green-600 bg-white ring-1 ring-green-200',
+  }[tone];
+  return (
+    <div className={`px-4 py-3 border-l-4 rounded-r-xl text-sm ${cls}`}>
+      <p className={`text-[11px] font-bold uppercase tracking-wider mb-1 not-italic ${tone === 'model' ? 'text-green-700' : 'text-black/50'}`}>
+        {tone === 'model' && <CheckCircle2 className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />}
         {label}
       </p>
       <p className="whitespace-pre-line leading-relaxed">{children}</p>
