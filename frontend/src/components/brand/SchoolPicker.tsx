@@ -129,7 +129,8 @@ export default function SchoolPicker({ schools, value, onChange, disabled, loadi
 
   // Results show only while searching (plus the "no schools yet" notice).
   const searching = query.trim().length > 0;
-  const showResults = searching || (!loading && !schools.length);
+  const noSchools = !loading && !error && !schools.length;
+  const showResults = searching || noSchools;
 
   return (
     <div ref={rootRef} className={`rounded-xl border ${border} bg-white overflow-hidden focus-within:ring-2 focus-within:ring-ur-primary/15`}>
@@ -146,15 +147,15 @@ export default function SchoolPicker({ schools, value, onChange, disabled, loadi
           aria-label="Search for your school or university"
           autoComplete="off"
           spellCheck={false}
-          disabled={disabled}
+          disabled={disabled || noSchools}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Search your school or university"
-          className="w-full pl-10 pr-3 py-3.5 text-sm text-black placeholder:text-slate-400 focus:outline-none"
+          placeholder={noSchools ? 'No schools to search yet' : 'Search your school or university'}
+          className="w-full pl-10 pr-3 py-3.5 text-sm text-black placeholder:text-slate-400 focus:outline-none disabled:bg-slate-50 disabled:cursor-not-allowed"
         />
       </div>
       {showResults && (
@@ -169,13 +170,19 @@ export default function SchoolPicker({ schools, value, onChange, disabled, loadi
               </span>
             </li>
           ))}
-        {!loading && !schools.length && (
+        {noSchools && (
           <li className="px-6 py-6 text-center">
             <EmptySchoolsArt />
             <span className="mt-3 block text-base font-bold text-black">No schools are open for sign-in yet</span>
             <span className="mt-1 mx-auto block max-w-xs text-xs text-black/60 leading-relaxed">
-              Your school has not been set up on the platform. Please contact your school’s examinations office.
+              Your school is not on the platform yet. Ask your examinations office, or bring your school on board.
             </span>
+            <a
+              href="/#for-schools"
+              className="mt-4 mr-2 inline-flex items-center gap-1.5 rounded-full bg-ur-primary px-4 py-2 text-xs font-semibold text-white hover:bg-ur-primary-hover"
+            >
+              Bring your school
+            </a>
             {onRetry && (
               <button
                 type="button"
