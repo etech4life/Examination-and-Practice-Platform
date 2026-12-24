@@ -555,6 +555,37 @@ export default function StudentDashboard() {
     );
   });
 
+  type Track = ModuleItem['assessments'][number];
+  const isOpen = (a: Track) => (a.availability ?? 'open') === 'open';
+  const launchAssessment = (module: ModuleItem, a: Track) =>
+    setSelectedExamBrief({
+      kind: 'assessment',
+      id: a.id,
+      courseCode: module.code,
+      courseTitle: module.title,
+      examTitle: a.title,
+      durationMinutes: a.durationMinutes,
+      questionCount: a.questionCount,
+      mode: a.mode,
+      hintsAllowed: a.hintsAllowed || a.mode === 'practice',
+      requiresCode: a.requiresCode,
+      closesAt: a.closesAt,
+      maxAttempts: a.maxAttempts,
+      attemptsUsed: a.attemptsUsed,
+      resultsRelease: a.resultsRelease,
+    });
+
+  // The one thing to do next: the weakest module (untried first), on the
+  // track its best score calls for.
+  const nextStep = (() => {
+    const candidates = modules.filter((m) => m.assessments.some(isOpen));
+    const weakest = [...candidates].sort((a, b) => (a.attempts ? a.best : -1) - (b.attempts ? b.best : -1))[0];
+    if (!weakest) return null;
+    const mode = recommendedMode(weakest);
+    const assessment = weakest.assessments.find((a) => a.mode === mode && isOpen(a)) || weakest.assessments.find(isOpen);
+    return assessment ? { module: weakest, assessment } : null;
+  })();
+
   const useDashboardPrefix = location.pathname.startsWith('/dashboard');
 
   const switchTab = (tab: string) => {
@@ -583,48 +614,48 @@ export default function StudentDashboard() {
                 initials
               )}
             </div>
-            <div className="space-y-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <h1 className="text-2xl sm:text-[1.75rem] font-extrabold text-white tracking-[-0.03em] break-words">
-                Welcome back, {displayName}
+                Hi, {displayName.split(' ').slice(-1)[0] || displayName}
               </h1>
-              <p className="text-xs sm:text-sm text-white/70 break-words">
-                Reg No:{' '}
-                <span className="font-semibold text-white tabular-nums">
-                  {student?.registrationNumber || 'N/A'}
-                </span>
-                {student?.program && (
-                  <>
-                    {' '}· {student.program} · {yearLabel}
-                  </>
-                )}
-              </p>
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                <span className="px-2.5 py-1 rounded-full bg-white/10 tabular-nums">{student?.registrationNumber || 'N/A'}</span>
+                {student?.program && <span className="px-2.5 py-1 rounded-full bg-white/10">{student.program}</span>}
+                <span className="px-2.5 py-1 rounded-full bg-white/10">{yearLabel}</span>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* One clear next action */}
+          {activeSession ? (
+            <Link
+              to={`/exam/session/${activeSession.id}`}
+              className="group flex items-center gap-4 rounded-2xl bg-white text-ur-navy pl-5 pr-4 py-3.5 shadow-lg hover:-translate-y-0.5 transition-transform min-w-0 md:max-w-md"
+            >
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700">Exam in progress</span>
+                <span className="block text-sm font-extrabold truncate">{activeSession.theme.course.code} · {activeSession.theme.assessment.title}</span>
+              </span>
+              <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 group-hover:bg-amber-600 text-white px-4 py-2.5 text-sm font-bold">
+                Resume <ArrowRight className="w-4 h-4" />
+              </span>
+            </Link>
+          ) : nextStep && isActiveStudent ? (
             <button
               type="button"
-              onClick={() => switchTab('modules')}
-              className="px-4 py-2.5 text-[13px] font-semibold bg-ur-accent hover:bg-ur-accent-hover hover:-translate-y-px text-white rounded-lg transition-all cursor-pointer inline-flex items-center gap-2"
+              onClick={() => launchAssessment(nextStep.module, nextStep.assessment)}
+              className="group text-left flex items-center gap-4 rounded-2xl bg-white text-ur-navy pl-5 pr-4 py-3.5 shadow-lg hover:-translate-y-0.5 transition-transform cursor-pointer min-w-0 md:max-w-md"
             >
-              <span>My Modules</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-ur-ink">Next step</span>
+                <span className="block text-sm font-extrabold truncate">{nextStep.module.code} · {MODE_META[nextStep.assessment.mode]?.label || 'Practice'}</span>
+                <span className="block text-[11px] text-ur-muted tabular-nums">{nextStep.assessment.durationMinutes} min · {nextStep.assessment.questionCount} questions</span>
+              </span>
+              <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-ur-accent group-hover:bg-ur-accent-hover text-white px-4 py-2.5 text-sm font-bold">
+                Start <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => switchTab('remaining')}
-              className="px-4 py-2.5 text-[13px] font-semibold border-[1.5px] border-white/35 text-white hover:bg-white hover:text-ur-primary-dark rounded-lg transition-colors cursor-pointer"
-            >
-              Past Papers
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab('profile')}
-              className="px-4 py-2.5 text-[13px] font-semibold border-[1.5px] border-white/35 text-white hover:bg-white hover:text-ur-primary-dark rounded-lg transition-colors cursor-pointer"
-            >
-              My Profile
-            </button>
-          </div>
+          ) : null}
         </div>
       </section>
 
@@ -635,7 +666,7 @@ export default function StudentDashboard() {
             {dataError}
           </div>
         )}
-        {activeSession && (
+        {activeSession && activeTab !== 'overview' && (
           <div
             role="status"
             className="p-4 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -713,60 +744,60 @@ export default function StudentDashboard() {
                 <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : modules.length}
                 </p>
-                <p className="text-[11px] text-black/60">
-                  {yearLabel} · {pastPaperCount} past paper{pastPaperCount === 1 ? '' : 's'}
-                </p>
               </button>
 
-              <div className="bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
+              <button
+                type="button"
+                onClick={() => switchTab('done')}
+                className="text-left bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] hover:border-slate-300 hover:shadow-sm transition cursor-pointer"
+              >
                 <div className="flex items-center justify-between text-xs font-semibold text-ur-muted">
-                  <span>Graded Attempts</span>
+                  <span>Exams done</span>
                   <CheckCircle2 className="w-5 h-5 text-ur-accent" strokeWidth={1.8} />
                 </div>
                 <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : doneCount}
                 </p>
-                <p className="text-[11px] text-black/60">
-                  {doneCount ? `${analytics?.passRate ?? 0}% passed · ${formatMinutes(analytics?.studyMinutes)} timed` : 'No attempts yet'}
-                </p>
-              </div>
+              </button>
 
               <div className="bg-white border border-slate-200 px-5 py-4 rounded-2xl space-y-1 shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]">
                 <div className="flex items-center justify-between text-xs font-semibold text-ur-muted">
-                  <span>Average Score</span>
+                  <span>Average</span>
                   <TrendingUp className="w-5 h-5 text-ur-ink" strokeWidth={1.8} />
                 </div>
                 <p className="text-3xl font-extrabold tracking-[-0.03em] text-ur-primary-dark leading-tight tabular-nums">
                   {isLoading ? '...' : `${averageScore}%`}
-                </p>
-                <p className="text-[11px] text-black/60">
-                  {doneCount ? `Best result ${analytics?.bestScore ?? 0}%` : 'Across all graded attempts'}
+                  {doneCount > 0 && (
+                    <span className="ml-2 text-xs font-bold text-ur-accent align-middle">best {analytics?.bestScore ?? 0}%</span>
+                  )}
                 </p>
               </div>
 
-              <div className="bg-gradient-to-br from-ur-primary to-ur-accent text-white px-5 py-4 rounded-2xl space-y-1 shadow-[0_10px_25px_-8px_#23a8de66]">
+              <button
+                type="button"
+                onClick={() => switchTab('certificates')}
+                className="text-left bg-gradient-to-br from-ur-primary to-ur-accent text-white px-5 py-4 rounded-2xl space-y-2 shadow-[0_10px_25px_-8px_#23a8de66] hover:-translate-y-0.5 transition-transform cursor-pointer"
+              >
                 <div className="flex items-center justify-between text-xs font-semibold text-white/85">
-                  <span>Readiness Credential</span>
+                  <span>Certificate</span>
                   <Award className="w-5 h-5 text-white" strokeWidth={1.8} />
                 </div>
-                <p className="text-xl font-extrabold text-white leading-tight tracking-tight">
+                <p className="text-xl font-extrabold text-white leading-tight tracking-tight flex items-center gap-2">
                   {certificate?.alreadyIssued
                     ? 'Issued'
                     : isCertEligible
-                      ? 'Ready to Claim'
+                      ? 'Claim now'
                       : checksTotal
-                        ? `${checksMet} of ${checksTotal} criteria met`
-                        : 'In Progress'}
+                        ? `${checksMet}/${checksTotal} done`
+                        : 'In progress'}
+                  <ArrowRight className="w-4 h-4" />
                 </p>
-                <button
-                  type="button"
-                  onClick={() => switchTab('certificates')}
-                  className="text-[11px] font-semibold text-white/90 hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  <span>Check eligibility</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
+                {!certificate?.alreadyIssued && checksTotal > 0 && (
+                  <span className="block h-1.5 rounded-full bg-white/25 overflow-hidden" aria-hidden>
+                    <span className="block h-full bg-white rounded-full" style={{ width: `${(checksMet / checksTotal) * 100}%` }} />
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* Two-Column Overview Layout */}
@@ -776,14 +807,9 @@ export default function StudentDashboard() {
                 {/* Registered modules with one-click tracks */}
                 <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-modules">
                   <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-3">
-                    <div>
-                      <h2 id="ov-modules" className="text-base font-extrabold text-ur-primary-dark">
-                        Continue with your modules
-                      </h2>
-                      <p className="text-xs text-black/60">
-                        Practice first, then a Mock.
-                      </p>
-                    </div>
+                    <h2 id="ov-modules" className="text-base font-extrabold text-ur-primary-dark">
+                      My modules
+                    </h2>
                     <button
                       type="button"
                       onClick={() => switchTab('modules')}
@@ -802,20 +828,10 @@ export default function StudentDashboard() {
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {modules.slice(0, 4).map((module) => {
-                        const practice = module.assessments.find((a) => a.mode === 'practice');
-                        const mock = module.assessments.find((a) => a.mode === 'mock');
-                        const launch = (a: NonNullable<typeof practice>) =>
-                          setSelectedExamBrief({
-                            kind: 'assessment',
-                            id: a.id,
-                            courseCode: module.code,
-                            courseTitle: module.title,
-                            examTitle: a.title,
-                            durationMinutes: a.durationMinutes,
-                            questionCount: a.questionCount,
-                            mode: a.mode,
-                            hintsAllowed: a.hintsAllowed || a.mode === 'practice',
-                          });
+                        const tracks = (['practice', 'mock', 'exam'] as const)
+                          .map((m) => module.assessments.find((a) => a.mode === m && isOpen(a)) ?? module.assessments.find((a) => a.mode === m))
+                          .filter((a): a is Track => Boolean(a));
+                        const label: Record<string, string> = { practice: 'Practice', mock: 'Mock', exam: 'Exam' };
                         return (
                           <li key={module.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
                             <div className="flex-1 min-w-0 space-y-1.5">
@@ -834,34 +850,33 @@ export default function StudentDashboard() {
                                     />
                                   )}
                                 </div>
-                                <span className="text-[11px] text-black/60 tabular-nums">
-                                  {module.attempts
-                                    ? `Best ${module.best}% · ${module.attempts} attempt${module.attempts === 1 ? '' : 's'}`
-                                    : 'Not attempted yet'}
+                                <span className="text-[11px] font-bold text-black/60 tabular-nums">
+                                  {module.attempts ? `${module.best}%` : 'New'}
                                 </span>
                               </div>
                             </div>
                             <div className="flex gap-2 shrink-0">
-                              {practice && (
-                                <button
-                                  type="button"
-                                  disabled={!isActiveStudent}
-                                  onClick={() => launch(practice)}
-                                  className="px-3 py-1.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white text-[11px] font-bold rounded-lg cursor-pointer"
-                                >
-                                  Practice
-                                </button>
-                              )}
-                              {mock && (
-                                <button
-                                  type="button"
-                                  disabled={!isActiveStudent}
-                                  onClick={() => launch(mock)}
-                                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-[11px] font-bold rounded-lg cursor-pointer"
-                                >
-                                  Mock
-                                </button>
-                              )}
+                              {tracks.map((a) => {
+                                const open = isOpen(a);
+                                const primary = a.mode === 'practice';
+                                return (
+                                  <button
+                                    key={a.id}
+                                    type="button"
+                                    disabled={!isActiveStudent || !open}
+                                    title={open ? a.title : availabilityText(a) ?? undefined}
+                                    onClick={() => launchAssessment(module, a)}
+                                    className={`px-3 py-1.5 text-[11px] font-bold rounded-lg cursor-pointer inline-flex items-center gap-1 disabled:cursor-not-allowed ${
+                                      primary
+                                        ? 'bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white'
+                                        : 'bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-45'
+                                    }`}
+                                  >
+                                    {a.requiresCode && <KeyRound className="w-3 h-3" />}
+                                    {label[a.mode] ?? a.mode}
+                                  </button>
+                                );
+                              })}
                             </div>
                           </li>
                         );
@@ -873,12 +888,9 @@ export default function StudentDashboard() {
                 {/* Past papers */}
                 <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-papers">
                   <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-3">
-                    <div>
-                      <h2 id="ov-papers" className="text-base font-extrabold text-ur-primary-dark">
-                        Past Paper Exams — {yearLabel}
-                      </h2>
-                      <p className="text-xs text-black/60">Verified papers, attempted exactly as originally set</p>
-                    </div>
+                    <h2 id="ov-papers" className="text-base font-extrabold text-ur-primary-dark">
+                      Past papers
+                    </h2>
                     <button
                       type="button"
                       onClick={() => switchTab('remaining')}
@@ -900,9 +912,14 @@ export default function StudentDashboard() {
                                 {exam.courseCode} · {exam.courseTitle}
                               </p>
                               <h3 className="text-sm font-bold text-black">{exam.examTitle}</h3>
-                              <p className="text-[11px] text-black/60 inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3" /> {exam.durationMinutes} min · {exam.questionCount} questions
-                              </p>
+                              <div className="flex gap-1.5 pt-0.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/70 rounded-md">
+                                  <Clock className="w-3 h-3" /> {exam.durationMinutes} min
+                                </span>
+                                <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/70 rounded-md">
+                                  {exam.questionCount} Q
+                                </span>
+                              </div>
                             </div>
                           </div>
                           <button
@@ -920,9 +937,6 @@ export default function StudentDashboard() {
                     <div className="py-10 text-center space-y-2 px-5">
                       <FileText className="w-8 h-8 text-slate-300 mx-auto" />
                       <p className="text-sm font-bold text-black">No past papers for {yearLabel} yet</p>
-                      <p className="text-xs text-black/60 max-w-sm mx-auto">
-                        Verified papers for your programme appear here once published.
-                      </p>
                     </div>
                   )}
                 </section>
@@ -932,16 +946,13 @@ export default function StudentDashboard() {
               <div className="lg:col-span-5 space-y-6 min-w-0">
                 <section className="bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]" aria-labelledby="ov-done">
                   <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between">
-                    <div>
-                      <h2 id="ov-done" className="text-base font-extrabold text-ur-primary-dark">Recent results</h2>
-                      <p className="text-xs text-black/60">Your latest graded attempts</p>
-                    </div>
+                    <h2 id="ov-done" className="text-base font-extrabold text-ur-primary-dark">Recent results</h2>
                     <button
                       type="button"
                       onClick={() => switchTab('done')}
                       className="text-xs font-bold text-ur-ink hover:underline cursor-pointer"
                     >
-                      View history
+                      All results
                     </button>
                   </div>
                   {isLoading ? (
@@ -989,7 +1000,6 @@ export default function StudentDashboard() {
                     <div className="py-8 text-center space-y-2 px-5">
                       <CheckCircle2 className="w-7 h-7 text-slate-300 mx-auto" />
                       <p className="text-xs font-bold text-black">No results yet</p>
-                      <p className="text-[11px] text-black/60">Scores and worked solutions appear here after you submit.</p>
                     </div>
                   )}
                 </section>
@@ -1000,10 +1010,7 @@ export default function StudentDashboard() {
                     <div className="px-5 py-4 border-b border-ur-border flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Target className="w-4 h-4 text-ur-ink" />
-                        <div>
-                          <h2 id="ov-focus" className="text-base font-extrabold text-ur-primary-dark">Focus areas</h2>
-                          <p className="text-xs text-black/60">Your weakest topics. Revise these first.</p>
-                        </div>
+                        <h2 id="ov-focus" className="text-base font-extrabold text-ur-primary-dark">Revise these</h2>
                       </div>
                     </div>
                     <ul className="p-5 space-y-4">
@@ -1031,9 +1038,6 @@ export default function StudentDashboard() {
                               )}
                               <div className="absolute -top-0.5 -bottom-0.5 left-1/2 w-px bg-slate-400" aria-hidden />
                             </div>
-                            <p className="text-[11px] text-black/55">
-                              {topic.courseCode} · {topic.questions} question{topic.questions === 1 ? '' : 's'} graded
-                            </p>
                           </li>
                         );
                       })}
@@ -1044,30 +1048,12 @@ export default function StudentDashboard() {
                         onClick={() => switchTab('modules')}
                         className="w-full py-2 border border-slate-300 hover:bg-slate-50 text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        Practise these topics <ArrowRight className="w-3.5 h-3.5" />
+                        Practise now <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </section>
                 )}
 
-                {/* Academic Integrity & Guidelines Reminder */}
-                <div className="bg-white border border-slate-200 border-l-4 border-l-ur-primary-dark p-5 rounded-lg space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ur-primary-dark">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Examination Readiness Rules</span>
-                  </div>
-                  <p className="text-xs text-black/70 leading-relaxed">
-                    Every session runs on a server-timed countdown with automatic answer saving. Leaving the exam tab
-                    counts as a strike.
-                  </p>
-                  <Link
-                    to="/guidelines"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-ur-ink hover:underline"
-                  >
-                    <span>Read Full Exam Guidelines</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
               </div>
             </div>
           </div>
