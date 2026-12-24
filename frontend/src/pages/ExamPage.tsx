@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bookmark,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -991,53 +992,68 @@ export default function ExamPage() {
             className="bg-white border border-slate-200 rounded-2xl shadow-[0_1px_3px_#0000000f] p-5 space-y-4"
             aria-label="Question navigator"
           >
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <h3 className="text-sm font-extrabold text-ur-primary-dark">Questions</h3>
-                <span className="text-xs font-bold text-black/55 tabular-nums">
-                  <span className="text-ur-ink">{answeredCount}</span> / {total} answered
-                </span>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-ur-primary-dark">Progress</h3>
+                <p className="text-xs font-semibold text-black/50 tabular-nums">
+                  <span className="text-ur-primary-dark">{answeredCount}</span> of {total} answered
+                </p>
               </div>
-              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden" aria-hidden>
-                <div
-                  className="h-full bg-ur-accent rounded-full transition-all duration-500"
-                  style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }}
-                />
-              </div>
+              <ProgressRing value={total ? answeredCount / total : 0} />
             </div>
-            <div className="grid grid-cols-5 gap-2">
+            <ol className="grid grid-cols-5 gap-y-5 pt-1" aria-label="Questions">
               {questions.map((q, index) => {
                 const isCurrent = index === currentIndex;
                 const isAnswered = Boolean((answers[q.instanceId] || '').trim());
                 const isFlagged = flagged.includes(q.instanceId);
+                const endOfRow = index % 5 === 4 || index === questions.length - 1;
                 return (
-                  <button
-                    key={q.instanceId}
-                    type="button"
-                    onClick={() => goTo(index)}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    aria-label={`Question ${index + 1}${isAnswered ? ', answered' : ', not answered'}${isFlagged ? ', flagged' : ''}`}
-                    className={`relative aspect-square rounded-xl text-sm font-extrabold tabular-nums transition-all cursor-pointer ${
-                      isCurrent
-                        ? 'bg-ur-primary-dark text-white shadow-md ring-2 ring-ur-primary ring-offset-2'
-                        : isAnswered
-                          ? 'bg-ur-accent/12 text-green-800 hover:bg-ur-accent/20'
-                          : 'bg-slate-100 text-black/60 hover:bg-slate-200'
-                    }`}
-                  >
-                    {index + 1}
-                    {isFlagged && (
-                      <Bookmark className="w-3 h-3 absolute -top-1 -right-1 fill-amber-500 text-amber-500" aria-hidden />
+                  <li key={q.instanceId} className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => goTo(index)}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      aria-label={`Question ${index + 1}${isAnswered ? ', answered' : ', not answered'}${isFlagged ? ', flagged' : ''}`}
+                      className={`relative z-10 w-9 h-9 shrink-0 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center cursor-pointer transition-all duration-300 ${
+                        isCurrent
+                          ? 'bg-ur-primary-dark text-white scale-110 shadow-[0_4px_12px_-2px_#14285166]'
+                          : isAnswered
+                            ? 'bg-ur-accent text-white hover:scale-105'
+                            : 'bg-white text-black/55 border-2 border-slate-200 hover:border-ur-primary/50 hover:text-ur-primary-dark'
+                      }`}
+                    >
+                      {isCurrent && (
+                        <span className="absolute -inset-1 rounded-full border-2 border-ur-primary animate-pulse" aria-hidden />
+                      )}
+                      {isAnswered && !isCurrent ? <Check className="w-4 h-4" strokeWidth={3} /> : index + 1}
+                      {isFlagged && (
+                        <span
+                          className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white"
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                    {!endOfRow && (
+                      <span className="flex-1 h-1 mx-1 rounded-full bg-slate-200 overflow-hidden" aria-hidden>
+                        <span
+                          className="block h-full bg-ur-accent rounded-full transition-[width] duration-500 ease-out"
+                          style={{ width: isAnswered ? '100%' : '0%' }}
+                        />
+                      </span>
                     )}
-                  </button>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] font-semibold text-black/55 pt-3 border-t border-slate-100">
-              <Legend className="bg-ur-accent/25">Answered</Legend>
-              <Legend className="bg-slate-200">Open</Legend>
               <span className="inline-flex items-center gap-1.5">
-                <Bookmark className="w-3 h-3 fill-amber-500 text-amber-500" /> Flagged · {flaggedCount}
+                <span className="w-3 h-3 rounded-full bg-ur-accent" /> Answered
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-white border-2 border-slate-200" /> Open
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-amber-500" /> Flagged · {flaggedCount}
               </span>
             </div>
             <button
@@ -1203,13 +1219,33 @@ function SaveIndicator({ state }: { state: SaveState }) {
   );
 }
 
-function Legend({ className, children }: { className: string; children: ReactNode }) {
+function ProgressRing({ value }: { value: number }) {
+  const r = 18;
+  const c = 2 * Math.PI * r;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={`w-3 h-3 rounded-lg ${className}`} /> {children}
-    </span>
+    <div className="relative w-12 h-12 shrink-0" role="img" aria-label={`${Math.round(value * 100)}% answered`}>
+      <svg viewBox="0 0 44 44" className="w-full h-full -rotate-90">
+        <circle cx="22" cy="22" r={r} fill="none" stroke="#E2E8F0" strokeWidth="4" />
+        <circle
+          cx="22"
+          cy="22"
+          r={r}
+          fill="none"
+          stroke="#39B24C"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - value)}
+          style={{ transition: 'stroke-dashoffset 600ms ease-out' }}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold tabular-nums text-ur-primary-dark">
+        {Math.round(value * 100)}%
+      </span>
+    </div>
   );
 }
+
 
 function IntegrityItem({ icon, label }: { icon: ReactNode; label: string }) {
   return (
