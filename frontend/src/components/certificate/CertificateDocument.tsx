@@ -99,24 +99,9 @@ function Seal({ active, schoolName, shortName, logo, platformName }: { active: b
 }
 
 // Border drawn on the A4 sheet itself (viewBox in millimetres): a navy outer
-// rule and two gold rules with concave corners, each corner holding a small
-// diamond, the way a print designer builds a certificate frame.
+// rule and two straight gold rules, with a small square mark in each corner.
 const W = 297;
 const H = 210;
-function concaveRect(i: number, r: number) {
-  return [
-    `M ${i + r} ${i}`,
-    `H ${W - i - r}`,
-    `A ${r} ${r} 0 0 0 ${W - i} ${i + r}`,
-    `V ${H - i - r}`,
-    `A ${r} ${r} 0 0 0 ${W - i - r} ${H - i}`,
-    `H ${i + r}`,
-    `A ${r} ${r} 0 0 0 ${i} ${H - i - r}`,
-    `V ${i + r}`,
-    `A ${r} ${r} 0 0 0 ${i + r} ${i}`,
-    'Z',
-  ].join(' ');
-}
 
 function Frame() {
   const corners: Array<[number, number]> = [
@@ -128,12 +113,12 @@ function Frame() {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
       <rect x="5" y="5" width={W - 10} height={H - 10} fill="none" stroke={NAVY} strokeWidth="1.1" />
-      <path d={concaveRect(7.4, 6)} fill="none" stroke={GOLD} strokeWidth="0.45" />
-      <path d={concaveRect(8.6, 4.8)} fill="none" stroke={GOLD} strokeWidth="0.18" />
+      <rect x="7.4" y="7.4" width={W - 14.8} height={H - 14.8} fill="none" stroke={GOLD} strokeWidth="0.45" />
+      <rect x="8.6" y="8.6" width={W - 17.2} height={H - 17.2} fill="none" stroke={GOLD} strokeWidth="0.18" />
       {corners.map(([x, y]) => (
         <g key={`${x}-${y}`}>
-          <rect x={x - 1.1} y={y - 1.1} width="2.2" height="2.2" fill={GOLD} transform={`rotate(45 ${x} ${y})`} />
-          <rect x={x - 0.45} y={y - 0.45} width="0.9" height="0.9" fill="#fff" transform={`rotate(45 ${x} ${y})`} />
+          <rect x={x - 1.1} y={y - 1.1} width="2.2" height="2.2" fill={GOLD} />
+          <rect x={x - 0.45} y={y - 0.45} width="0.9" height="0.9" fill="#fff" />
         </g>
       ))}
       {/* small centre marks on each side */}
@@ -143,7 +128,7 @@ function Frame() {
         [7.4, H / 2],
         [W - 7.4, H / 2],
       ].map(([x, y]) => (
-        <rect key={`m-${x}-${y}`} x={x - 0.8} y={y - 0.8} width="1.6" height="1.6" fill={GOLD} transform={`rotate(45 ${x} ${y})`} />
+        <rect key={`m-${x}-${y}`} x={x - 0.8} y={y - 0.8} width="1.6" height="1.6" fill={GOLD} />
       ))}
     </svg>
   );
@@ -235,7 +220,7 @@ export default function CertificateDocument({
           className={`relative z-10 h-full flex flex-col items-center text-center px-[7cqw] pb-[3.9cqw] ${state === 'issued' ? 'pt-[4.6cqw]' : 'pt-[5.9cqw]'}`}
         >
           {/* A. Institution */}
-          <SchoolLogo institution={institution} className="w-[6.4cqw] h-[6.4cqw] text-[2.3cqw]" rounded="rounded-full" />
+          <SchoolLogo institution={institution} className="w-[6.4cqw] h-[6.4cqw] text-[2.3cqw]" rounded="rounded-none" />
           <p className="mt-[0.8cqw] font-bold uppercase tracking-[0.28em] leading-tight text-[1.6cqw]" style={{ color: NAVY }}>
             {schoolName}
           </p>
@@ -351,7 +336,7 @@ export default function CertificateDocument({
               ) : (
                 <div
                   className="w-full h-full flex items-center justify-center text-center text-[0.78cqw] font-bold uppercase tracking-wider text-slate-400 leading-tight"
-                  style={{ background: 'repeating-linear-gradient(45deg, #F1F5F9 0 0.4cqw, #fff 0.4cqw 0.8cqw)' }}
+                  style={{ background: '#F1F5F9' }}
                 >
                   QR when
                   <br />

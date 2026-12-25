@@ -47,7 +47,7 @@ export function PlatformLogo({
 export function SchoolLogo({
   institution,
   className = 'h-10 w-10',
-  rounded = 'rounded-lg',
+  rounded = 'rounded-none',
 }: {
   institution: Pick<Institution, 'name' | 'logo' | 'primaryColor'> | null | undefined;
   className?: string;
@@ -72,8 +72,8 @@ export function SchoolLogo({
 export function CurrentSchoolMark({ className = 'w-9 h-9' }: { className?: string }) {
   const institution = useInstitution();
   return (
-    <span className={`${className} rounded-full bg-white p-0.5 shrink-0 inline-flex items-center justify-center overflow-hidden`}>
-      <SchoolLogo institution={institution} className="w-full h-full text-[0.7rem]" rounded="rounded-full" />
+    <span className={`${className} bg-white p-0.5 shrink-0 inline-flex items-center justify-center overflow-hidden`}>
+      <SchoolLogo institution={institution} className="w-full h-full text-[0.7rem]" rounded="rounded-none" />
     </span>
   );
 }

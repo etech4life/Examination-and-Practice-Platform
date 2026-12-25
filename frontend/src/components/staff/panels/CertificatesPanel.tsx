@@ -151,7 +151,7 @@ export default function CertificatesPanel() {
           </Field>
           <Field label="Signature image (optional)">
             <div className="flex items-center gap-2">
-              <div className="h-[42px] w-40 border border-slate-200 rounded-lg bg-white flex items-center justify-center overflow-hidden">
+              <div className="h-[42px] w-40 border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
                 {settings.signatureImage ? (
                   <img src={settings.signatureImage} alt="Signature" className="max-h-9 max-w-full object-contain" />
                 ) : (

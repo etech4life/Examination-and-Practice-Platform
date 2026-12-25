@@ -170,6 +170,7 @@ export interface StaffAssessment {
   blueprint: BlueprintRule[];
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
+  requireCamera: boolean;
   resultsRelease: ResultsRelease;
   resultsReleasedAt: string | null;
   /** Questions in one attempt (fixed list, blueprint total or questionCount). */
@@ -204,6 +205,7 @@ export interface AssessmentInput {
   blueprint?: BlueprintRule[];
   shuffleQuestions?: boolean;
   shuffleOptions?: boolean;
+  requireCamera?: boolean;
   resultsRelease?: ResultsRelease;
 }
 

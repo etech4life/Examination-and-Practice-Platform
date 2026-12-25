@@ -108,7 +108,7 @@ function StatusBadge({ status }: { status: 'issued' | 'revoked' | 'expired' | 'p
   }[status];
   const Icon = map.icon;
   return (
-    <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full ring-1 text-[11px] font-bold ${map.cls}`}>
+    <span className={`inline-flex items-center gap-1 h-6 px-2  ring-1 text-[11px] font-bold ${map.cls}`}>
       <Icon className="w-3.5 h-3.5" /> {map.label}
     </span>
   );
@@ -231,9 +231,9 @@ export default function CertificatesTab({
     window.setTimeout(() => printCertificate(`Certificate-${key}`), 120);
   };
 
-  const card = 'bg-white border border-ur-border rounded-2xl shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a]';
+  const card = 'bg-white border border-ur-border  ';
   const rowAction =
-    'h-8 px-2.5 rounded-lg text-xs font-bold text-ur-ink hover:bg-white hover:shadow-sm ring-1 ring-transparent hover:ring-ur-border inline-flex items-center gap-1 cursor-pointer';
+    'h-8 px-2.5  text-xs font-bold text-ur-ink hover:bg-white  ring-1 ring-transparent hover:ring-ur-border inline-flex items-center gap-1 cursor-pointer';
 
   const currentYear = eligibility?.academicYear || student.academicYear || '';
   const currentCredential = (credentials || []).find((c) => c.academicYear === currentYear) || null;
@@ -290,7 +290,7 @@ export default function CertificatesTab({
       <section className={`${card} overflow-hidden`} aria-labelledby="cert-status">
         <div className="grid lg:grid-cols-[1fr_auto]">
           <div className="p-5 sm:p-6 flex gap-4 sm:gap-5">
-            <div className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl grid place-items-center ${hero.iconBox}`}>
+            <div className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0  grid place-items-center ${hero.iconBox}`}>
               <hero.icon className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={1.8} />
             </div>
             <div className="min-w-0 flex-1">
@@ -306,7 +306,7 @@ export default function CertificatesTab({
                 <div className="mt-4 max-w-md" aria-hidden>
                   <div className="flex gap-1">
                     {eligibility!.checks.map((c) => (
-                      <span key={c.key} title={c.label} className={`h-1.5 flex-1 rounded-full ${c.met ? 'bg-green-600' : 'bg-slate-200'}`} />
+                      <span key={c.key} title={c.label} className={`h-1.5 flex-1  ${c.met ? 'bg-green-600' : 'bg-slate-200'}`} />
                     ))}
                   </div>
                   <p className="mt-1.5 text-[11px] font-semibold text-black/45 tabular-nums">
@@ -321,7 +321,7 @@ export default function CertificatesTab({
                     type="button"
                     onClick={() => void onClaim()}
                     disabled={claiming}
-                    className="h-10 px-5 bg-ur-accent hover:bg-ur-accent-hover disabled:opacity-60 text-white text-sm font-bold rounded-xl inline-flex items-center gap-2 cursor-pointer shadow-sm"
+                    className="h-10 px-5 bg-ur-accent hover:bg-ur-accent-hover disabled:opacity-60 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                   >
                     {claiming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4" />}
                     {claiming ? 'Issuing…' : 'Claim certificate'}
@@ -331,7 +331,7 @@ export default function CertificatesTab({
                   <button
                     type="button"
                     onClick={onContinue}
-                    className="h-10 px-5 bg-ur-primary-dark hover:bg-ur-navy text-white text-sm font-bold rounded-xl inline-flex items-center gap-2 cursor-pointer shadow-sm"
+                    className="h-10 px-5 bg-ur-primary-dark hover:bg-ur-navy text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                   >
                     Continue practising <ArrowRight className="w-4 h-4" />
                   </button>
@@ -341,7 +341,7 @@ export default function CertificatesTab({
                     <button
                       type="button"
                       onClick={() => downloadRow(currentCredential.code)}
-                      className="h-10 px-5 bg-ur-primary-dark hover:bg-ur-navy text-white text-sm font-bold rounded-xl inline-flex items-center gap-2 cursor-pointer shadow-sm"
+                      className="h-10 px-5 bg-ur-primary-dark hover:bg-ur-navy text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                     >
                       <Download className="w-4 h-4" /> Download PDF
                     </button>
@@ -349,7 +349,7 @@ export default function CertificatesTab({
                       href={verificationUrl(currentCredential.code, platformUrl)}
                       target="_blank"
                       rel="noopener"
-                      className="h-10 px-4 border border-ur-border hover:bg-slate-50 text-sm font-bold rounded-xl inline-flex items-center gap-2 text-ur-ink"
+                      className="h-10 px-4 border border-ur-border hover:bg-slate-50 text-sm font-bold inline-flex items-center gap-2 text-ur-ink"
                     >
                       <ShieldCheck className="w-4 h-4" /> Verify
                     </a>
@@ -396,7 +396,7 @@ export default function CertificatesTab({
         {loading || credentials === null ? (
           <div className="px-5 pb-5 space-y-2">
             {[0, 1].map((k) => (
-              <div key={k} className="h-14 rounded-xl bg-slate-100 animate-pulse" />
+              <div key={k} className="h-14 bg-slate-100 animate-pulse" />
             ))}
           </div>
         ) : rows.length === 0 ? (
@@ -426,7 +426,7 @@ export default function CertificatesTab({
                     className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer"
                   >
                     <span
-                      className={`w-10 h-10 shrink-0 rounded-xl grid place-items-center ${
+                      className={`w-10 h-10 shrink-0  grid place-items-center ${
                         status === 'issued'
                           ? 'bg-ur-primary-dark text-amber-300'
                           : status === 'revoked'
@@ -494,7 +494,7 @@ export default function CertificatesTab({
               <button
                 type="button"
                 onClick={() => void copyLink()}
-                className="h-9 px-3 rounded-lg text-xs font-bold text-slate-700 bg-white border border-ur-border hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 text-xs font-bold text-slate-700 bg-white border border-ur-border hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? 'Link copied' : 'Copy verification link'}
@@ -523,14 +523,14 @@ export default function CertificatesTab({
             </p>
           </div>
           {active?.kind === 'credential' ? (
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 bg-slate-100 text-[11px] font-bold text-slate-600">
               <Lock className="w-3.5 h-3.5" /> Frozen · {shortDate(active.credential.issuedAt)}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-green-50 text-[11px] font-bold text-green-700">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 bg-green-50 text-[11px] font-bold text-green-700">
               <span className="relative flex w-1.5 h-1.5">
-                <span className="absolute inset-0 rounded-full bg-green-500 animate-ping opacity-60" />
-                <span className="relative w-1.5 h-1.5 rounded-full bg-green-600" />
+                <span className="absolute inset-0 bg-green-500 animate-ping opacity-60" />
+                <span className="relative w-1.5 h-1.5 bg-green-600" />
               </span>
               Live
             </span>
@@ -597,14 +597,14 @@ export default function CertificatesTab({
                       </span>
                       {numeric && <span className="text-xs font-semibold text-black/40"> / {target}{unit}</span>}
                     </span>
-                    <div className="col-start-2 col-span-2 relative h-1.5 rounded-full bg-slate-100">
+                    <div className="col-start-2 col-span-2 relative h-1.5 bg-slate-100">
                       <div
-                        className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ${check.met ? 'bg-green-600' : 'bg-ur-primary'}`}
+                        className={`absolute inset-y-0 left-0  transition-[width] duration-700 ${check.met ? 'bg-green-600' : 'bg-ur-primary'}`}
                         style={{ width: `${fill}%` }}
                       />
                       {tick !== null && (
                         <span
-                          className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-ur-primary-dark/70"
+                          className="absolute -top-1 -bottom-1 w-0.5 bg-ur-primary-dark/70"
                           style={{ left: `calc(${tick}% - 1px)` }}
                           title={`Required: ${target}${unit}`}
                           aria-hidden

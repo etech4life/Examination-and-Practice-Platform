@@ -134,7 +134,7 @@ export function buildPastPaperQuestions(paper) {
 
 const SESSION_POPULATE = [
   { path: 'course', select: 'code title accent program yearOfStudy' },
-  { path: 'assessment', select: 'title mode durationMinutes passMark hintsAllowed pastPaper resultsRelease closesAt' },
+  { path: 'assessment', select: 'title mode durationMinutes passMark hintsAllowed requireCamera pastPaper resultsRelease closesAt' },
 ];
 
 export async function populateSession(session) {
@@ -321,6 +321,7 @@ export function sanitizeSession(session) {
           durationMinutes: session.assessment.durationMinutes,
           passMark: session.assessment.passMark,
           hintsAllowed: session.assessment.hintsAllowed,
+          requireCamera: session.assessment.requireCamera !== false,
         }
       : { id: session.assessment };
 

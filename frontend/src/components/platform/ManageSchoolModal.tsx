@@ -159,7 +159,7 @@ export default function ManageSchoolModal({
       )}
 
       {tab === 'wording' && (
-        <div className="mt-4 rounded-md border border-slate-200 p-3 space-y-1.5">
+        <div className="mt-4 border border-slate-200 p-3 space-y-1.5">
           <p className="text-xs font-bold text-slate-800">Direct sign-in link</p>
           <p className="text-[11px] text-slate-500">Share it with learners: the sign-in page opens with this school already chosen.</p>
           <div className="flex gap-2">
@@ -264,7 +264,7 @@ function SchoolStaffTab({ school }: { school: ManagedSchool }) {
       <p className="text-xs text-slate-600">
         School administrators manage their own lecturers, modules, question banks and exam rules. Lecturers are added by the school itself.
       </p>
-      <ul className="divide-y divide-slate-100 border border-slate-200 rounded-md">
+      <ul className="divide-y divide-slate-100 border border-slate-200">
         {staff.length === 0 && <li className="px-3 py-3 text-xs text-slate-500">No staff accounts yet.</li>}
         {staff.map((person) => (
           <li key={person.id} className="px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -283,7 +283,7 @@ function SchoolStaffTab({ school }: { school: ManagedSchool }) {
       </ul>
 
       {adding ? (
-        <div className="rounded-md border border-slate-200 p-3 space-y-3">
+        <div className="border border-slate-200 p-3 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Full name" htmlFor="new-admin-name">
               <input id="new-admin-name" className={inputClass} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />

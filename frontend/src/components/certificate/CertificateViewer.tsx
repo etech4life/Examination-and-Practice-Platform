@@ -94,12 +94,12 @@ export default function CertificateViewer({ children, fileName, verifyHref, offi
   };
 
   const tool =
-    'h-9 min-w-9 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
+    'h-9 min-w-9 px-2.5 inline-flex items-center justify-center gap-1.5  text-xs font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 
   return (
     <div
       ref={shellRef}
-      className={`flex flex-col bg-slate-100 border border-slate-200 overflow-hidden ${full ? 'h-screen' : 'rounded-2xl'}`}
+      className={`flex flex-col bg-slate-100 border border-slate-200 overflow-hidden ${full ? 'h-screen' : ''}`}
       onKeyDown={onKey}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200" role="toolbar" aria-label="Certificate viewer">
@@ -140,7 +140,7 @@ export default function CertificateViewer({ children, fileName, verifyHref, offi
             <button
               type="button"
               onClick={download}
-              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold text-white bg-ur-primary-dark hover:bg-ur-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary cursor-pointer"
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-white bg-ur-primary-dark hover:bg-ur-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary cursor-pointer"
             >
               <Download className="w-4 h-4" /> Download PDF
             </button>
@@ -162,7 +162,7 @@ export default function CertificateViewer({ children, fileName, verifyHref, offi
         aria-label="Certificate preview. Use plus and minus to zoom."
       >
         <div className="min-w-full min-h-full flex items-center justify-center" style={{ padding: pad / 2 }}>
-          <div className="shrink-0 shadow-[0_18px_50px_-18px_rgba(11,37,69,0.45)] ur-certificate-print bg-white" style={{ width }}>
+          <div className="shrink-0 ur-certificate-print bg-white" style={{ width }}>
             {children}
           </div>
         </div>

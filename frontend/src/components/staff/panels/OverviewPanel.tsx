@@ -75,8 +75,8 @@ export default function OverviewPanel() {
       {error && <Notice tone="warning" onRetry={load}>{error}</Notice>}
 
       {/* Welcome strip */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-ur-navy-deep via-ur-primary-dark to-ur-royal text-white rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-ur-primary/30 blur-3xl" />
+      <div className="relative overflow-hidden bg-ur-navy-deep text-white p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        
         <div>
           <p className="relative text-[11px] font-bold uppercase tracking-[0.12em] text-ur-primary-light">
             {isAdmin ? 'Administrator · whole school' : `Lecturer · ${cohort.scope || 'your programme'}`}
@@ -85,22 +85,22 @@ export default function OverviewPanel() {
             Welcome back{overview?.staff?.fullName ? `, ${overview.staff.fullName}` : ''}
           </h2>
           <p className="relative text-sm text-white/70 mt-1.5 flex items-center gap-2">
-            {live.length > 0 && <span className="h-2 w-2 rounded-full bg-ur-accent animate-pulse" />}
+            {live.length > 0 && <span className="h-2 w-2 bg-ur-accent animate-pulse" />}
             {live.length
               ? `${live.length} sitting an assessment now`
               : 'No assessments in progress'}
           </p>
         </div>
         <div className="relative flex flex-wrap gap-2">
-          <Link to="/staff/dashboard/exams" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-ur-accent text-white text-[13px] font-semibold hover:bg-ur-accent-hover hover:-translate-y-px transition-all">
+          <Link to="/staff/dashboard/exams" className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-ur-accent text-white text-[13px] font-semibold hover:bg-ur-accent-hover hover:-translate-y-px transition-all">
             <BookOpen className="w-4 h-4" /> Assessments
           </Link>
-          <Link to="/staff/dashboard/upload" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
+          <Link to="/staff/dashboard/upload" className="inline-flex items-center gap-1.5 px-4 py-2.5 border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
             <FileQuestion className="w-4 h-4" /> Question bank
           </Link>
-          <Link to="/staff/dashboard/monitor" className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
+          <Link to="/staff/dashboard/monitor" className="inline-flex items-center gap-1.5 px-4 py-2.5 border-[1.5px] border-white/35 text-white text-[13px] font-semibold hover:bg-white hover:text-ur-primary-dark transition-colors">
             <Activity className="w-4 h-4" /> Live monitor
-            {live.length > 0 && <span className="ml-0.5 px-1.5 rounded-full bg-ur-accent text-white tabular-nums">{live.length}</span>}
+            {live.length > 0 && <span className="ml-0.5 px-1.5 bg-ur-accent text-white tabular-nums">{live.length}</span>}
           </Link>
         </div>
       </div>
@@ -149,7 +149,7 @@ export default function OverviewPanel() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 self-center">Weakest</span>
                       {course.weakestTopics.map((topic) => (
-                        <span key={topic.topic} className="px-2 py-0.5 rounded-full bg-amber-50 text-[10px] font-semibold text-amber-800">
+                        <span key={topic.topic} className="px-2 py-0.5 bg-amber-50 text-[10px] font-semibold text-amber-800">
                           {topic.title} · {topic.percentage}%
                         </span>
                       ))}

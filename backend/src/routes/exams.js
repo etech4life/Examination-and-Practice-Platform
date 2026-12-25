@@ -37,7 +37,14 @@ const CLIENT_INTEGRITY_EVENTS = new Set([
   'screenshot_key',
   'devtools_key',
   'print_attempt',
+  // Camera checks (log only, never strikes). Reported by the browser after
+  // the condition has lasted a few seconds.
+  'camera_no_face',
+  'camera_multiple_faces',
+  'camera_covered',
+  'camera_off',
 ]);
+const CAMERA_EVENT_DEBOUNCE_MS = 15000;
 
 async function findOwnedSession(sessionId, studentId) {
   if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
@@ -216,13 +223,23 @@ router.post(
     let endsAt = now.getTime() + session.durationSeconds * 1000;
     // A scheduled paper ends at its closing time (plus the candidate's extra
     // time), even for a student who starts late.
-    const assessment = await Assessment.findById(session.assessment).select('closesAt').lean();
+    const assessment = await Assessment.findById(session.assessment).select('closesAt requireCamera').lean();
+    // The browser confirms the camera is on and a face was seen. This is a
+    // gate for honest students and an audit record, not proof: a modified
+    // client could send it without a camera.
+    const cameraRequired = assessment?.requireCamera !== false;
+    if (cameraRequired && req.body?.cameraReady !== true) {
+      throw new ApiError(403, 'Turn on your camera to start this exam.', { code: 'CAMERA_REQUIRED' });
+    }
     if (assessment?.closesAt) {
       const hardStop = new Date(assessment.closesAt).getTime() + (session.extraSeconds || 0) * 1000;
       if (hardStop <= now.getTime()) {
         throw new ApiError(403, 'This assessment has closed.', { code: 'CLOSED' });
       }
       endsAt = Math.min(endsAt, hardStop);
+    }
+    if (cameraRequired) {
+      session.integrityEvents.push({ type: 'camera_ready', at: now, meta: { message: 'Camera on and face detected at start' } });
     }
     session.begun = true;
     session.begunAt = now;
@@ -405,10 +422,15 @@ router.post(
       .find((event) => event.type === 'tab_hidden');
     const isDuplicateStrike =
       type === 'tab_hidden' && lastStrike && now - new Date(lastStrike.at).getTime() < STRIKE_DEBOUNCE_MS;
+    // A flickering camera condition is one event, not dozens.
+    const lastSame = type.startsWith('camera_')
+      ? [...session.integrityEvents].reverse().find((event) => event.type === type)
+      : null;
+    const isDuplicateCamera = Boolean(lastSame && now - new Date(lastSame.at).getTime() < CAMERA_EVENT_DEBOUNCE_MS);
 
     // Cap message size and event count: this is client-supplied and would
     // otherwise let one session grow toward MongoDB's 16 MB document limit.
-    if (!isDuplicateStrike && session.integrityEvents.length < MAX_INTEGRITY_EVENTS) {
+    if (!isDuplicateStrike && !isDuplicateCamera && session.integrityEvents.length < MAX_INTEGRITY_EVENTS) {
       session.integrityEvents.push({
         type,
         at: new Date(now),

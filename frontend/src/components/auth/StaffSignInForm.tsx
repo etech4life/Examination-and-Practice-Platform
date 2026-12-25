@@ -214,7 +214,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:text-black hover:bg-slate-100 cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-black hover:bg-slate-100 cursor-pointer"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
             >
@@ -238,8 +238,8 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
 
   const codePane = (
     <>
-      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-        <span className="h-10 w-10 shrink-0 rounded-lg bg-ur-primary-dark/10 text-ur-primary-dark inline-flex items-center justify-center">
+      <div className="flex items-center gap-3 border border-slate-200 bg-slate-50 px-3 py-2.5">
+        <span className="h-10 w-10 shrink-0 bg-ur-primary-dark/10 text-ur-primary-dark inline-flex items-center justify-center">
           <MailCheck className="w-5 h-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -250,7 +250,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
           type="button"
           onClick={backToCredentials}
           disabled={isLoading}
-          className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-ur-primary-dark hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-ur-primary-dark hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Change
@@ -280,7 +280,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
                 onKeyDown={(e) => handleOtpKeyDown(i, e)}
                 aria-label={`Digit ${i + 1}`}
                 aria-invalid={Boolean(errorFor('code'))}
-                className={`h-12 w-full text-center text-lg font-bold rounded-lg border bg-white focus:outline-none focus:ring-2 tabular-nums transition-all ${inputState(Boolean(errorFor('code')))}`}
+                className={`h-12 w-full text-center text-lg font-bold  border bg-white focus:outline-none focus:ring-2 tabular-nums transition-all ${inputState(Boolean(errorFor('code')))}`}
               />
             ))}
           </div>

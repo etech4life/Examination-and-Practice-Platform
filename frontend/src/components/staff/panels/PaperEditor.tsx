@@ -249,13 +249,13 @@ export default function PaperEditor({
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-ur-bg" role="dialog" aria-modal="true" aria-label={`Paper editor for ${module.code}`}>
       {/* Title bar */}
-      <header className="dts-rule shrink-0 bg-white border-b border-slate-200">
+      <header className="shrink-0 bg-white border-b border-slate-200">
         <div className="h-14 px-3 sm:px-5 flex items-center gap-3">
           <button
             type="button"
             onClick={step === 'review' ? () => setStep('write') : onClose}
             disabled={Boolean(busy)}
-            className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+            className="p-2 text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
             aria-label={step === 'review' ? 'Back to the paper' : 'Close the paper editor'}
           >
             {step === 'review' ? <ArrowLeft className="w-5 h-5" /> : <X className="w-5 h-5" />}
@@ -278,7 +278,7 @@ export default function PaperEditor({
                 <li key={s.id} className="flex items-center gap-2">
                   {i > 0 && <span className="w-8 h-px bg-slate-300" aria-hidden="true" />}
                   <span className={`inline-flex items-center gap-1.5 ${active ? 'text-ur-ink' : done ? 'text-ur-accent' : 'text-slate-400'}`}>
-                    <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${active ? 'bg-ur-primary text-white' : done ? 'bg-ur-accent text-white' : 'bg-slate-200'}`}>
+                    <span className={`w-5 h-5  flex items-center justify-center text-[10px] ${active ? 'bg-ur-primary text-white' : done ? 'bg-ur-accent text-white' : 'bg-slate-200'}`}>
                       {done ? <Check className="w-3 h-3" /> : i + 1}
                     </span>
                     {s.label}
@@ -315,7 +315,7 @@ export default function PaperEditor({
                   key={type}
                   type="button"
                   onClick={() => insert(type)}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer transition-colors"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer transition-colors"
                 >
                   <Icon className="w-4 h-4 text-ur-ink" strokeWidth={1.8} />
                   {label}
@@ -333,7 +333,7 @@ export default function PaperEditor({
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={Boolean(busy)}
-                className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer transition-colors disabled:opacity-50"
+                className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer transition-colors disabled:opacity-50"
               >
                 {busy === 'upload' ? <Loader2 className="w-4 h-4 animate-spin text-ur-ink" /> : <FileUp className="w-4 h-4 text-ur-ink" strokeWidth={1.8} />}
                 Open Word / PDF
@@ -344,7 +344,7 @@ export default function PaperEditor({
                   onClick={() => {
                     if (window.confirm('Clear the whole paper? This cannot be undone.')) setPaper('');
                   }}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.8} />
                   Clear
@@ -378,7 +378,7 @@ export default function PaperEditor({
 
           {/* Page */}
           <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
-            <div className="mx-auto max-w-[816px] bg-white rounded-sm shadow-[0_1px_3px_#00000014,0_10px_30px_-10px_#14285126] ring-1 ring-slate-200 min-h-[1056px] px-6 sm:px-[72px] py-10 sm:py-[64px]">
+            <div className="mx-auto max-w-[816px] bg-white ring-1 ring-slate-200 min-h-[1056px] px-6 sm:px-[72px] py-10 sm:py-[64px]">
               <div className="mb-6 pb-4 border-b border-slate-200 text-center">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{module.program}</p>
                 <p className="mt-1 text-lg font-extrabold text-ur-primary-dark">
@@ -459,7 +459,7 @@ export default function PaperEditor({
                     { uid: nextUid++, type: 'mcq', prompt: '', options: ['', '', '', ''], correctAnswer: '', modelAnswer: '', keywords: [], marks: 1, difficulty: 'medium', topic: topics[0]?.title || 'General', explanation: '' },
                   ])
                 }
-                className="w-full py-4 rounded-2xl border-2 border-dashed border-slate-300 text-sm font-semibold text-slate-500 hover:border-ur-primary hover:text-ur-ink cursor-pointer transition-colors inline-flex items-center justify-center gap-2"
+                className="w-full py-4 border-2 border-dashed border-slate-300 text-sm font-semibold text-slate-500 hover:border-ur-primary hover:text-ur-ink cursor-pointer transition-colors inline-flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Add a question
               </button>
@@ -480,9 +480,9 @@ function SmallToggle({ checked, disabled, onChange, label, title }: { checked: b
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative w-8 h-[18px] rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed ${checked ? 'bg-ur-primary' : 'bg-slate-300'}`}
+        className={`relative w-8 h-[18px]  transition-colors cursor-pointer disabled:cursor-not-allowed ${checked ? 'bg-ur-primary' : 'bg-slate-300'}`}
       >
-        <span className={`absolute top-[2px] left-[2px] w-[14px] h-[14px] bg-white rounded-full shadow transition-transform ${checked ? 'translate-x-[14px]' : ''}`} />
+        <span className={`absolute top-[2px] left-[2px] w-[14px] h-[14px] bg-white   transition-transform ${checked ? 'translate-x-[14px]' : ''}`} />
       </button>
       {label === 'Use AI' && <Sparkles className={`w-3.5 h-3.5 ${checked ? 'text-violet-500' : 'text-slate-400'}`} />}
       {label}
@@ -519,7 +519,7 @@ function DraftCard({
 
   return (
     <article
-      className={`bg-white rounded-2xl border shadow-[0_1px_3px_#00000014,0_1px_2px_#0000000a] ${
+      className={`bg-white  border  ${
         problem ? 'border-amber-300' : 'border-ur-border'
       }`}
     >
@@ -559,7 +559,7 @@ function DraftCard({
         <datalist id={listId}>
           {topics.map((t) => <option key={t.key} value={t.title} />)}
         </datalist>
-        <button type="button" onClick={onRemove} aria-label={`Remove question ${index + 1}`} className="ml-auto p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer">
+        <button type="button" onClick={onRemove} aria-label={`Remove question ${index + 1}`} className="ml-auto p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer">
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
@@ -602,7 +602,7 @@ function DraftCard({
                     onClick={() => onChange({ correctAnswer: key })}
                     aria-label={`Mark option ${key} as correct`}
                     aria-pressed={correct}
-                    className={`w-8 h-8 shrink-0 rounded-full text-xs font-bold flex items-center justify-center cursor-pointer transition-colors ${
+                    className={`w-8 h-8 shrink-0  text-xs font-bold flex items-center justify-center cursor-pointer transition-colors ${
                       correct ? 'bg-ur-accent text-white' : 'border-[1.5px] border-slate-300 text-slate-500 hover:border-ur-accent'
                     }`}
                   >
@@ -624,7 +624,7 @@ function DraftCard({
                         onChange({ options, correctAnswer: current === i ? '' : current > i ? letter(current - 1) : draft.correctAnswer });
                       }}
                       aria-label={`Remove option ${key}`}
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-red-600 cursor-pointer"
+                      className="p-1.5 text-slate-300 hover:text-red-600 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -649,7 +649,7 @@ function DraftCard({
                 role="radio"
                 aria-checked={draft.correctAnswer === v}
                 onClick={() => onChange({ correctAnswer: v })}
-                className={`px-5 py-2 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                className={`px-5 py-2  text-sm font-semibold cursor-pointer transition-colors ${
                   draft.correctAnswer === v ? 'bg-ur-accent text-white' : 'border-[1.5px] border-slate-200 text-slate-600 hover:border-ur-accent'
                 }`}
               >

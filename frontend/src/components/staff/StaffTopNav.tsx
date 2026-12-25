@@ -57,12 +57,12 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
   }, [profileOpen]);
 
   return (
-    <header className="dts-rule fixed top-0 left-0 right-0 z-50 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center px-3 sm:px-5 gap-2.5 sm:gap-4">
+    <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-white/95 border-b border-slate-200 flex items-center px-3 sm:px-5 gap-2.5 sm:gap-4">
       {/* Mobile Menu Button - opens the sidebar drawer on mobile */}
       <button
         type="button"
         onClick={onMenuToggle}
-        className="p-1.5 -ml-1 text-black hover:bg-slate-100 rounded-lg transition-colors lg:hidden cursor-pointer"
+        className="p-1.5 -ml-1 text-black hover:bg-slate-100 transition-colors lg:hidden cursor-pointer"
         aria-label="Open navigation menu"
       >
         <Menu className="w-5 h-5" />
@@ -70,7 +70,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
 
       {/* The staff member's school */}
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        <SchoolLogo institution={school} className="h-8 w-8 text-[10px]" rounded="rounded-md" />
+        <SchoolLogo institution={school} className="h-8 w-8 text-[10px]" rounded="" />
         <div className="leading-tight min-w-0">
           <span className="block text-sm font-extrabold text-ur-primary-dark tracking-tight leading-none truncate max-w-[11rem] sm:max-w-xs">
             {school?.name || 'Staff console'}
@@ -84,7 +84,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
       {/* Right controls */}
       <div className="ml-auto flex items-center gap-2 shrink-0">
         <span
-          className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.06em] ${
+          className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1  text-[10px] font-bold uppercase tracking-[0.06em] ${
             isAdmin ? 'bg-violet-50 text-violet-700' : 'bg-ur-primary-soft text-ur-ink'
           }`}
         >
@@ -97,10 +97,10 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
           <button
             type="button"
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-1.5 py-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-1.5 py-1 hover:bg-slate-50 transition-colors cursor-pointer"
             aria-expanded={profileOpen}
           >
-            <div className="w-8 h-8 rounded-full bg-ur-primary ring-2 ring-ur-primary/20 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 bg-ur-primary ring-2 ring-ur-primary/20 flex items-center justify-center shrink-0">
               <span className="text-[10px] font-bold text-white">{initials}</span>
             </div>
             <span className="hidden sm:block text-[13px] font-semibold text-black max-w-[140px] truncate">
@@ -114,7 +114,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_10px_30px_#0000001f] p-1.5 z-50">
+            <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200 p-1.5 z-50">
               <div className="px-3.5 py-2.5 border-b border-slate-100">
                 <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
                 <p className="text-[10px] text-slate-500 truncate">{staff?.email}</p>
@@ -125,7 +125,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
                   setProfileOpen(false);
                   navigate('/staff/dashboard/profile');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-slate-700 hover:bg-ur-primary-soft hover:text-ur-ink transition-colors cursor-pointer"
               >
                 <User className="w-3.5 h-3.5 text-slate-400" />
                 My Profile
@@ -134,7 +134,7 @@ export default function StaffTopNav({ onMenuToggle }: StaffTopNavProps) {
                 type="button"
                 onClick={() => void handleSignOut()}
                 disabled={signingOut}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5 text-red-500" />
                 {signingOut ? 'Signing out...' : 'Sign out'}

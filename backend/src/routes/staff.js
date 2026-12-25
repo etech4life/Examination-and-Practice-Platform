@@ -182,7 +182,7 @@ router.get(
       student: { $in: scopedStudents },
       $or: [
         { tabSwitchCount: { $gt: 0 } },
-        { 'integrityEvents.type': { $in: ['integrity_auto_submit', 'window_blur', 'fullscreen_exit', 'screenshot_key', 'devtools_key'] } },
+        { 'integrityEvents.type': { $in: ['integrity_auto_submit', 'window_blur', 'fullscreen_exit', 'screenshot_key', 'devtools_key', 'camera_no_face', 'camera_multiple_faces', 'camera_covered', 'camera_off'] } },
         ...(includeActive ? [{ status: 'in_progress' }] : []),
       ],
     })

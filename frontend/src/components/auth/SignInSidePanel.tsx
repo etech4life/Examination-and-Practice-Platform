@@ -60,7 +60,7 @@ function SchoolAvatars({ schools, loading }: { schools: Institution[]; loading: 
     return (
       <div className="flex -space-x-2.5" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="h-11 w-11 rounded-full bg-white/15 ring-2 ring-ur-navy animate-pulse" />
+          <span key={i} className="h-11 w-11 bg-white/15 ring-2 ring-ur-navy animate-pulse" />
         ))}
       </div>
     );
@@ -72,12 +72,12 @@ function SchoolAvatars({ schools, loading }: { schools: Institution[]; loading: 
       {shown.length > 0 && (
         <div className="flex -space-x-2.5">
           {shown.map((school) => (
-            <span key={school.code} title={school.name} className="h-11 w-11 rounded-full bg-white p-0.5 ring-2 ring-white/30 shadow-lg">
-              <SchoolLogo institution={school} className="h-full w-full text-[9px] tracking-tight" rounded="rounded-full" />
+            <span key={school.code} title={school.name} className="h-11 w-11 bg-white p-0.5 ring-2 ring-white/30">
+              <SchoolLogo institution={school} className="h-full w-full text-[9px] tracking-tight" rounded="" />
             </span>
           ))}
           {extra > 0 && (
-            <span className="h-11 w-11 rounded-full bg-white/15 ring-2 ring-white/30 inline-flex items-center justify-center text-xs font-bold text-white">
+            <span className="h-11 w-11 bg-white/15 ring-2 ring-white/30 inline-flex items-center justify-center text-xs font-bold text-white">
               +{extra}
             </span>
           )}
@@ -117,12 +117,12 @@ export default function SignInSidePanel(props: Props) {
         <div className="flex items-center gap-4">
           <SchoolLogo
             institution={school}
-            className="h-[76px] w-[76px] text-lg drop-shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
-            rounded="rounded-xl"
+            className="h-[76px] w-[76px] text-lg"
+            rounded=""
           />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Signing in to</p>
-            <h2 className="text-xl xl:text-2xl font-extrabold leading-tight text-white [text-shadow:0_2px_18px_#00000040]">{school.name}</h2>
+            <h2 className="text-xl xl:text-2xl font-extrabold leading-tight text-white">{school.name}</h2>
             <p className="mt-0.5 text-[13px] text-white/65">
               {schoolTypeName(school.type)}
               {school.city ? ` · ${school.city}` : ''}
@@ -130,7 +130,7 @@ export default function SignInSidePanel(props: Props) {
             </p>
           </div>
         </div>
-        <ul className="mt-7 divide-y divide-white/10 rounded-2xl bg-white/[0.08] ring-1 ring-white/15 backdrop-blur-md px-4">
+        <ul className="mt-7 divide-y divide-white/10 bg-white/[0.08] ring-1 ring-white/15 px-4">
           <DetailRow icon={<IdCard className="w-4 h-4" />} label="Your ID" value={labels.studentId} note={school.studentIdHint || undefined} />
           <DetailRow icon={<KeyRound className="w-4 h-4" />} label="Password" value="Your student PIN" />
           <DetailRow icon={<Layers className="w-4 h-4" />} label="Modules by" value={`${labels.group} and ${labels.level.toLowerCase()}`} />
@@ -148,8 +148,8 @@ export default function SignInSidePanel(props: Props) {
     badge = { icon: <GraduationCap className="w-3.5 h-3.5" />, text: 'Student portal' };
     body = (
       <>
-        <h2 className="text-2xl xl:text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white [text-shadow:0_2px_24px_#00000047]">
-          Practise your real exams, <span className="dts-gradient-text">the way exam day feels.</span>
+        <h2 className="text-2xl xl:text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
+          Practise your real exams, <span className="text-ur-primary-light">the way exam day feels.</span>
         </h2>
         <div className="mt-6">
           <SchoolAvatars schools={props.schools} loading={props.loading} />
@@ -172,9 +172,9 @@ export default function SignInSidePanel(props: Props) {
           minutes.
         </p>
         <ul className="mt-7 space-y-3 text-[13px] text-white/70">
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ur-accent" />No email after a minute? Check your spam or junk folder.</li>
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ur-accent" />Paste the whole code into the first box to fill all six.</li>
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ur-accent" />Never share the code, even with the platform team.</li>
+          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />No email after a minute? Check your spam or junk folder.</li>
+          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />Paste the whole code into the first box to fill all six.</li>
+          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />Never share the code, even with the platform team.</li>
         </ul>
       </>
     );
@@ -200,18 +200,11 @@ export default function SignInSidePanel(props: Props) {
       {/* Background: slow photo crossfade under a drifting wash in the school colour */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <PhotoSlideshow />
-        <div
-          className="absolute inset-0 animate-gradient-pan transition-[background-image] duration-700"
-          style={{
-            backgroundImage: `linear-gradient(135deg, ${accent}e6 0%, #0D1B38e0 30%, ${accent}b3 55%, #142851e6 80%, ${accent}d9 100%)`,
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-ur-navy-deep/90 via-ur-navy-deep/20 to-transparent" />
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
-        <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full border border-white/10" />
+        <div className="absolute inset-0 bg-ur-navy-deep/85" />
+        <div className="absolute inset-x-0 top-0 h-1 transition-colors duration-700" style={{ backgroundColor: accent }} />
       </div>
 
-      <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 ring-1 ring-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+      <span className="relative inline-flex w-fit items-center gap-1.5 bg-white/15 ring-1 ring-white/20 px-3 py-1 text-[11px] font-semibold text-white">
         {badge.icon}
         {badge.text}
       </span>

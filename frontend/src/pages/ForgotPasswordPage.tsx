@@ -225,7 +225,7 @@ export default function ForgotPasswordPage() {
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-ur-navy-deep/95 via-ur-primary-dark/88 to-ur-navy-deep/70" />
+        <div className="absolute inset-0 bg-ur-navy-deep/88" />
 
         {/* Top brand header */}
         <div className="relative z-10 flex items-center gap-3">
@@ -295,7 +295,7 @@ export default function ForgotPasswordPage() {
                 return (
                   <div key={item.num} className="flex items-center gap-1.5">
                     <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
+                      className={`w-5 h-5  flex items-center justify-center text-[10px] font-extrabold ${
                         isActive
                           ? 'bg-ur-primary text-white'
                           : isCompleted
@@ -325,7 +325,7 @@ export default function ForgotPasswordPage() {
 
           {/* Error banner */}
           {errorMessage && (
-            <div className="p-3 lg:p-2.5 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
+            <div className="p-3 lg:p-2.5 bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
               <div className="flex items-center gap-1.5 font-bold text-red-700">
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
                 <span>Error</span>
@@ -336,7 +336,7 @@ export default function ForgotPasswordPage() {
 
           {/* Status info banner */}
           {statusMessage && !errorMessage && step !== 'done' && (
-            <div className="p-3 lg:p-2.5 rounded-lg bg-slate-50 border-l-4 border-ur-primary text-xs text-black space-y-0.5">
+            <div className="p-3 lg:p-2.5 bg-slate-50 border-l-4 border-ur-primary text-xs text-black space-y-0.5">
               <p className="leading-relaxed text-ur-primary-dark font-medium">{statusMessage}</p>
             </div>
           )}
@@ -373,7 +373,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="e.g. your.name@school.ac.rw"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                   </div>
                 </div>
@@ -381,11 +381,11 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
                       <span>Sending Code...</span>
                     </>
                   ) : (
@@ -430,7 +430,7 @@ export default function ForgotPasswordPage() {
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
                         onPaste={handleOtpPaste}
                         aria-label={`Verification code digit ${index + 1}`}
-                        className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base rounded-lg border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-black transition-all"
+                        className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-black transition-all"
                       />
                     ))}
                   </div>
@@ -461,11 +461,11 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading || otpDigits.join('').length !== OTP_LENGTH}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
                       <span>Verifying Code...</span>
                     </>
                   ) : (
@@ -508,7 +508,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Min 8 characters"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                     <button
                       type="button"
@@ -540,7 +540,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
                       required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
+                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
                     />
                   </div>
                 </div>
@@ -550,11 +550,11 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
                       <span>Updating Password...</span>
                     </>
                   ) : (
@@ -567,8 +567,8 @@ export default function ForgotPasswordPage() {
 
           {/* COMPLETION SCREEN */}
           {step === 'done' && (
-            <div className="p-6 bg-slate-50 border border-slate-200 rounded-lg text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-ur-primary text-white flex items-center justify-center mx-auto">
+            <div className="p-6 bg-slate-50 border border-slate-200 text-center space-y-4">
+              <div className="w-12 h-12 bg-ur-primary text-white flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div className="space-y-1">
@@ -582,7 +582,7 @@ export default function ForgotPasswordPage() {
               </div>
               <Link
                 to="/login"
-                className="w-full py-3 lg:py-2.5 rounded-full bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-sm shadow-sm transition-colors inline-flex items-center justify-center"
+                className="w-full py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-sm transition-colors inline-flex items-center justify-center"
               >
                 Sign In Now
               </Link>

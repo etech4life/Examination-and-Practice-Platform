@@ -66,7 +66,7 @@ export default function StaffSidebar({
       {/* Mobile backdrop overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden transition-opacity"
           onClick={onMobileClose}
           aria-hidden="true"
         />
@@ -81,7 +81,7 @@ export default function StaffSidebar({
         {/* Mobile drawer header with close button (hidden on desktop) */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10 lg:hidden">
           <div className="flex items-center gap-2.5">
-            <SchoolLogo institution={school} className="h-7 w-7 text-[9px]" rounded="rounded-md" />
+            <SchoolLogo institution={school} className="h-7 w-7 text-[9px]" rounded="" />
             <div className="leading-tight">
               <span className="block text-xs font-bold text-white uppercase tracking-wider">
                 Staff Menu
@@ -94,7 +94,7 @@ export default function StaffSidebar({
           <button
             type="button"
             onClick={onMobileClose}
-            className="p-1.5 rounded-md text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Close navigation menu"
           >
             <X className="w-4 h-4" />
@@ -126,9 +126,9 @@ export default function StaffSidebar({
                     onMobileClose();
                   }
                 }}
-                className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-colors group ${
+                className={`relative flex items-center gap-2.5 px-3 py-2.5  text-[13px] font-semibold transition-colors group ${
                   isActive
-                    ? 'bg-white/10 text-white before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-gradient-to-b before:from-ur-primary before:to-ur-accent'
+                    ? 'bg-white/10 text-white before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:bg-ur-primary'
                     : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
@@ -142,7 +142,7 @@ export default function StaffSidebar({
                 />
                 <span className="truncate">{label}</span>
                 {tab === 'monitor' && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-ur-accent animate-pulse" />
+                  <span className="ml-auto w-1.5 h-1.5 bg-ur-accent animate-pulse" />
                 )}
               </NavLink>
             );

@@ -203,7 +203,7 @@ export default function MarkingPanel() {
                     </span>
                   </div>
 
-                  <div className="rounded-xl bg-ur-bg border border-ur-border p-3.5">
+                  <div className="bg-ur-bg border border-ur-border p-3.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Student's answer · {words(a.answer)} words</p>
                     <p className="text-[13px] text-slate-800 whitespace-pre-wrap leading-relaxed">{a.answer || <em className="text-slate-400">No answer</em>}</p>
                   </div>
@@ -214,7 +214,7 @@ export default function MarkingPanel() {
                     {a.keywords.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-2">
                         {a.keywords.map((k) => (
-                          <span key={k} className={`px-2 py-0.5 rounded-full text-[11px] border ${a.answer.toLowerCase().includes(k.toLowerCase()) ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-500'}`}>
+                          <span key={k} className={`px-2 py-0.5  text-[11px] border ${a.answer.toLowerCase().includes(k.toLowerCase()) ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-500'}`}>
                             {k}
                           </span>
                         ))}
@@ -247,7 +247,7 @@ export default function MarkingPanel() {
                       </div>
                       <div className="flex gap-1 mt-1.5">
                         {[0, a.marks / 2, a.marks].map((v) => (
-                          <button key={v} type="button" onClick={() => set({ awarded: String(v) })} className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer tabular-nums">
+                          <button key={v} type="button" onClick={() => set({ awarded: String(v) })} className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink cursor-pointer tabular-nums">
                             {v}
                           </button>
                         ))}
@@ -264,11 +264,11 @@ export default function MarkingPanel() {
 
             <div className="flex flex-wrap justify-end gap-2 sticky bottom-3">
               {problems.length > 0 && <span className="mr-auto self-center text-[12px] font-semibold text-red-600">Check {problems.length} mark{problems.length === 1 ? '' : 's'}.</span>}
-              <button type="button" onClick={() => void save(false)} disabled={saving || problems.length > 0} className={`${secondaryButton} shadow-sm`}>
+              <button type="button" onClick={() => void save(false)} disabled={saving || problems.length > 0} className={`${secondaryButton} `}>
                 Save marks
               </button>
               {status === 'pending' && (
-                <button type="button" onClick={() => void save(true)} disabled={saving || problems.length > 0} className={`${primaryButton} shadow-sm`}>
+                <button type="button" onClick={() => void save(true)} disabled={saving || problems.length > 0} className={`${primaryButton} `}>
                   {saving ? 'Saving...' : 'Save and next'}
                 </button>
               )}

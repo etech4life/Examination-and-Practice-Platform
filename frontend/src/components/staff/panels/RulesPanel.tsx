@@ -37,7 +37,7 @@ function Stepper({
   label: string;
 }) {
   return (
-    <div className="inline-flex items-center border border-slate-300 rounded-md overflow-hidden" role="group" aria-label={label}>
+    <div className="inline-flex items-center border border-slate-300 overflow-hidden" role="group" aria-label={label}>
       <button type="button" disabled={disabled || value <= min} onClick={() => onChange(value - 1)} aria-label={`Decrease ${label}`} className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">
         <Minus className="w-3.5 h-3.5" />
       </button>
@@ -150,7 +150,7 @@ export default function RulesPanel() {
               ] as const).map(([value, title, text]) => (
                 <label
                   key={value}
-                  className={`flex items-start gap-3 p-3 rounded-md border cursor-pointer transition-colors ${
+                  className={`flex items-start gap-3 p-3  border cursor-pointer transition-colors ${
                     draft.integrityAction === value ? 'border-ur-primary-dark bg-ur-primary-dark/5' : 'border-slate-200 hover:border-slate-300'
                   } ${disabled ? 'cursor-default' : ''}`}
                 >
@@ -226,7 +226,7 @@ export default function RulesPanel() {
 
         <div className="xl:col-span-5 space-y-5">
           <Card title="What students see" subtitle="Instructions screen preview" icon={ShieldCheck}>
-            <div className="border border-amber-200 bg-amber-50 rounded-md p-3.5 space-y-2">
+            <div className="border border-amber-200 bg-amber-50 p-3.5 space-y-2">
               <p className="text-xs text-amber-950 leading-relaxed">{draft.integrityNotice.trim() || '—'}</p>
               <p className="text-[11px] font-semibold text-amber-900">
                 Leaving this tab counts as a strike.{' '}

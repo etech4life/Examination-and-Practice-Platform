@@ -108,7 +108,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
     const answered = session.questions.filter((q) => q.answered).length;
     return (
       <div className="min-h-screen bg-ur-bg text-black flex items-center justify-center px-4 py-10">
-        <section className="bg-white border border-ur-border rounded-2xl shadow-sm max-w-lg w-full p-7 text-center space-y-4" aria-labelledby="held-heading">
+        <section className="bg-white border border-ur-border max-w-lg w-full p-7 text-center space-y-4" aria-labelledby="held-heading">
           <div className="flex justify-center"><CurrentSchoolMark /></div>
           <CheckCircle2 className="w-10 h-10 text-ur-accent mx-auto" aria-hidden />
           <div>
@@ -121,11 +121,11 @@ export default function ExamReview({ session, reason, candidate }: Props) {
               : 'Your result appears on your dashboard once your teacher releases it.'}
           </p>
           <dl className="grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-xl bg-ur-bg p-3">
+            <div className="bg-ur-bg p-3">
               <dt className="text-[10px] font-bold uppercase tracking-wider text-black/50">Answered</dt>
               <dd className="text-lg font-extrabold tabular-nums">{answered} / {session.questions.length}</dd>
             </div>
-            <div className="rounded-xl bg-ur-bg p-3">
+            <div className="bg-ur-bg p-3">
               <dt className="text-[10px] font-bold uppercase tracking-wider text-black/50">Submitted</dt>
               <dd className="text-sm font-bold">{new Date(result.submittedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd>
             </div>
@@ -134,7 +134,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
             Candidate <span className="font-semibold tabular-nums">{candidate}</span> ·{' '}
             {reason || (result.autoSubmitted ? 'Submitted automatically by the server.' : 'Submitted by you.')}
           </p>
-          <Link to="/dashboard/done" className="inline-flex items-center gap-1.5 px-4 py-2 bg-ur-primary hover:bg-ur-primary-hover text-white text-xs font-bold rounded-lg">
+          <Link to="/dashboard/done" className="inline-flex items-center gap-1.5 px-4 py-2 bg-ur-primary hover:bg-ur-primary-hover text-white text-xs font-bold">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to dashboard
           </Link>
         </section>
@@ -196,13 +196,13 @@ export default function ExamReview({ session, reason, candidate }: Props) {
               type="button"
               onClick={() => window.print()}
               title="Print"
-              className="h-9 w-9 sm:w-auto sm:px-3 text-white/85 hover:bg-white/10 text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="h-9 w-9 sm:w-auto sm:px-3 text-white/85 hover:bg-white/10 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-4 h-4" /> <span className="hidden sm:inline">Print</span>
             </button>
             <Link
               to="/dashboard/done"
-              className="h-9 px-4 bg-white text-ur-primary-dark text-xs font-bold rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5"
+              className="h-9 px-4 bg-white text-ur-primary-dark text-xs font-bold hover:bg-slate-100 inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
             </Link>
@@ -218,7 +218,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-bold rounded-full ${
+                className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-bold  ${
                   passed ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'
                 }`}
               >
@@ -246,14 +246,14 @@ export default function ExamReview({ session, reason, candidate }: Props) {
               <button
                 type="button"
                 onClick={() => navigate(`/exam/assessment/${session.theme.assessment.id}`)}
-                className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-4 h-4" /> Try again
               </button>
             )}
             <Link
               to="/dashboard/modules"
-              className="h-10 px-5 border border-slate-300 hover:bg-slate-50 text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5"
+              className="h-10 px-5 border border-slate-300 hover:bg-slate-50 text-sm font-bold inline-flex items-center justify-center gap-1.5"
             >
               <BookOpenCheck className="w-4 h-4" /> Practise more
             </Link>
@@ -281,18 +281,18 @@ export default function ExamReview({ session, reason, candidate }: Props) {
             <h2 id="review-heading" className="text-lg font-extrabold text-ur-primary-dark">
               Answers & solutions
             </h2>
-            <div className="flex flex-wrap gap-1 p-1 bg-slate-200/60 rounded-xl text-xs font-bold print:hidden" role="group" aria-label="Filter questions">
+            <div className="flex flex-wrap gap-1 p-1 bg-slate-200/60 text-xs font-bold print:hidden" role="group" aria-label="Filter questions">
               {filters.map((key) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setFilter(key)}
                   aria-pressed={filter === key}
-                  className={`h-8 px-3 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
-                    filter === key ? 'bg-white text-ur-primary-dark shadow-sm' : 'text-black/60 hover:text-black'
+                  className={`h-8 px-3  inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    filter === key ? 'bg-white text-ur-primary-dark ' : 'text-black/60 hover:text-black'
                   }`}
                 >
-                  {key !== 'all' && <span className={`w-2 h-2 rounded-full ${OUTCOME[key as Outcome].dot}`} aria-hidden />}
+                  {key !== 'all' && <span className={`w-2 h-2  ${OUTCOME[key as Outcome].dot}`} aria-hidden />}
                   {key === 'all' ? 'All' : OUTCOME[key as Outcome].label}
                   <span className="text-black/40 tabular-nums">{key === 'all' ? total : counts[key as Outcome]}</span>
                 </button>
@@ -301,7 +301,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
           </div>
 
           {shown.length === 0 && (
-            <p className="p-8 bg-white border border-slate-200 text-sm text-center text-black/55 rounded-2xl">
+            <p className="p-8 bg-white border border-slate-200 text-sm text-center text-black/55">
               No questions here.
             </p>
           )}
@@ -313,7 +313,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
 
         {/* ---------- Side panel ---------- */}
         <aside className="lg:col-span-4 space-y-4 min-w-0 lg:sticky lg:top-4 print:hidden">
-          <nav className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4" aria-label="Jump to question">
+          <nav className="bg-white border border-slate-200 p-5 space-y-4" aria-label="Jump to question">
             <h3 className="text-sm font-extrabold text-ur-primary-dark">Question map</h3>
             <div className="grid grid-cols-6 gap-2">
               {indexed.map(({ index, outcome }) => {
@@ -324,7 +324,7 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                     href={`#rq-${index + 1}`}
                     onClick={() => setFilter('all')}
                     title={`Question ${index + 1}: ${meta.label}`}
-                    className={`aspect-square flex items-center justify-center text-xs font-extrabold tabular-nums rounded-lg transition hover:scale-105 ${meta.tile}`}
+                    className={`aspect-square flex items-center justify-center text-xs font-extrabold tabular-nums  transition hover:scale-105 ${meta.tile}`}
                   >
                     {index + 1}
                   </a>
@@ -336,18 +336,18 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                 .filter((o) => counts[o] > 0)
                 .map((o) => (
                   <span key={o} className="inline-flex items-center gap-1.5">
-                    <span className={`w-2.5 h-2.5 rounded-sm ${OUTCOME[o].dot}`} /> {OUTCOME[o].label}
+                    <span className={`w-2.5 h-2.5  ${OUTCOME[o].dot}`} /> {OUTCOME[o].label}
                   </span>
                 ))}
             </div>
           </nav>
 
           {topics.length > 0 && (
-            <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4" aria-labelledby="topics-heading">
+            <section className="bg-white border border-slate-200 p-5 space-y-4" aria-labelledby="topics-heading">
               <div className="flex items-center justify-between gap-2">
                 <h3 id="topics-heading" className="text-sm font-extrabold text-ur-primary-dark">By topic</h3>
                 {weakTopics.length > 0 && (
-                  <span className="text-[11px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-red-700 bg-red-50 px-2 py-0.5">
                     {weakTopics.length} to revise
                   </span>
                 )}
@@ -363,10 +363,10 @@ export default function ExamReview({ session, reason, candidate }: Props) {
                           {topic.percentage}%
                         </span>
                       </div>
-                      <div className="relative h-1.5 bg-slate-100 rounded-full" title={`${topic.awarded}/${topic.max} marks`}>
+                      <div className="relative h-1.5 bg-slate-100" title={`${topic.awarded}/${topic.max} marks`}>
                         {topic.percentage > 0 && (
                           <div
-                            className={`absolute inset-y-0 left-0 rounded-full ${ok ? 'bg-green-600' : 'bg-red-500'}`}
+                            className={`absolute inset-y-0 left-0  ${ok ? 'bg-green-600' : 'bg-red-500'}`}
                             style={{ width: `${Math.min(100, topic.percentage)}%` }}
                           />
                         )}
@@ -436,8 +436,8 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="px-4 py-3 bg-slate-50 rounded-xl flex items-center gap-3">
-      <span className="w-9 h-9 rounded-lg bg-white shadow-sm flex items-center justify-center shrink-0">{icon}</span>
+    <div className="px-4 py-3 bg-slate-50 flex items-center gap-3">
+      <span className="w-9 h-9 bg-white flex items-center justify-center shrink-0">{icon}</span>
       <div className="min-w-0">
         <dt className="text-[11px] font-semibold text-black/50">{label}</dt>
         <dd className={`text-base font-extrabold tabular-nums leading-tight ${tone}`}>
@@ -460,11 +460,11 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
   return (
     <article
       id={`rq-${number}`}
-      className="bg-white border border-slate-200 rounded-2xl overflow-hidden scroll-mt-6 break-inside-avoid shadow-[0_1px_2px_#0000000a]"
+      className="bg-white border border-slate-200 overflow-hidden scroll-mt-6 break-inside-avoid"
     >
       <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className={`w-7 h-7 rounded-lg text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 ${meta.tile}`}>
+          <span className={`w-7 h-7  text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 ${meta.tile}`}>
             {number}
           </span>
           <span className={`inline-flex items-center gap-1 text-xs font-bold ${meta.text}`}>
@@ -472,12 +472,12 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
             {meta.label}
           </span>
           {question.topicTitle && (
-            <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/60 rounded-md truncate">
+            <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/60 truncate">
               {question.topicTitle}
             </span>
           )}
         </div>
-        <span className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-extrabold tabular-nums inline-flex items-center ${meta.pill}`}>
+        <span className={`shrink-0 h-7 px-2.5  text-xs font-extrabold tabular-nums inline-flex items-center ${meta.pill}`}>
           {question.feedback?.awarded ?? 0} / {question.marks}
         </span>
       </div>
@@ -493,7 +493,7 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
               return (
                 <li
                   key={option.key}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 border-2 rounded-xl text-sm ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 border-2  text-sm ${
                     isCorrect
                       ? 'border-green-500 bg-green-50'
                       : isPicked
@@ -502,7 +502,7 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
                   }`}
                 >
                   <span
-                    className={`w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                    className={`w-7 h-7  text-xs font-extrabold flex items-center justify-center shrink-0 ${
                       isCorrect ? 'bg-green-600 text-white' : isPicked ? 'bg-red-500 text-white' : 'bg-slate-100'
                     }`}
                   >
@@ -551,7 +551,7 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
         )}
 
         {question.explanation && (
-          <details open={outcome !== 'correct'} className="group border border-slate-200 rounded-xl">
+          <details open={outcome !== 'correct'} className="group border border-slate-200">
             <summary className="px-4 py-2.5 cursor-pointer list-none flex items-center justify-between text-sm font-bold text-ur-primary-dark select-none">
               <span className="inline-flex items-center gap-2">
                 <BookOpenCheck className="w-4 h-4 text-ur-ink" /> Worked solution
@@ -568,7 +568,7 @@ function QuestionCard({ question, number, outcome }: { question: ExamQuestion; n
 
 function Note({ icon, title, cls, children }: { icon: ReactNode; title: string; cls: string; children: ReactNode }) {
   return (
-    <div className={`flex items-start gap-2.5 p-3.5 rounded-xl text-sm leading-relaxed ${cls}`}>
+    <div className={`flex items-start gap-2.5 p-3.5  text-sm leading-relaxed ${cls}`}>
       <span className="shrink-0 mt-0.5">{icon}</span>
       <div>
         <p className="text-[11px] font-bold uppercase tracking-wider opacity-70">{title}</p>
@@ -595,7 +595,7 @@ function AnswerBox({
     model: 'border-l-green-600 bg-white ring-1 ring-green-200',
   }[tone];
   return (
-    <div className={`px-4 py-3 border-l-4 rounded-r-xl text-sm ${cls}`}>
+    <div className={`px-4 py-3 border-l-4  text-sm ${cls}`}>
       <p className={`text-[11px] font-bold uppercase tracking-wider mb-1 not-italic ${tone === 'model' ? 'text-green-700' : 'text-black/50'}`}>
         {tone === 'model' && <CheckCircle2 className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />}
         {label}

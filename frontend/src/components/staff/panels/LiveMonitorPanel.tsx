@@ -22,6 +22,11 @@ const EVENT_LABELS: Record<string, string> = {
   screenshot_key: 'Screenshot key',
   devtools_key: 'DevTools key',
   print_attempt: 'Print attempt',
+  camera_ready: 'Camera on at start',
+  camera_no_face: 'No face on camera',
+  camera_multiple_faces: 'More than one face',
+  camera_covered: 'Camera covered or dark',
+  camera_off: 'Camera turned off',
   integrity_auto_submit: 'Auto-submitted (strikes)',
   server_time_expiry: 'Time expired',
   student_submit: 'Submitted',
@@ -30,8 +35,17 @@ const EVENT_LABELS: Record<string, string> = {
 type Level = 'Good' | 'Warning' | 'Flagged';
 
 function level(s: IntegritySession): Level {
-  if (s.autoSubmittedForIntegrity || s.tabSwitchCount >= 2 || s.eventCounts.screenshot_key || s.eventCounts.devtools_key) return 'Flagged';
-  if (s.tabSwitchCount > 0 || s.eventCounts.window_blur || s.eventCounts.fullscreen_exit) return 'Warning';
+  const camera = (s.eventCounts.camera_no_face || 0) + (s.eventCounts.camera_covered || 0) + (s.eventCounts.camera_off || 0);
+  if (
+    s.autoSubmittedForIntegrity ||
+    s.tabSwitchCount >= 2 ||
+    s.eventCounts.screenshot_key ||
+    s.eventCounts.devtools_key ||
+    s.eventCounts.camera_multiple_faces ||
+    camera >= 3
+  )
+    return 'Flagged';
+  if (s.tabSwitchCount > 0 || s.eventCounts.window_blur || s.eventCounts.fullscreen_exit || camera > 0) return 'Warning';
   return 'Good';
 }
 
@@ -122,8 +136,8 @@ export default function LiveMonitorPanel() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex items-center gap-2">
-                      <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-ur-primary-dark rounded-full" style={{ width: `${pct}%` }} />
+                      <div className="w-20 h-1.5 bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-ur-primary-dark" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="text-slate-500 tabular-nums">{s.answeredCount}/{s.totalQuestions}</span>
                     </div>
@@ -180,7 +194,7 @@ export default function LiveMonitorPanel() {
       <Card
         title={
           <span className="inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" /> Live sessions
+            <span className="w-2 h-2 bg-emerald-500 animate-pulse" aria-hidden="true" /> Live sessions
           </span>
         }
         subtitle={updatedAt ? `Updated ${updatedAt.toLocaleTimeString()} · refreshes every 15 s` : undefined}

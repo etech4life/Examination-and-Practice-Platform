@@ -125,7 +125,7 @@ function PlatformConsole() {
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
           <PlatformLogo name={brand.name} tagline="Platform console" tone="light" />
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-200/40 bg-amber-300/15 text-[10px] font-bold uppercase tracking-wider text-amber-50">
+            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 border border-amber-200/40 bg-amber-300/15 text-[10px] font-bold uppercase tracking-wider text-amber-50">
               <ShieldCheck className="w-3 h-3" /> Platform operator
             </span>
             <span className="hidden sm:block text-xs font-semibold text-white/90 max-w-[180px] truncate">{operator?.fullName}</span>
@@ -133,7 +133,7 @@ function PlatformConsole() {
               type="button"
               onClick={() => void signOut()}
               disabled={signingOut}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white/90 hover:bg-white/10 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
@@ -176,7 +176,7 @@ function PlatformConsole() {
           </div>
         )}
 
-        <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden" aria-labelledby="schools-heading">
+        <section className="bg-white border border-slate-200 overflow-hidden" aria-labelledby="schools-heading">
           <div className="px-4 sm:px-5 pt-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="schools-heading" className="text-sm font-extrabold text-slate-900">All schools</h2>
@@ -220,7 +220,7 @@ function PlatformConsole() {
                 >
                   {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
                   {tab.label}
-                  <span className={`min-w-5 h-5 px-1.5 rounded-full text-[10px] grid place-items-center tabular-nums ${active ? 'bg-ur-primary-dark text-white' : 'bg-slate-100 text-slate-600'}`}>
+                  <span className={`min-w-5 h-5 px-1.5  text-[10px] grid place-items-center tabular-nums ${active ? 'bg-ur-primary-dark text-white' : 'bg-slate-100 text-slate-600'}`}>
                     {count}
                   </span>
                 </button>
@@ -279,7 +279,7 @@ function PlatformConsole() {
                           </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-bold ${TYPE_TONE[school.type] || TYPE_TONE.university}`}>
+                          <span className={`inline-flex items-center gap-1 h-6 px-2  text-[11px] font-bold ${TYPE_TONE[school.type] || TYPE_TONE.university}`}>
                             <TypeIcon className="w-3 h-3" /> {schoolTypeName(school.type)}
                           </span>
                           <p className="mt-0.5 text-[10px] text-slate-500">
@@ -306,7 +306,7 @@ function PlatformConsole() {
                           <button
                             type="button"
                             onClick={() => setSelectedId(school.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 cursor-pointer"
                           >
                             <Settings2 className="w-3.5 h-3.5" /> Manage
                           </button>

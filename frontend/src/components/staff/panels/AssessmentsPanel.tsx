@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarClock,
+  Camera,
   ClipboardCheck,
   Clock,
   Dumbbell,
@@ -85,6 +86,12 @@ const TABS: Array<{ id: FormTab; label: string; icon: typeof BookOpen }> = [
   { id: 'schedule', label: 'Schedule & access', icon: CalendarClock },
   { id: 'results', label: 'Results', icon: ClipboardCheck },
 ];
+const TAB_INTRO: Record<FormTab, { title: string; text: string }> = {
+  basics: { title: 'Basics', text: 'Module, title, type and marking rules.' },
+  questions: { title: 'Questions', text: 'How the paper is built for each student.' },
+  schedule: { title: 'Schedule & access', text: 'When it opens, who can start and exam-room checks.' },
+  results: { title: 'Results', text: 'When students see their marks.' },
+};
 
 function Chips({ values, current, suffix, onPick }: { values: number[]; current: number; suffix: string; onPick: (v: number) => void }) {
   return (
@@ -94,7 +101,7 @@ function Chips({ values, current, suffix, onPick }: { values: number[]; current:
           key={v}
           type="button"
           onClick={() => onPick(v)}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
+          className={`px-2.5 py-1  text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
             current === v ? 'bg-ur-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink'
           }`}
         >
@@ -139,6 +146,7 @@ function emptyForm(modules: StaffModule[]): FormState {
     blueprint: [],
     shuffleQuestions: true,
     shuffleOptions: false,
+    requireCamera: true,
     resultsRelease: 'immediate',
     paperKind: 'random',
     ...MODE_DEFAULTS.practice,
@@ -276,6 +284,7 @@ export default function AssessmentsPanel() {
       blueprint: a.blueprint,
       shuffleQuestions: a.shuffleQuestions,
       shuffleOptions: a.shuffleOptions,
+      requireCamera: a.requireCamera,
       resultsRelease: a.resultsRelease,
       paperKind: a.questionMode === 'fixed' ? 'fixed' : a.blueprint.length ? 'blueprint' : 'random',
     });
@@ -356,7 +365,18 @@ export default function AssessmentsPanel() {
       : form.paperKind === 'blueprint'
         ? (form.blueprint || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0)
         : form.questionCount;
-
+  const tabSummary: Record<FormTab, string> = !form
+    ? { basics: '', questions: '', schedule: '', results: '' }
+    : {
+        basics: `${MODE_LABEL[form.mode]} · ${form.durationMinutes} min · pass ${form.passMark}%`,
+        questions: `${paperCount} question${paperCount === 1 ? '' : 's'} · ${PAPER_INFO[form.paperKind || 'random'].label}`,
+        schedule: [
+          form.maxAttempts ? `${form.maxAttempts} attempt${form.maxAttempts === 1 ? '' : 's'}` : 'Unlimited',
+          form.accessCode ? 'code' : null,
+          form.requireCamera ? 'camera on' : 'no camera',
+        ].filter(Boolean).join(' · '),
+        results: RELEASE_INFO[form.resultsRelease || 'immediate'].label,
+      };
   const set = (patch: Partial<FormState>) => form && setForm({ ...form, ...patch });
 
   return (
@@ -385,7 +405,7 @@ export default function AssessmentsPanel() {
               </option>
             ))}
           </select>
-          <div className="flex border border-slate-300 rounded-md overflow-hidden text-xs font-bold shrink-0" role="group" aria-label="Filter by status">
+          <div className="flex border border-slate-300 overflow-hidden text-xs font-bold shrink-0" role="group" aria-label="Filter by status">
             {(['all', 'published', 'draft'] as const).map((key) => (
               <button
                 key={key}
@@ -439,6 +459,7 @@ export default function AssessmentsPanel() {
                         <div className="flex flex-wrap gap-1 mt-1.5">
                           {win && <Badge tone={win.tone}><CalendarClock className="w-3 h-3" />{win.label}</Badge>}
                           {a.accessCode && <Badge tone="slate"><KeyRound className="w-3 h-3" />Code</Badge>}
+                          {!a.requireCamera && <Badge tone="slate"><Camera className="w-3 h-3" />No camera</Badge>}
                           {a.toMark > 0 && <Badge tone="amber"><Pencil className="w-3 h-3" />{a.toMark} to mark</Badge>}
                           {a.heldResults > 0 && <Badge tone="slate"><EyeOff className="w-3 h-3" />{a.heldResults} held</Badge>}
                         </div>
@@ -480,9 +501,9 @@ export default function AssessmentsPanel() {
                             aria-label={`${a.published ? 'Unpublish' : 'Publish'} ${a.title}`}
                             disabled={busyId === a.id}
                             onClick={() => void togglePublished(a)}
-                            className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${a.published ? 'bg-emerald-600' : 'bg-slate-300'}`}
+                            className={`relative w-9 h-5  transition-colors cursor-pointer disabled:opacity-50 ${a.published ? 'bg-emerald-600' : 'bg-slate-300'}`}
                           >
-                            <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${a.published ? 'translate-x-4' : ''}`} />
+                            <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white   transition-transform ${a.published ? 'translate-x-4' : ''}`} />
                           </button>
                           <span className={`text-[11px] font-bold ${a.published ? 'text-emerald-700' : 'text-slate-500'}`}>
                             {a.published ? 'Published' : 'Draft'}
@@ -491,13 +512,13 @@ export default function AssessmentsPanel() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          <button type="button" onClick={() => setResultsFor(a)} className="p-1.5 rounded text-slate-500 hover:text-ur-ink hover:bg-ur-primary-soft cursor-pointer" aria-label={`Results and analysis for ${a.title}`} title="Results and analysis">
+                          <button type="button" onClick={() => setResultsFor(a)} className="p-1.5 text-slate-500 hover:text-ur-ink hover:bg-ur-primary-soft cursor-pointer" aria-label={`Results and analysis for ${a.title}`} title="Results and analysis">
                             <BarChart3 className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => openEdit(a)} className="p-1.5 rounded text-slate-500 hover:text-ur-primary-dark hover:bg-slate-100 cursor-pointer" aria-label={`Edit ${a.title}`} title="Edit">
+                          <button type="button" onClick={() => openEdit(a)} className="p-1.5 text-slate-500 hover:text-ur-primary-dark hover:bg-slate-100 cursor-pointer" aria-label={`Edit ${a.title}`} title="Edit">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => setToDelete(a)} className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label={`Delete ${a.title}`} title={a.attempts ? 'Has attempts: unpublish instead' : 'Delete'}>
+                          <button type="button" onClick={() => setToDelete(a)} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label={`Delete ${a.title}`} title={a.attempts ? 'Has attempts: unpublish instead' : 'Delete'}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -514,7 +535,8 @@ export default function AssessmentsPanel() {
       {/* Create / edit */}
       <Modal
         open={Boolean(form)}
-        size="lg"
+        size="xl"
+        bare
         title={form?.id ? 'Edit assessment' : 'New assessment'}
         onClose={() => setForm(null)}
         footer={
@@ -530,23 +552,55 @@ export default function AssessmentsPanel() {
         }
       >
         {form && (
-          <form id="assessment-form" onSubmit={submitForm} className="space-y-4">
-            <div className="flex gap-1 border-b border-slate-200 -mt-1 overflow-x-auto" role="tablist">
-              {TABS.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={formTab === id}
-                  onClick={() => setFormTab(id)}
-                  className={`px-3 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 border-b-2 -mb-px whitespace-nowrap cursor-pointer ${
-                    formTab === id ? 'border-ur-primary text-ur-ink' : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" /> {label}
-                </button>
-              ))}
-            </div>
+          <form id="assessment-form" onSubmit={submitForm} className="flex flex-col sm:flex-row min-h-0 flex-1">
+            <nav
+              className="sm:w-60 shrink-0 bg-ur-bg border-b sm:border-b-0 sm:border-r border-ur-border flex sm:flex-col overflow-x-auto sm:overflow-visible"
+              role="tablist"
+              aria-label="Assessment settings"
+            >
+              {TABS.map(({ id, label, icon: Icon }, index) => {
+                const active = formTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFormTab(id)}
+                    className={`group flex items-start gap-3 px-4 py-3.5 text-left whitespace-nowrap sm:whitespace-normal border-b-2 sm:border-b-0 sm:border-l-4 cursor-pointer transition-colors ${
+                      active ? 'bg-white border-ur-primary' : 'border-transparent hover:bg-white/70'
+                    }`}
+                  >
+                    <span
+                      className={`w-7 h-7 shrink-0 grid place-items-center text-[12px] font-extrabold tabular-nums ${
+                        active ? 'bg-ur-primary text-white' : 'bg-white border border-ur-border text-slate-500 group-hover:text-ur-ink'
+                      }`}
+                      aria-hidden
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`flex items-center gap-1.5 text-[13px] font-bold ${active ? 'text-ur-primary-dark' : 'text-slate-700'}`}>
+                        <Icon className="w-3.5 h-3.5" /> {label}
+                      </span>
+                      <span className="hidden sm:block mt-0.5 text-[11px] text-slate-500 leading-snug truncate">{tabSummary[id]}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="hidden sm:block mt-auto px-4 py-4 border-t border-ur-border text-[11px] text-slate-500">
+                <span className={`inline-flex items-center gap-1.5 font-bold ${form.published ? 'text-emerald-700' : 'text-slate-600'}`}>
+                  <span className={`w-2 h-2 ${form.published ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden />
+                  {form.published ? 'Visible to students' : 'Draft, hidden from students'}
+                </span>
+              </div>
+            </nav>
+
+            <div className="flex-1 min-w-0 overflow-y-auto p-6 space-y-5">
+            <header className="pb-3 border-b border-slate-100">
+              <h3 className="text-[15px] font-extrabold text-ur-primary-dark">{TAB_INTRO[formTab].title}</h3>
+              <p className="text-[12px] text-slate-500 mt-0.5">{TAB_INTRO[formTab].text}</p>
+            </header>
 
             {formError && <Notice tone="error">{formError}</Notice>}
 
@@ -589,7 +643,7 @@ export default function AssessmentsPanel() {
                               ...(!form.id && mode !== 'exam' ? { resultsRelease: 'immediate' as const, maxAttempts: 0 } : {}),
                             })
                           }
-                          className={`p-3.5 rounded-xl border-[1.5px] text-left cursor-pointer transition-colors ${
+                          className={`p-3.5  border-[1.5px] text-left cursor-pointer transition-colors ${
                             form.mode === mode ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
                           }`}
                         >
@@ -644,7 +698,7 @@ export default function AssessmentsPanel() {
                         role="radio"
                         aria-checked={form.paperKind === kind}
                         onClick={() => set({ paperKind: kind })}
-                        className={`p-3.5 rounded-xl border-[1.5px] text-left cursor-pointer transition-colors ${
+                        className={`p-3.5  border-[1.5px] text-left cursor-pointer transition-colors ${
                           form.paperKind === kind ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
                         }`}
                       >
@@ -728,7 +782,7 @@ export default function AssessmentsPanel() {
                         key={n}
                         type="button"
                         onClick={() => set({ maxAttempts: n })}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+                        className={`px-3 py-1.5  text-xs font-semibold cursor-pointer border ${
                           form.maxAttempts === n ? 'bg-ur-primary text-white border-ur-primary' : 'bg-white text-slate-700 border-slate-200 hover:border-ur-primary/50'
                         }`}
                       >
@@ -737,6 +791,7 @@ export default function AssessmentsPanel() {
                     ))}
                   </div>
                 </Field>
+                <p className="pt-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Exam room</p>
                 <Field label="Access code" htmlFor="af-code" hint="Read it out in the exam room. Students cannot start without it.">
                   <div className="flex gap-2">
                     <input
@@ -757,6 +812,12 @@ export default function AssessmentsPanel() {
                     )}
                   </div>
                 </Field>
+                <Toggle
+                  label="Require camera"
+                  description="Students turn their camera on before the clock starts. The browser checks for a face, a second face or a covered camera and logs it for invigilators. No video is recorded or sent."
+                  checked={Boolean(form.requireCamera)}
+                  onChange={(next) => set({ requireCamera: next })}
+                />
                 <p className="text-[12px] text-slate-500">
                   Students with extra time (set in <Link to="/staff/dashboard/students" className="font-semibold text-ur-ink underline">Students</Link>) get it automatically.
                 </p>
@@ -769,7 +830,7 @@ export default function AssessmentsPanel() {
                 {(Object.keys(RELEASE_INFO) as ResultsRelease[]).map((key) => (
                   <label
                     key={key}
-                    className={`flex items-start gap-3 p-3.5 rounded-xl border-[1.5px] cursor-pointer transition-colors ${
+                    className={`flex items-start gap-3 p-3.5  border-[1.5px] cursor-pointer transition-colors ${
                       form.resultsRelease === key ? 'border-ur-primary bg-ur-primary-soft' : 'border-slate-200 hover:border-ur-primary/50'
                     }`}
                   >
@@ -782,6 +843,7 @@ export default function AssessmentsPanel() {
                 ))}
               </div>
             )}
+            </div>
           </form>
         )}
       </Modal>
@@ -869,7 +931,7 @@ function BlueprintEditor({
     <div className="space-y-2">
       <p className="text-[12px] text-slate-500">Every student gets the same number of questions from each row, picked at random.</p>
       {rules.length > 0 && (
-        <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
+        <div className="border border-slate-200 divide-y divide-slate-100">
           {rules.map((rule, index) => {
             const have = available(rule);
             const short = have < rule.count;
@@ -899,7 +961,7 @@ function BlueprintEditor({
                 <span className={`text-[11px] w-24 tabular-nums ${short ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
                   {short && <AlertTriangle className="w-3 h-3 inline -mt-0.5 mr-0.5" />}of {have} in bank
                 </span>
-                <button type="button" onClick={() => onChange(rules.filter((_, i) => i !== index))} className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label="Remove row">
+                <button type="button" onClick={() => onChange(rules.filter((_, i) => i !== index))} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" aria-label="Remove row">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -975,7 +1037,7 @@ function FixedPaperPicker({
         <strong className="text-ur-navy">{selected.length}</strong> selected · {marks} marks
         {missing > 0 && <span className="text-amber-700"> · {missing} no longer in the bank</span>}
       </p>
-      <ul className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <ul className="max-h-72 overflow-y-auto border border-slate-200 divide-y divide-slate-100">
         {shown.map((item) => {
           const position = selected.indexOf(item.id);
           return (

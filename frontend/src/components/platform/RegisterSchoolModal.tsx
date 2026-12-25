@@ -143,7 +143,7 @@ export default function RegisterSchoolModal({
         {STEPS.map((label, index) => (
           <li key={label} className="flex items-center gap-2 min-w-0 flex-1">
             <span
-              className={`w-6 h-6 shrink-0 rounded-full text-[11px] font-bold flex items-center justify-center ${
+              className={`w-6 h-6 shrink-0  text-[11px] font-bold flex items-center justify-center ${
                 index < step ? 'bg-emerald-600 text-white' : index === step ? 'bg-ur-primary-dark text-white' : 'bg-slate-200 text-slate-500'
               }`}
               aria-current={index === step ? 'step' : undefined}

@@ -28,6 +28,10 @@ const assessmentSchema = new mongoose.Schema(
     maxAttempts: { type: Number, default: 0, min: 0, max: 50 },
     // Read out by the invigilator; students type it before the paper opens.
     accessCode: { type: String, default: '' },
+    // Students must turn their camera on before the clock starts. Checks run
+    // in the browser (face present, one face, camera not covered); only the
+    // resulting events reach the server. No images or video are stored.
+    requireCamera: { type: Boolean, default: true },
 
     // --- Which questions each attempt gets ---
     // random: questionCount from the whole bank (or by blueprint when set).

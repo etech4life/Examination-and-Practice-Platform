@@ -33,7 +33,16 @@ const clientDist = path.resolve(here, '../../frontend/dist');
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        // Camera checks run MediaPipe's WebAssembly engine, served from this site.
+        'script-src': ["'self'", "'wasm-unsafe-eval'"],
+      },
+    },
+  })
+);
 const allowedOrigins = env.clientOrigin
   .split(',')
   .map((value) => value.trim().replace(/\/+$/, ''))

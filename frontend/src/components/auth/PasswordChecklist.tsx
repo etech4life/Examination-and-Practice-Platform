@@ -24,9 +24,9 @@ export default function PasswordChecklist({ password }: PasswordChecklistProps) 
       </div>
 
       <div className="grid grid-cols-3 gap-1.5 h-1 w-full">
-        <div className={`h-full rounded-full transition-all duration-300 ${bars[0]}`} />
-        <div className={`h-full rounded-full transition-all duration-300 ${bars[1]}`} />
-        <div className={`h-full rounded-full transition-all duration-300 ${bars[2]}`} />
+        <div className={`h-full  transition-all duration-300 ${bars[0]}`} />
+        <div className={`h-full  transition-all duration-300 ${bars[1]}`} />
+        <div className={`h-full  transition-all duration-300 ${bars[2]}`} />
       </div>
 
       <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] lg:text-[10px] text-black/60 pt-0.5">

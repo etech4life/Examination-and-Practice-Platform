@@ -161,6 +161,7 @@ function readAssessmentBody(body, { partial }) {
   }
   if (has('shuffleQuestions')) out.shuffleQuestions = Boolean(body.shuffleQuestions);
   if (has('shuffleOptions')) out.shuffleOptions = Boolean(body.shuffleOptions);
+  if (has('requireCamera')) out.requireCamera = Boolean(body.requireCamera);
   if (has('fixedQuestions')) {
     if (!Array.isArray(body.fixedQuestions)) throw new ApiError(400, 'fixedQuestions must be a list.');
     const ids = [...new Set(body.fixedQuestions.map(String))];
@@ -279,6 +280,7 @@ async function presentAssessments(assessments) {
       blueprint: (a.blueprint || []).map((rule) => ({ topic: rule.topic || '', difficulty: rule.difficulty || '', count: rule.count })),
       shuffleQuestions: a.shuffleQuestions !== false,
       shuffleOptions: Boolean(a.shuffleOptions),
+      requireCamera: a.requireCamera !== false,
       resultsRelease: a.resultsRelease || 'immediate',
       resultsReleasedAt: a.resultsReleasedAt || null,
       paperSize: paperSize(a),

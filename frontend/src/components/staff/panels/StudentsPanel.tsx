@@ -204,7 +204,7 @@ export default function StudentsPanel() {
                 type="button"
                 onClick={() => setSegment(key)}
                 aria-pressed={segment === key}
-                className={`px-3 py-1.5 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`px-3 py-1.5  border text-[11px] font-bold cursor-pointer transition-colors ${
                   segment === key ? 'bg-ur-primary-dark border-ur-primary-dark text-white' : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'
                 }`}
               >
@@ -348,7 +348,7 @@ function ExtraTime({ student, isAdmin, onSaved }: { student: StudentRecord; isAd
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+    <section className="border border-slate-200 p-3.5 space-y-2">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1.5">
           <Timer className="w-3.5 h-3.5" /> Exam arrangements
@@ -363,7 +363,7 @@ function ExtraTime({ student, isAdmin, onSaved }: { student: StudentRecord; isAd
               type="button"
               disabled={saving}
               onClick={() => void save(p)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${current === p ? 'bg-ur-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink'}`}
+              className={`px-2.5 py-1  text-[11px] font-semibold cursor-pointer ${current === p ? 'bg-ur-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-ur-primary-soft hover:text-ur-ink'}`}
             >
               {p ? `+${p}%` : 'None'}
             </button>
@@ -427,7 +427,7 @@ function StudentDrawer({
         aria-modal="true"
         aria-label={`${student.fullName} details`}
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-lg h-full bg-white shadow-xl flex flex-col"
+        className="w-full max-w-lg h-full bg-white flex flex-col"
       >
         <header className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -436,7 +436,7 @@ function StudentDrawer({
             <p className="text-xs text-slate-500 truncate">{student.program} · {levelText(student.yearOfStudy)}</p>
             {student.email && <p className="text-xs text-slate-500 truncate">{student.email}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </header>
@@ -456,7 +456,7 @@ function StudentDrawer({
             <Notice tone="error">{current.error}</Notice>
           ) : data ? (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-md overflow-hidden">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-slate-200 border border-slate-200 overflow-hidden">
                 {[
                   ['Attempts', data.stats.attempts],
                   ['Average', `${data.stats.averagePercentage}%`],
@@ -492,7 +492,7 @@ function StudentDrawer({
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Needs support</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {data.weakTopics.map((t) => (
-                      <span key={t.key} className="px-2 py-1 rounded bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                      <span key={t.key} className="px-2 py-1 bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
                         {t.title} · {t.percentage}%
                       </span>
                     ))}
@@ -505,7 +505,7 @@ function StudentDrawer({
                 {data.recentAttempts.length === 0 ? (
                   <p className="text-xs text-slate-500">No graded attempts yet.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 border border-slate-200 rounded-md">
+                  <ul className="divide-y divide-slate-100 border border-slate-200">
                     {data.recentAttempts.slice(0, 8).map((a) => (
                       <li key={a.id} className="px-3 py-2 flex items-center justify-between gap-3">
                         <div className="min-w-0">

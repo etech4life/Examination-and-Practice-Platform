@@ -67,7 +67,7 @@ export function StepProgress({ step, total, label, color }: { step: number; tota
         {Array.from({ length: total }, (_, i) => (
           <span
             key={i}
-            className="h-1.5 flex-1 rounded-full transition-colors duration-300"
+            className="h-1.5 flex-1 transition-colors duration-300"
             style={{ backgroundColor: step > i ? color : '#e2e8f0' }}
           />
         ))}
@@ -86,7 +86,7 @@ export function NoticeBox({ notice }: { notice: Notice }) {
     error: { box: 'bg-red-50 border-red-200 border-l-red-500 text-red-900', icon: <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" /> },
   }[notice.tone];
   return (
-    <div role={notice.tone === 'info' ? 'status' : 'alert'} className={`mt-4 flex gap-2.5 p-3 rounded-lg border border-l-4 text-xs ${tones.box}`}>
+    <div role={notice.tone === 'info' ? 'status' : 'alert'} className={`mt-4 flex gap-2.5 p-3  border border-l-4 text-xs ${tones.box}`}>
       {tones.icon}
       <div className="space-y-0.5">
         <p className="font-bold">{notice.title}</p>
@@ -135,11 +135,11 @@ export function SubmitButton({
       type="submit"
       disabled={off}
       style={off ? undefined : { backgroundColor: color }}
-      className="w-full py-3 rounded-xl hover:brightness-110 active:brightness-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition-[filter,background-color] cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-500"
+      className="w-full py-3 hover:brightness-110 active:brightness-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm transition-[filter,background-color] cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-500"
     >
       {loading ? (
         <>
-          <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
           <span>{loadingText}</span>
         </>
       ) : (

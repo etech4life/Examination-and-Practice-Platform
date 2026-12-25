@@ -163,7 +163,7 @@ export default function AssessmentResults({
             >
               {label}
               {id === 'analysis' && analysis?.summary.flagged ? (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{analysis.summary.flagged}</span>
+                <span className="ml-1.5 px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold">{analysis.summary.flagged}</span>
               ) : null}
             </button>
           ))}
@@ -195,7 +195,7 @@ export default function AssessmentResults({
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a student" aria-label="Find a student" className={`${inputClass} pl-9`} />
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="overflow-x-auto border border-slate-200">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="bg-slate-50 text-left">
@@ -267,7 +267,7 @@ function AnalysisView({ analysis }: { analysis: AssessmentAnalysis }) {
             <div key={d.from} className="flex-1 h-full flex flex-col justify-end items-center group" title={`${d.from}–${d.to}%: ${d.count} attempt${d.count === 1 ? '' : 's'}`}>
               {d.count > 0 && <span className="text-[10px] text-slate-600 tabular-nums mb-0.5">{d.count}</span>}
               <div
-                className={`w-full rounded-t-[4px] transition-opacity group-hover:opacity-80 ${d.from >= summary.passMark ? 'bg-ur-primary' : 'bg-ur-primary/45'}`}
+                className={`w-full  transition-opacity group-hover:opacity-80 ${d.from >= summary.passMark ? 'bg-ur-primary' : 'bg-ur-primary/45'}`}
                 style={{ height: `${(d.count / peak) * 85}%`, minHeight: d.count ? 3 : 0 }}
               />
             </div>
@@ -294,7 +294,7 @@ function AnalysisView({ analysis }: { analysis: AssessmentAnalysis }) {
 
       <ol className="space-y-3">
         {list.map((q, index) => (
-          <li key={q.questionId || index} className={`rounded-xl border p-4 ${q.flags.length ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'}`}>
+          <li key={q.questionId || index} className={` border p-4 ${q.flags.length ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'}`}>
             <div className="flex items-start justify-between gap-3">
               <p className="text-[13px] text-slate-900 leading-snug">{q.prompt}</p>
               <span className="text-[10px] font-bold uppercase text-slate-500 whitespace-nowrap">{q.type} · {q.marks}m</span>
@@ -305,8 +305,8 @@ function AnalysisView({ analysis }: { analysis: AssessmentAnalysis }) {
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Facility</p>
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-ur-primary rounded-full" style={{ width: `${q.facility}%` }} />
+                  <div className="flex-1 h-2 bg-slate-100 overflow-hidden">
+                    <div className="h-full bg-ur-primary" style={{ width: `${q.facility}%` }} />
                   </div>
                   <span className="text-sm font-bold text-ur-navy tabular-nums w-10 text-right">{q.facility}%</span>
                 </div>
@@ -328,8 +328,8 @@ function AnalysisView({ analysis }: { analysis: AssessmentAnalysis }) {
                     <li key={o.key} className="flex items-center gap-2 text-[12px]" title={`${o.picks} of ${q.attempts} chose ${o.key}`}>
                       <span className={`w-5 font-bold ${correct ? 'text-emerald-700' : 'text-slate-500'}`}>{o.key}</span>
                       <span className="w-40 sm:w-56 truncate text-slate-700">{o.text}</span>
-                      <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-ur-primary/70 rounded-full" style={{ width: `${share}%` }} />
+                      <div className="flex-1 h-2 bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-ur-primary/70" style={{ width: `${share}%` }} />
                       </div>
                       <span className="w-9 text-right tabular-nums text-slate-600">{share}%</span>
                       <span className="w-16 text-[10px] font-bold text-emerald-700 inline-flex items-center gap-0.5">

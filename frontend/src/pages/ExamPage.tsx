@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Camera,
   CloudOff,
   Expand,
   KeyRound,
@@ -32,6 +33,8 @@ import {
 } from '@/services/examService';
 import { useServerClock, formatClock } from '@/hooks/useServerClock';
 import ExamReview from '@/components/exam/ExamReview';
+import { CameraCheck, CameraTile } from '@/components/exam/CameraPanel';
+import { CAMERA_ISSUE_TEXT, useCameraMonitor, type CameraIssue } from '@/hooks/useCameraMonitor';
 import { displayOptions, optionLabel } from '@/components/exam/questionOptions';
 
 type Phase = 'loading' | 'conflict' | 'code' | 'error' | 'instructions' | 'live' | 'review';
@@ -325,6 +328,32 @@ export default function ExamPage() {
     [sessionId, applySession]
   );
 
+  // ---------- camera (only for assessments that require it) ----------
+  const requireCamera = Boolean(session?.theme.assessment.requireCamera);
+  const camera = useCameraMonitor({
+    onIssue: (issue: CameraIssue) => {
+      setBanner(CAMERA_ISSUE_TEXT[issue]);
+      void report(`camera_${issue}`, CAMERA_ISSUE_TEXT[issue]);
+    },
+  });
+  const { status: cameraStatus, start: startCamera, stop: stopCamera } = camera;
+  const cameraTriedRef = useRef(false);
+  useEffect(() => {
+    if (!requireCamera) return;
+    if (phase === 'review') {
+      stopCamera();
+      return;
+    }
+    // Reopened mid-exam (reload, new tab): turn the camera back on. If that
+    // fails the student sees why in the camera tile, and it is logged.
+    if (phase === 'live' && cameraStatus === 'idle' && !cameraTriedRef.current) {
+      cameraTriedRef.current = true;
+      void startCamera().then((ok) => {
+        if (!ok) void report('camera_off', 'Camera could not be turned on after reopening the exam');
+      });
+    }
+  }, [phase, requireCamera, cameraStatus, startCamera, stopCamera, report]);
+
   useEffect(() => {
     if (phase !== 'live') return;
     document.body.classList.add('exam-active');
@@ -477,11 +506,12 @@ export default function ExamPage() {
   };
 
   const begin = async () => {
-    if (!sessionId || !acknowledged) return;
+    if (!sessionId || !acknowledged || (requireCamera && !(camera.running && camera.faceSeen))) return;
     setBeginning(true);
     void enterFullscreen(); // must run inside the click gesture
     try {
-      applySession(await examService.begin(sessionId));
+      cameraTriedRef.current = true;
+      applySession(await examService.begin(sessionId, requireCamera ? { cameraReady: true } : {}));
     } catch (err) {
       setError(apiErrorMessage(err, 'The exam clock could not be started.'));
       setPhase('error');
@@ -512,13 +542,13 @@ export default function ExamPage() {
           are away.
         </p>
         <div className="flex gap-2.5">
-          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold rounded-lg">
+          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold">
             Back to dashboard
           </Link>
           <button
             type="button"
             onClick={() => navigate(`/exam/session/${conflictId}`)}
-            className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer"
+            className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold cursor-pointer"
           >
             Resume the open exam
           </button>
@@ -552,12 +582,12 @@ export default function ExamPage() {
             autoComplete="off"
             aria-label="Access code"
             aria-invalid={Boolean(codeError)}
-            className="w-full text-center font-mono text-xl tracking-[0.35em] px-4 py-3 border-[1.5px] border-slate-300 rounded-lg focus:outline-none focus:border-ur-primary"
+            className="w-full text-center font-mono text-xl tracking-[0.35em] px-4 py-3 border-[1.5px] border-slate-300 focus:outline-none focus:border-ur-primary"
           />
           {codeError && <p className="text-sm font-semibold text-red-700" role="alert">{codeError}</p>}
           <div className="flex gap-2.5">
-            <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold rounded-lg">Back</Link>
-            <button type="submit" disabled={!codeInput.trim()} className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold rounded-lg cursor-pointer disabled:opacity-50">
+            <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold">Back</Link>
+            <button type="submit" disabled={!codeInput.trim()} className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark text-white text-xs font-bold cursor-pointer disabled:opacity-50">
               Open the exam
             </button>
           </div>
@@ -574,13 +604,13 @@ export default function ExamPage() {
           {error || 'The exam could not be opened.'}
         </p>
         <div className="flex gap-2.5">
-          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold rounded-lg">
+          <Link to="/dashboard" className="px-4 py-2 border border-slate-300 bg-white text-xs font-bold">
             Back to dashboard
           </Link>
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
-            className="px-4 py-2 bg-ur-primary text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 bg-ur-primary text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Try again
           </button>
@@ -603,9 +633,9 @@ export default function ExamPage() {
       <div className="min-h-screen bg-slate-50 text-black">
         <ExamHeader courseCode={courseCode} title={title} candidate={candidate} />
         <main className="max-w-3xl mx-auto px-4 sm:px-8 py-8">
-          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden" aria-labelledby="instr-title">
+          <section className="bg-white border border-slate-200 overflow-hidden" aria-labelledby="instr-title">
             <div className="px-6 py-5 border-b border-slate-200">
-              <span className="inline-block px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase tracking-wider rounded-lg">
+              <span className="inline-block px-2 py-0.5 bg-ur-primary-dark text-white text-[10px] font-bold uppercase tracking-wider">
                 {MODE_LABEL[session.mode] || session.mode}
               </span>
               <h1 id="instr-title" className="mt-2 text-xl font-extrabold">
@@ -628,7 +658,7 @@ export default function ExamPage() {
             </dl>
             <div className="p-6 space-y-4 text-sm">
               {session.integrityNotice && (
-                <p className="p-3.5 bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-lg text-xs text-amber-950 leading-relaxed">
+                <p className="p-3.5 bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 text-xs text-amber-950 leading-relaxed">
                   {session.integrityNotice}
                 </p>
               )}
@@ -646,12 +676,19 @@ export default function ExamPage() {
                   {flagOnly ? 'the attempt is flagged for review by the examination board' : 'the exam is submitted automatically'}.
                   Copying, pasting, screenshots and focus changes are logged for review.
                 </Rule>
+                {requireCamera && (
+                  <Rule icon={<Camera className="w-4 h-4" />}>
+                    Your camera stays on for the whole exam. It is checked on this device only: no face, another
+                    face or a covered camera is logged for your invigilator. Nothing is recorded or uploaded.
+                  </Rule>
+                )}
                 <Rule icon={<Expand className="w-4 h-4" />}>
                   The exam opens in full screen. Use the arrow keys to move between questions and the A–D keys to pick
                   an option.
                 </Rule>
               </ul>
-              <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+              {requireCamera && <CameraCheck camera={camera} />}
+              <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={acknowledged}
@@ -664,14 +701,14 @@ export default function ExamPage() {
                 </span>
               </label>
               <div className="flex flex-wrap justify-end gap-2.5">
-                <Link to="/dashboard" className="px-4 py-2.5 border border-slate-300 text-xs font-bold rounded-lg hover:bg-slate-50">
+                <Link to="/dashboard" className="px-4 py-2.5 border border-slate-300 text-xs font-bold hover:bg-slate-50">
                   Not now
                 </Link>
                 <button
                   type="button"
                   onClick={begin}
-                  disabled={!acknowledged || beginning}
-                  className="px-5 py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  disabled={!acknowledged || beginning || (requireCamera && !(camera.running && camera.faceSeen))}
+                  className="px-5 py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {beginning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
                   Start exam
@@ -698,7 +735,7 @@ export default function ExamPage() {
         {announcement}
       </div>
 
-      <header className="sticky top-0 z-30 bg-ur-primary-dark text-white shadow-[0_4px_20px_-8px_#00000066]">
+      <header className="sticky top-0 z-30 bg-ur-primary-dark text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <CurrentSchoolMark className="w-9 h-9 shrink-0" />
@@ -713,7 +750,7 @@ export default function ExamPage() {
           <span
             role="timer"
             aria-label={`Time remaining ${formatClock(remaining)}`}
-            className={`px-4 h-10 rounded-xl tabular-nums text-lg font-extrabold tracking-tight inline-flex items-center gap-2 transition-colors ${
+            className={`px-4 h-10  tabular-nums text-lg font-extrabold tracking-tight inline-flex items-center gap-2 transition-colors ${
               critical
                 ? 'bg-red-600 text-white animate-pulse'
                 : urgent
@@ -728,7 +765,7 @@ export default function ExamPage() {
           <div className="flex items-center justify-end gap-2.5">
             <SaveIndicator state={saveState} />
             <span
-              className={`h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums ${
+              className={`h-8 px-2.5  text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums ${
                 tabSwitches > 0 ? 'bg-red-600 text-white' : 'bg-white/10 text-white/80'
               }`}
               title="Times you left the exam tab"
@@ -740,7 +777,7 @@ export default function ExamPage() {
               type="button"
               onClick={() => setShowConfirm(true)}
               disabled={submitting}
-              className="h-9 px-4 bg-ur-accent hover:bg-ur-accent-hover disabled:opacity-60 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-9 px-4 bg-ur-accent hover:bg-ur-accent-hover disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">Submit</span>
@@ -749,7 +786,7 @@ export default function ExamPage() {
         </div>
         <div className="h-1 bg-white/10" aria-hidden>
           <div
-            className="h-full bg-gradient-to-r from-ur-primary to-ur-accent transition-all duration-500"
+            className="h-full bg-ur-primary transition-all duration-500"
             style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }}
           />
         </div>
@@ -764,7 +801,7 @@ export default function ExamPage() {
             <button
               type="button"
               onClick={() => void enterFullscreen()}
-              className="h-7 px-3 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-md inline-flex items-center gap-1 cursor-pointer"
+              className="h-7 px-3 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Expand className="w-3 h-3" /> Go full screen
             </button>
@@ -792,7 +829,7 @@ export default function ExamPage() {
       >
         <section className="lg:col-span-8 min-w-0" aria-label={`Question ${currentIndex + 1} of ${total}`}>
           {question && (
-            <div className="relative bg-white border border-slate-200 rounded-2xl shadow-[0_1px_3px_#0000000f,0_8px_24px_-12px_#0000001a] overflow-hidden flex flex-col min-h-[480px]">
+            <div className="relative bg-white border border-slate-200 overflow-hidden flex flex-col min-h-[480px]">
               <div
                 aria-hidden
                 className="pointer-events-none select-none absolute inset-0 overflow-hidden opacity-[0.025] flex flex-wrap items-center justify-around gap-16 -rotate-12"
@@ -810,12 +847,12 @@ export default function ExamPage() {
                     Question {currentIndex + 1}
                     <span className="text-black/35 font-bold"> / {total}</span>
                   </span>
-                  <span className="w-1 h-1 rounded-full bg-slate-300" aria-hidden />
-                  <span className="px-2 py-0.5 bg-ur-primary-soft text-ur-ink text-[11px] font-bold rounded-md tabular-nums">
+                  <span className="w-1 h-1 bg-slate-300" aria-hidden />
+                  <span className="px-2 py-0.5 bg-ur-primary-soft text-ur-ink text-[11px] font-bold tabular-nums">
                     {question.marks} mark{question.marks === 1 ? '' : 's'}
                   </span>
                   {question.topicTitle && (
-                    <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/65 rounded-md">
+                    <span className="px-2 py-0.5 bg-slate-100 text-[11px] font-semibold text-black/65">
                       {question.topicTitle}
                     </span>
                   )}
@@ -825,7 +862,7 @@ export default function ExamPage() {
                   onClick={() => toggleFlag(question.instanceId)}
                   aria-pressed={flagged.includes(question.instanceId)}
                   title={flagged.includes(question.instanceId) ? 'Remove flag' : 'Flag to revisit'}
-                  className={`shrink-0 h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`shrink-0 h-8 px-2.5  text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     flagged.includes(question.instanceId)
                       ? 'bg-amber-100 text-amber-900'
                       : 'text-black/55 hover:bg-slate-100 hover:text-black'
@@ -852,14 +889,14 @@ export default function ExamPage() {
                           role="radio"
                           aria-checked={selected}
                           onClick={() => setAnswer(question.instanceId, option.key)}
-                          className={`w-full text-left flex items-center gap-3.5 px-4 py-3.5 rounded-xl border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary ${
+                          className={`w-full text-left flex items-center gap-3.5 px-4 py-3.5  border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ur-primary ${
                             selected
                               ? 'border-ur-primary bg-ur-primary-soft'
                               : 'border-slate-200 bg-white hover:border-ur-primary/40 hover:bg-slate-50'
                           }`}
                         >
                           <span
-                            className={`w-8 h-8 rounded-lg text-sm font-extrabold flex items-center justify-center shrink-0 transition-colors ${
+                            className={`w-8 h-8  text-sm font-extrabold flex items-center justify-center shrink-0 transition-colors ${
                               selected ? 'bg-ur-primary text-white' : 'bg-slate-100 text-black/70'
                             }`}
                           >
@@ -884,7 +921,7 @@ export default function ExamPage() {
                       placeholder="0"
                       value={answer}
                       onChange={(e) => setAnswer(question.instanceId, e.target.value, TEXT_SAVE_DELAY_MS)}
-                      className="block w-full max-w-xs h-12 px-4 border-2 border-slate-200 rounded-xl text-base font-semibold tabular-nums focus:outline-none focus:border-ur-primary"
+                      className="block w-full max-w-xs h-12 px-4 border-2 border-slate-200 text-base font-semibold tabular-nums focus:outline-none focus:border-ur-primary"
                     />
                   </div>
                 ) : (
@@ -892,7 +929,7 @@ export default function ExamPage() {
                     <label htmlFor="text-answer" className="text-[11px] font-bold uppercase tracking-wider text-black/50">
                       Your answer
                     </label>
-                    <div className="border-2 border-slate-200 rounded-xl focus-within:border-ur-primary transition-colors overflow-hidden bg-white">
+                    <div className="border-2 border-slate-200 focus-within:border-ur-primary transition-colors overflow-hidden bg-white">
                       <textarea
                         id="text-answer"
                         value={answer}
@@ -921,7 +958,7 @@ export default function ExamPage() {
                 {hintsAllowed && (
                   <div className="space-y-2">
                     {questionHints.map((hint, i) => (
-                      <div key={i} className="flex gap-2.5 p-3 bg-violet-50 border border-violet-100 rounded-xl text-[13px] text-violet-950 leading-relaxed">
+                      <div key={i} className="flex gap-2.5 p-3 bg-violet-50 border border-violet-100 text-[13px] text-violet-950 leading-relaxed">
                         <Lightbulb className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
                         <p>
                           <span className="font-bold">Hint {i + 1} · </span>
@@ -934,7 +971,7 @@ export default function ExamPage() {
                         type="button"
                         onClick={askHint}
                         disabled={hintLoading || questionHints.length >= 3 || hintsRemaining === 0}
-                        className="h-8 px-3 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-violet-800 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-8 px-3 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         {hintLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
                         {questionHints.length === 0 ? 'Get a hint' : questionHints.length >= 3 ? 'No more hints' : 'Another hint'}
@@ -952,7 +989,7 @@ export default function ExamPage() {
                   type="button"
                   onClick={() => goTo(currentIndex - 1)}
                   disabled={currentIndex === 0}
-                  className="h-10 px-4 text-sm font-bold text-black/70 rounded-lg hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-10 px-4 text-sm font-bold text-black/70 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" /> Previous
                 </button>
@@ -969,7 +1006,7 @@ export default function ExamPage() {
                   <button
                     type="button"
                     onClick={() => goTo(currentIndex + 1)}
-                    className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="h-10 px-5 bg-ur-primary hover:bg-ur-primary-hover text-white text-sm font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     Next <ChevronRight className="w-4 h-4" />
                   </button>
@@ -977,7 +1014,7 @@ export default function ExamPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirm(true)}
-                    className="h-10 px-5 bg-ur-accent hover:bg-ur-accent-hover text-white text-sm font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="h-10 px-5 bg-ur-accent hover:bg-ur-accent-hover text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Send className="w-4 h-4" /> Finish
                   </button>
@@ -988,8 +1025,10 @@ export default function ExamPage() {
         </section>
 
         <aside className="lg:col-span-4 space-y-4 min-w-0 lg:sticky lg:top-24 self-start">
+          {requireCamera && <CameraTile camera={camera} />}
+
           <nav
-            className="bg-white border border-slate-200 rounded-2xl shadow-[0_1px_3px_#0000000f] p-5 space-y-4"
+            className="bg-white border border-slate-200 p-5 space-y-4"
             aria-label="Question navigator"
           >
             <div className="flex items-center justify-between gap-3">
@@ -1014,29 +1053,29 @@ export default function ExamPage() {
                       onClick={() => goTo(index)}
                       aria-current={isCurrent ? 'step' : undefined}
                       aria-label={`Question ${index + 1}${isAnswered ? ', answered' : ', not answered'}${isFlagged ? ', flagged' : ''}`}
-                      className={`relative z-10 w-9 h-9 shrink-0 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center cursor-pointer transition-all duration-300 ${
+                      className={`relative z-10 w-9 h-9 shrink-0  text-xs font-extrabold tabular-nums flex items-center justify-center cursor-pointer transition-all duration-300 ${
                         isCurrent
-                          ? 'bg-ur-primary-dark text-white scale-110 shadow-[0_4px_12px_-2px_#14285166]'
+                          ? 'bg-ur-primary-dark text-white scale-110 '
                           : isAnswered
                             ? 'bg-ur-accent text-white hover:scale-105'
                             : 'bg-white text-black/55 border-2 border-slate-200 hover:border-ur-primary/50 hover:text-ur-primary-dark'
                       }`}
                     >
                       {isCurrent && (
-                        <span className="absolute -inset-1 rounded-full border-2 border-ur-primary animate-pulse" aria-hidden />
+                        <span className="absolute -inset-1 border-2 border-ur-primary animate-pulse" aria-hidden />
                       )}
                       {isAnswered && !isCurrent ? <Check className="w-4 h-4" strokeWidth={3} /> : index + 1}
                       {isFlagged && (
                         <span
-                          className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white"
+                          className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-amber-500 ring-2 ring-white"
                           aria-hidden
                         />
                       )}
                     </button>
                     {!endOfRow && (
-                      <span className="flex-1 h-1 mx-1 rounded-full bg-slate-200 overflow-hidden" aria-hidden>
+                      <span className="flex-1 h-1 mx-1 bg-slate-200 overflow-hidden" aria-hidden>
                         <span
-                          className="block h-full bg-ur-accent rounded-full transition-[width] duration-500 ease-out"
+                          className="block h-full bg-ur-accent transition-[width] duration-500 ease-out"
                           style={{ width: isAnswered ? '100%' : '0%' }}
                         />
                       </span>
@@ -1047,26 +1086,26 @@ export default function ExamPage() {
             </ol>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] font-semibold text-black/55 pt-3 border-t border-slate-100">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-ur-accent" /> Answered
+                <span className="w-3 h-3 bg-ur-accent" /> Answered
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-white border-2 border-slate-200" /> Open
+                <span className="w-3 h-3 bg-white border-2 border-slate-200" /> Open
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-amber-500" /> Flagged · {flaggedCount}
+                <span className="w-3 h-3 bg-amber-500" /> Flagged · {flaggedCount}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowConfirm(true)}
               disabled={submitting}
-              className="w-full h-10 border-2 border-ur-accent text-green-800 hover:bg-ur-accent hover:text-white disabled:opacity-60 text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full h-10 border-2 border-ur-accent text-green-800 hover:bg-ur-accent hover:text-white disabled:opacity-60 text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Send className="w-4 h-4" /> Submit exam
             </button>
           </nav>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-3 divide-x divide-slate-100 text-center">
+          <div className="bg-white border border-slate-200 p-4 grid grid-cols-3 divide-x divide-slate-100 text-center">
             <IntegrityItem icon={<ShieldCheck className="w-4 h-4 text-ur-accent" />} label="Monitored" />
             <IntegrityItem
               icon={<ShieldAlert className={`w-4 h-4 ${tabSwitches > 0 ? 'text-red-600' : 'text-ur-ink'}`} />}
@@ -1105,7 +1144,7 @@ export default function ExamPage() {
                   setStrikeWarning(null);
                   void enterFullscreen();
                 }}
-                className="px-4 py-2 bg-ur-primary-dark hover:bg-black text-white text-xs font-bold rounded-lg cursor-pointer"
+                className="px-4 py-2 bg-ur-primary-dark hover:bg-black text-white text-xs font-bold cursor-pointer"
               >
                 Return to exam
               </button>
@@ -1128,7 +1167,7 @@ export default function ExamPage() {
               <Stat value={flaggedCount} label="Flagged" tone={flaggedCount ? 'text-amber-700' : ''} />
             </div>
             {total - answeredCount > 0 && (
-              <p className="p-2.5 bg-amber-50 border border-amber-200 text-amber-900 font-semibold rounded-lg">
+              <p className="p-2.5 bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
                 You have {total - answeredCount} unanswered question{total - answeredCount === 1 ? '' : 's'}. Unanswered
                 questions score zero.
               </p>
@@ -1142,7 +1181,7 @@ export default function ExamPage() {
                 type="button"
                 autoFocus
                 onClick={() => setShowConfirm(false)}
-                className="px-4 py-2 border border-slate-300 font-bold rounded-lg hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 border border-slate-300 font-bold hover:bg-slate-50 cursor-pointer"
               >
                 Keep working
               </button>
@@ -1150,7 +1189,7 @@ export default function ExamPage() {
                 type="button"
                 onClick={() => void finalize('Submitted by the candidate.')}
                 disabled={submitting}
-                className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark disabled:opacity-60 text-white font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-ur-primary hover:bg-ur-primary-dark disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Submit now
@@ -1258,7 +1297,7 @@ function IntegrityItem({ icon, label }: { icon: ReactNode; label: string }) {
 
 function Stat({ value, label, tone = '' }: { value: number; label: string; tone?: string }) {
   return (
-    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+    <div className="p-2.5 bg-slate-50 border border-slate-200">
       <p className={`text-base font-extrabold tabular-nums ${tone}`}>{value}</p>
       <p className="text-[11px] text-black/65">{label}</p>
     </div>
@@ -1272,7 +1311,7 @@ function Modal({ labelledBy, tone, children }: { labelledBy: string; tone?: 'dan
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`bg-white max-w-md w-full rounded-lg shadow-2xl overflow-hidden ${tone === 'danger' ? 'border-2 border-red-600' : 'border border-slate-200'}`}
+        className={`bg-white max-w-md w-full   overflow-hidden ${tone === 'danger' ? 'border-2 border-red-600' : 'border border-slate-200'}`}
       >
         {children}
       </div>

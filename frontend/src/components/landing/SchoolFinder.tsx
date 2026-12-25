@@ -16,7 +16,7 @@ function highlight(text: string, query: string): ReactNode {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="bg-ur-primary-soft text-ur-ink rounded-sm px-px">{text.slice(i, i + q.length)}</mark>
+      <mark className="bg-ur-primary-soft text-ur-ink px-px">{text.slice(i, i + q.length)}</mark>
       {text.slice(i + q.length)}
     </>
   );
@@ -65,7 +65,7 @@ export default function SchoolFinder() {
   const showList = matches.length > 0;
 
   return (
-    <div className="w-full rounded-2xl bg-white text-black shadow-[0_20px_40px_-12px_#0000004d] ring-1 ring-ur-border overflow-hidden">
+    <div className="w-full bg-white text-black ring-1 ring-ur-border overflow-hidden">
       <div className="p-5 sm:p-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ur-ink">Student sign-in</p>
         <h2 className="mt-1 text-xl font-extrabold">Find your school</h2>
@@ -89,7 +89,7 @@ export default function SchoolFinder() {
             placeholder="Search by name, code or city"
             aria-label="Search for your school or university"
             autoComplete="off"
-            className="w-full rounded-full border-[1.5px] border-[#E2E5EA] bg-[#F7F9FC] pl-10 pr-10 py-3 text-sm placeholder:text-slate-400 transition-[border-color,box-shadow,background-color] focus:bg-white focus:outline-none focus:border-ur-primary focus:shadow-[0_0_0_3px_#23a8de24]"
+            className="w-full border-[1.5px] border-[#E2E5EA] bg-[#F7F9FC] pl-10 pr-10 py-3 text-sm placeholder:text-slate-400 transition-[border-color,box-shadow,background-color] focus:bg-white focus:outline-none focus:border-ur-primary"
           />
           {query && (
             <button
@@ -99,7 +99,7 @@ export default function SchoolFinder() {
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-black flex items-center justify-center cursor-pointer transition-colors"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-black flex items-center justify-center cursor-pointer transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -133,7 +133,7 @@ export default function SchoolFinder() {
                         tabIndex={-1}
                         onMouseEnter={() => setActive(index)}
                         onClick={() => open(school)}
-                        className={`w-full flex items-center gap-3 rounded-xl px-2.5 py-2 text-left cursor-pointer transition-colors ${
+                        className={`w-full flex items-center gap-3 px-2.5 py-2 text-left cursor-pointer transition-colors ${
                           isActive ? 'bg-ur-primary-soft' : 'hover:bg-slate-50'
                         }`}
                       >
@@ -176,7 +176,7 @@ export default function SchoolFinder() {
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3.5 py-3">
+    <div className="flex items-start gap-2.5 bg-slate-50 px-3.5 py-3">
       <SearchX className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
       <span>
         <span className="block text-[13px] font-semibold text-black">{title}</span>

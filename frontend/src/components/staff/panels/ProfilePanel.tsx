@@ -93,7 +93,7 @@ export default function ProfilePanel() {
     <div className="space-y-5">
       <Card bodyClassName="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-full bg-ur-primary-dark text-white flex items-center justify-center font-extrabold text-lg shrink-0">{initials}</div>
+          <div className="w-14 h-14 bg-ur-primary-dark text-white flex items-center justify-center font-extrabold text-lg shrink-0">{initials}</div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-extrabold text-slate-900">{profile.fullName}</h2>
@@ -104,7 +104,7 @@ export default function ProfilePanel() {
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold self-start sm:self-center">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold self-start sm:self-center">
           <ShieldCheck className="w-3.5 h-3.5" /> Two-step sign-in (email code)
         </span>
       </Card>

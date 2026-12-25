@@ -76,6 +76,7 @@ export interface ExamSessionData {
       durationMinutes?: number;
       passMark?: number;
       hintsAllowed?: boolean;
+      requireCamera?: boolean;
     };
   };
   review: boolean;
@@ -198,8 +199,8 @@ export const examService = {
   },
 
   /** Starts the server clock once the candidate has read the instructions. */
-  async begin(sessionId: string): Promise<ExamSessionData> {
-    const response = await apiClient.post(`/exams/${enc(sessionId)}/begin`);
+  async begin(sessionId: string, options: { cameraReady?: boolean } = {}): Promise<ExamSessionData> {
+    const response = await apiClient.post(`/exams/${enc(sessionId)}/begin`, options);
     return unwrapSession(response.data);
   },
 
