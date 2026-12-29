@@ -162,6 +162,7 @@ function readAssessmentBody(body, { partial }) {
   if (has('shuffleQuestions')) out.shuffleQuestions = Boolean(body.shuffleQuestions);
   if (has('shuffleOptions')) out.shuffleOptions = Boolean(body.shuffleOptions);
   if (has('requireCamera')) out.requireCamera = Boolean(body.requireCamera);
+  if (has('kind')) out.kind = ['quiz', 'cat', 'exam'].includes(body.kind) ? body.kind : '';
   if (has('fixedQuestions')) {
     if (!Array.isArray(body.fixedQuestions)) throw new ApiError(400, 'fixedQuestions must be a list.');
     const ids = [...new Set(body.fixedQuestions.map(String))];
@@ -281,6 +282,7 @@ async function presentAssessments(assessments) {
       shuffleQuestions: a.shuffleQuestions !== false,
       shuffleOptions: Boolean(a.shuffleOptions),
       requireCamera: a.requireCamera !== false,
+      kind: a.kind || '',
       resultsRelease: a.resultsRelease || 'immediate',
       resultsReleasedAt: a.resultsReleasedAt || null,
       paperSize: paperSize(a),
@@ -885,6 +887,7 @@ router.post(
     const created = await Question.insertMany(valid);
     res.status(201).json({
       created: created.length,
+      ids: created.map((q) => String(q._id)),
       newTopics: newTopics.map((t) => t.title),
       message: `${created.length} question${created.length === 1 ? '' : 's'} added to ${course.code}.`,
     });
@@ -1041,6 +1044,55 @@ router.put(
         ? `${student.fullName} now gets ${percent}% extra time on new attempts.`
         : `Extra time removed for ${student.fullName}.`,
     });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Self sign-up requests: the school admin accepts or declines new accounts.
+// ---------------------------------------------------------------------------
+router.get(
+  '/signups',
+  asyncHandler(async (req, res) => {
+    const pending = await Student.find({ institution: req.student.institution, role: 'student', enrollmentStatus: 'pending' })
+      .sort({ createdAt: 1 })
+      .select('registrationNumber fullName email phone program yearOfStudy createdAt')
+      .lean();
+    res.json({
+      signups: pending.map((s) => ({
+        registrationNumber: s.registrationNumber,
+        fullName: s.fullName,
+        email: s.email || '',
+        phone: s.phone || '',
+        program: s.program,
+        yearOfStudy: s.yearOfStudy,
+        requestedAt: s.createdAt,
+      })),
+    });
+  })
+);
+
+router.post(
+  '/students/:registrationNumber/approve',
+  adminOnly,
+  asyncHandler(async (req, res) => {
+    const student = await findStudentAccount(req.student, req.params.registrationNumber);
+    if (student.enrollmentStatus !== 'pending') throw new ApiError(409, `${student.fullName} is not waiting for approval.`);
+    student.enrollmentStatus = 'active';
+    await student.save();
+    res.json({ message: `${student.fullName} (${student.registrationNumber}) can now sign in and take exams.` });
+  })
+);
+
+// Declining removes the request (it has no attempts or data yet), so the
+// learner can apply again with corrected details.
+router.post(
+  '/students/:registrationNumber/reject',
+  adminOnly,
+  asyncHandler(async (req, res) => {
+    const student = await findStudentAccount(req.student, req.params.registrationNumber);
+    if (student.enrollmentStatus !== 'pending') throw new ApiError(409, `${student.fullName} is not waiting for approval.`);
+    await Student.deleteOne({ _id: student._id });
+    res.json({ message: `The request from ${student.fullName} was declined.` });
   })
 );
 

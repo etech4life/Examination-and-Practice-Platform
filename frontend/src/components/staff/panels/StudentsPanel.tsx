@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, Download, Lock, LogOut, Search, ShieldAlert, Timer, Unlock, Users, X } from 'lucide-react';
+import { ArrowDownUp, Check, Download, Lock, LogOut, Search, ShieldAlert, Timer, Unlock, UserPlus, Users, X } from 'lucide-react';
 import {
   staffErrorMessage,
   staffService,
+  type SignupRequest,
   type StudentDetail,
   type StudentRecord,
 } from '@/services/staffService';
@@ -29,6 +30,72 @@ function SortHeader({ label, active, onClick }: { label: string; active: boolean
       {label}
       <ArrowDownUp className={`w-3 h-3 ${active ? 'text-ur-primary-dark' : 'text-slate-300'}`} />
     </button>
+  );
+}
+
+/** Accounts created through self sign-up, waiting for the school admin. */
+function SignupRequests({ onDecided, onError }: { onDecided: (message: string, approved: boolean) => void; onError: (message: string) => void }) {
+  const [requests, setRequests] = useState<SignupRequest[] | null>(null);
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    staffService
+      .getSignups()
+      .then((list) => alive && setRequests(list))
+      .catch(() => alive && setRequests([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!requests?.length) return null;
+
+  const decide = async (request: SignupRequest, decision: 'approve' | 'reject') => {
+    setBusy(`${request.registrationNumber}:${decision}`);
+    try {
+      const message = await staffService.decideSignup(request.registrationNumber, decision);
+      setRequests((list) => (list || []).filter((r) => r.registrationNumber !== request.registrationNumber));
+      onDecided(message, decision === 'approve');
+    } catch (err) {
+      onError(staffErrorMessage(err, 'The request could not be updated.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <Card bodyClassName="p-0">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 border-l-4 border-l-amber-500">
+        <UserPlus className="w-4 h-4 text-amber-600" />
+        <p className="text-sm font-extrabold text-slate-900">New account requests</p>
+        <Badge tone="amber">{requests.length} waiting</Badge>
+        <p className="ml-auto hidden sm:block text-[11px] text-slate-500">Accepted students can sign in and take exams.</p>
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {requests.map((r) => (
+          <li key={r.registrationNumber} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-slate-900">
+                {r.fullName} <span className="ml-1 font-mono text-[11px] font-bold text-ur-primary-dark">{r.registrationNumber}</span>
+              </p>
+              <p className="text-[12px] text-slate-500 truncate">
+                {r.email}
+                {r.phone ? ` · ${r.phone}` : ''} · {r.program} · {levelText(r.yearOfStudy)} · {formatDateTime(r.requestedAt)}
+              </p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button type="button" onClick={() => void decide(r, 'reject')} disabled={Boolean(busy)} className={secondaryButton}>
+                <X className="w-3.5 h-3.5" /> Decline
+              </button>
+              <button type="button" onClick={() => void decide(r, 'approve')} disabled={Boolean(busy)} className={primaryButton}>
+                <Check className="w-3.5 h-3.5" /> {busy === `${r.registrationNumber}:approve` ? 'Accepting…' : 'Accept'}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -169,6 +236,16 @@ export default function StudentsPanel() {
     <div className="space-y-4">
       {error && <Notice tone="error" onRetry={load}>{error}</Notice>}
       {notice && <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
+
+      {isAdmin && (
+        <SignupRequests
+          onDecided={(message, approved) => {
+            setNotice({ tone: 'success', text: message });
+            if (approved) void load();
+          }}
+          onError={(message) => setNotice({ tone: 'error', text: message })}
+        />
+      )}
 
       <Card bodyClassName="p-3 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row gap-2">

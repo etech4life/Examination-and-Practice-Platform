@@ -52,6 +52,9 @@ import {
 } from '../ui';
 import { MODE_LABEL, MODE_TONE, levelText } from '../format';
 import AssessmentResults from './AssessmentResults';
+import FormBuilder from './FormBuilder';
+
+const KIND_LABEL = { quiz: 'Quiz', cat: 'CAT', exam: 'Online exam' } as const;
 
 const MODE_DEFAULTS: Record<AssessmentMode, { durationMinutes: number; questionCount: number; hintsAllowed: boolean }> = {
   practice: { durationMinutes: 25, questionCount: 5, hintsAllowed: true },
@@ -178,6 +181,7 @@ export default function AssessmentsPanel() {
   const [toDelete, setToDelete] = useState<StaffAssessment | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resultsFor, setResultsFor] = useState<StaffAssessment | null>(null);
+  const [building, setBuilding] = useState(false);
   // Bank of the module being edited (blueprint availability, fixed-paper picker).
   const [bank, setBank] = useState<{ courseId: string; questions: BankQuestion[] } | null>(null);
   const [bankLoading, setBankLoading] = useState(false);
@@ -418,8 +422,11 @@ export default function AssessmentsPanel() {
               </button>
             ))}
           </div>
-          <button type="button" onClick={openCreate} disabled={!modules.length} className={`${primaryButton} shrink-0`}>
-            <Plus className="w-3.5 h-3.5" /> New assessment
+          <button type="button" onClick={openCreate} disabled={!modules.length} className={`${secondaryButton} shrink-0`} title="Build from the question bank">
+            <Plus className="w-3.5 h-3.5" /> From question bank
+          </button>
+          <button type="button" onClick={() => setBuilding(true)} disabled={!modules.length} className={`${primaryButton} shrink-0`}>
+            <Plus className="w-3.5 h-3.5" /> New quiz, CAT or exam
           </button>
         </div>
       </Card>
@@ -465,7 +472,7 @@ export default function AssessmentsPanel() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={MODE_TONE[a.mode]}>{MODE_LABEL[a.mode]}</Badge>
+                        <Badge tone={MODE_TONE[a.mode]}>{a.kind ? KIND_LABEL[a.kind] : MODE_LABEL[a.mode]}</Badge>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-bold text-slate-800 tabular-nums">{a.paperSize} per attempt</p>
@@ -847,6 +854,21 @@ export default function AssessmentsPanel() {
           </form>
         )}
       </Modal>
+
+      {building && (
+        <FormBuilder
+          modules={modules}
+          onClose={() => setBuilding(false)}
+          onCreated={(created) => {
+            setBuilding(false);
+            setNotice({
+              tone: 'success',
+              text: `"${created.title}" was created${created.published ? ' and published' : ' as a draft'} with ${created.paperSize} questions.`,
+            });
+            void load();
+          }}
+        />
+      )}
 
       {resultsFor && (
         <AssessmentResults

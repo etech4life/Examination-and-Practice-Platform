@@ -27,6 +27,7 @@ export interface ManagedSchool extends Institution {
   contactEmail: string;
   emailDomain: string;
   studentIdPattern: string;
+  selfSignup?: boolean;
   hasRegistryApi: boolean;
   createdAt: string;
   updatedAt: string;
@@ -77,6 +78,7 @@ export interface SchoolInput {
   levels?: number[];
   studentIdPattern?: string;
   studentIdHint?: string;
+  selfSignup?: boolean;
   status?: 'active' | 'suspended';
 }
 

@@ -171,6 +171,8 @@ export interface StaffAssessment {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   requireCamera: boolean;
+  /** Staff-facing kind set by the form builder ('' = show the mode). */
+  kind: AssessmentKind;
   resultsRelease: ResultsRelease;
   resultsReleasedAt: string | null;
   /** Questions in one attempt (fixed list, blueprint total or questionCount). */
@@ -179,6 +181,7 @@ export interface StaffAssessment {
 }
 
 export type QuestionMode = 'random' | 'fixed';
+export type AssessmentKind = '' | 'quiz' | 'cat' | 'exam';
 export type ResultsRelease = 'immediate' | 'after_marking' | 'manual';
 export interface BlueprintRule {
   topic: string;
@@ -206,6 +209,7 @@ export interface AssessmentInput {
   shuffleQuestions?: boolean;
   shuffleOptions?: boolean;
   requireCamera?: boolean;
+  kind?: AssessmentKind;
   resultsRelease?: ResultsRelease;
 }
 
@@ -547,6 +551,29 @@ async function getStudentDetail(registrationNumber: string): Promise<StudentDeta
   });
 }
 
+export interface SignupRequest {
+  registrationNumber: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  program: string;
+  yearOfStudy: number;
+  requestedAt: string;
+}
+
+async function getSignups(): Promise<SignupRequest[]> {
+  const data = await staffRequest<{ signups: SignupRequest[] }>({ method: 'GET', url: '/staff/signups' });
+  return data.signups || [];
+}
+
+async function decideSignup(registrationNumber: string, decision: 'approve' | 'reject'): Promise<string> {
+  const data = await staffRequest<{ message: string }>({
+    method: 'POST',
+    url: `/staff/students/${encodeURIComponent(registrationNumber)}/${decision}`,
+  });
+  return data.message;
+}
+
 async function unlockStudent(registrationNumber: string): Promise<string> {
   const data = await staffRequest<{ message: string }>({
     method: 'POST',
@@ -698,7 +725,7 @@ async function getQuestions(
 async function importQuestions(
   moduleId: string,
   questions: QuestionInput[]
-): Promise<{ created: number; newTopics: string[]; message: string }> {
+): Promise<{ created: number; ids: string[]; newTopics: string[]; message: string }> {
   return staffRequest({ method: 'POST', url: `/staff/modules/${moduleId}/questions`, data: { questions } });
 }
 
@@ -781,6 +808,8 @@ export const staffService = {
   getStudents,
   getStudentDetail,
   unlockStudent,
+  getSignups,
+  decideSignup,
   revokeStudentSessions,
   getIntegritySessions,
   getModules,

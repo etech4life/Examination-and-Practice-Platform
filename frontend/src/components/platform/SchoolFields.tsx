@@ -268,6 +268,19 @@ export function SchoolDetailsFields({ draft, onChange, errors, disabled, section
                 <input id="school-pattern" className={`${inputClass} font-mono`} value={draft.studentIdPattern} maxLength={120} disabled={disabled} onChange={(e) => set('studentIdPattern', e.target.value)} placeholder="^\d{9}$" />
               </Field>
             </div>
+            <label className="flex items-start gap-3 border border-slate-200 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.selfSignup}
+                disabled={disabled}
+                onChange={(e) => set('selfSignup', e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-ur-primary cursor-pointer"
+              />
+              <span>
+                <span className="block text-xs font-bold text-slate-800">Learners can create their own account</span>
+                <span className="block text-[11px] text-slate-500">New accounts wait until a school admin accepts them in Students. Leave off when the school registers every learner.</span>
+              </span>
+            </label>
           </div>
         </>
       )}

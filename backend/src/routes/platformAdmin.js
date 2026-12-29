@@ -147,6 +147,7 @@ function readInstitutionBody(body, { partial }) {
   if (has('levels')) out.levels = readLevels(body.levels);
   if (has('studentIdPattern')) out.studentIdPattern = readPattern(body.studentIdPattern);
   if (has('studentIdHint')) out.studentIdHint = text(body.studentIdHint, 80);
+  if (has('selfSignup')) out.selfSignup = Boolean(body.selfSignup);
   if (has('status')) {
     if (!['active', 'suspended'].includes(body.status)) throw new ApiError(400, 'Status must be "active" or "suspended".');
     out.status = body.status;
@@ -205,6 +206,7 @@ function presentInstitution(doc, counts) {
     contactEmail: doc.contactEmail || '',
     emailDomain: doc.emailDomain || '',
     studentIdPattern: doc.studentIdPattern || '',
+    selfSignup: Boolean(doc.selfSignup),
     hasRegistryApi: Boolean(doc.registry?.apiUrl),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,

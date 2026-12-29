@@ -47,6 +47,9 @@ const institutionSchema = new mongoose.Schema(
     // Optional format check for student IDs (a regular expression source).
     studentIdPattern: { type: String, default: '', maxlength: 120 },
     studentIdHint: { type: String, default: '', maxlength: 80 },
+    // Learners may create their own account; it stays pending until a school
+    // admin approves it. Off for schools that provision students from a roster.
+    selfSignup: { type: Boolean, default: false },
     // Optional live registry integration; without it the local mirror is used.
     registry: {
       apiUrl: { type: String, default: '' },

@@ -32,6 +32,8 @@ const assessmentSchema = new mongoose.Schema(
     // in the browser (face present, one face, camera not covered); only the
     // resulting events reach the server. No images or video are stored.
     requireCamera: { type: Boolean, default: true },
+    // What staff call it (set by the form builder); '' shows the mode name.
+    kind: { type: String, enum: ['', 'quiz', 'cat', 'exam'], default: '' },
 
     // --- Which questions each attempt gets ---
     // random: questionCount from the whole bank (or by blueprint when set).

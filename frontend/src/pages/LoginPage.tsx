@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, GraduationCap, Briefcase, Mail, ShieldCheck, FileText, BadgeCheck } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Briefcase, Mail } from 'lucide-react';
 import { useBrand } from '@/hooks/useBrand';
 import { PlatformLogo } from '@/components/brand/Brand';
 import StudentSignInForm, { type StudentContext } from '@/components/auth/StudentSignInForm';
@@ -10,9 +10,9 @@ import { STAFF_ACCENT } from '@/components/auth/signInStyles';
 
 type Mode = 'student' | 'staff';
 
-const MODES: { id: Mode; label: string; hint: string; path: string; icon: typeof GraduationCap }[] = [
-  { id: 'student', label: 'Student', hint: 'Learners', path: '/login', icon: GraduationCap },
-  { id: 'staff', label: 'Staff', hint: 'Teachers & admins', path: '/staff/login', icon: Briefcase },
+const MODES: { id: Mode; label: string; path: string; icon: typeof GraduationCap }[] = [
+  { id: 'student', label: 'Student', path: '/login', icon: GraduationCap },
+  { id: 'staff', label: 'Staff', path: '/staff/login', icon: Briefcase },
 ];
 
 const YEAR = new Date().getFullYear();
@@ -48,35 +48,19 @@ export default function LoginPage() {
         <Link to="/" aria-label={`${brand.name} home`}>
           <PlatformLogo name={brand.name} tagline="Online exam practice" />
         </Link>
-        <nav aria-label="Help" className="flex items-center gap-1 sm:gap-2">
-          <Link
-            to="/guidelines"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink transition-colors"
-          >
-            <FileText className="w-4 h-4" />
-            Exam guidelines
-          </Link>
-          <Link
-            to="/verify"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium tracking-[-0.01em] text-ur-muted hover:text-ur-ink transition-colors"
-          >
-            <BadgeCheck className="w-4 h-4" />
-            Verify a certificate
-          </Link>
-          <Link
-            to="/"
-            className="ml-1 inline-flex items-center gap-1.5 border-[1.5px] border-ur-primary px-4 py-2 text-sm font-semibold text-ur-ink hover:bg-ur-primary hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Home
-          </Link>
-        </nav>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-ur-muted hover:text-ur-ink transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to home
+        </Link>
         </div>
       </header>
 
       <main className="relative z-10 flex-1 flex items-start md:items-center justify-center px-4 sm:px-6 pb-8 pt-6 md:py-10">
         <div className="w-full max-w-[1040px]">
-          <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] bg-white ring-1 ring-ur-border overflow-hidden md:min-h-[620px]">
+          <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] bg-white ring-1 ring-ur-border overflow-hidden md:min-h-[560px]">
             {mode === 'staff' ? (
               <SignInSidePanel mode="staff" step={staffStep} accent={accent} />
             ) : (
@@ -94,9 +78,9 @@ export default function LoginPage() {
             <section className="flex flex-col min-w-0">
               <div className="h-1 md:hidden transition-colors duration-500" style={{ backgroundColor: accent }} />
 
-              <div className="px-6 sm:px-10 pt-6 sm:pt-8">
-                <div role="tablist" aria-label="Sign in as" className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5">
-                  {MODES.map(({ id, label, hint, icon: Icon }) => {
+              <div className="px-6 sm:px-12 pt-7 sm:pt-10">
+                <div role="tablist" aria-label="Sign in as" className="grid grid-cols-2 border-b border-slate-200">
+                  {MODES.map(({ id, label, icon: Icon }) => {
                     const active = mode === id;
                     return (
                       <button
@@ -105,19 +89,13 @@ export default function LoginPage() {
                         role="tab"
                         aria-selected={active}
                         onClick={() => switchMode(id)}
-                        className={`flex items-center gap-3  px-4 py-3 text-left transition-all cursor-pointer ${
-                          active ? 'bg-white  ring-1 ring-slate-200' : 'hover:bg-white/60'
+                        className={`-mb-px flex items-center justify-center gap-2 border-b-2 py-3 text-sm font-bold transition-colors cursor-pointer ${
+                          active ? 'text-black' : 'border-transparent text-black/45 hover:text-black/75'
                         }`}
+                        style={active ? { borderColor: accent } : undefined}
                       >
-                        <Icon
-                          className={`w-6 h-6 shrink-0 transition-colors ${active ? '' : 'text-black/35'}`}
-                          style={active ? { color: accent } : undefined}
-                          strokeWidth={1.7}
-                        />
-                        <span className="min-w-0">
-                          <span className={`block text-sm font-bold ${active ? 'text-black' : 'text-black/55'}`}>{label}</span>
-                          <span className="hidden sm:block truncate text-[11px] text-black/45">{hint}</span>
-                        </span>
+                        <Icon className="w-4 h-4" style={active ? { color: accent } : undefined} strokeWidth={2} />
+                        {label}
                       </button>
                     );
                   })}
@@ -132,18 +110,12 @@ export default function LoginPage() {
                 )}
               </div>
 
-              <div className="mt-auto flex items-start gap-2 border-t border-slate-100 bg-slate-50/80 px-6 sm:px-10 py-3.5 text-[11px] leading-relaxed text-black/55">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-px" style={{ color: accent }} />
-                {mode === 'staff'
-                  ? 'Restricted to staff of partner schools and the platform team. Each school only sees its own data.'
-                  : 'One active session per student: signing in here signs you out on any other device.'}
-              </div>
             </section>
           </div>
 
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 px-2 text-xs text-black/50">
+          <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-2 px-1 text-xs text-black/45">
             <span>
-              &copy; {YEAR} {brand.name} · Exam practice for universities, TVET colleges and secondary schools
+              &copy; {YEAR} {brand.name}
             </span>
             {brand.supportEmail && (
               <a href={`mailto:${brand.supportEmail}`} className="inline-flex items-center gap-1.5 font-semibold text-black/65 hover:text-black hover:underline">

@@ -32,6 +32,13 @@ export interface Institution {
   periodsPerYear?: number;
   studentIdHint: string;
   studentIdPattern?: string;
+  /** Learners can create an account; a school admin approves it. */
+  selfSignup?: boolean;
+}
+
+export interface SignupProgram {
+  name: string;
+  levels: number[];
 }
 
 export interface PlatformBrand {
@@ -120,6 +127,12 @@ export const platformService = {
         });
     }
     return schoolsRequest;
+  },
+
+  /** Programmes and levels offered, for the sign-up form. */
+  async listSignupPrograms(code: string): Promise<SignupProgram[]> {
+    const response = await apiClient.get(`/institutions/${encodeURIComponent(code)}/programs`);
+    return (response.data?.programs || []) as SignupProgram[];
   },
 
   getActiveInstitution(): Institution | null {

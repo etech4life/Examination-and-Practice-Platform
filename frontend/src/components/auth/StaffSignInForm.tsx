@@ -158,10 +158,9 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
 
   const credentialsPane = (
     <>
-      <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">Staff sign-in</h1>
-      <p className="mt-1 text-sm text-black/60">For administrators, lecturers and teachers of partner schools.</p>
+      <h1 className="text-2xl font-extrabold tracking-tight">Staff sign-in</h1>
 
-      <form onSubmit={handleCredentialsSubmit} noValidate className="mt-5 space-y-4">
+      <form onSubmit={handleCredentialsSubmit} noValidate className="mt-6 space-y-5">
         <div className="space-y-1">
           <label htmlFor="staffEmail" className="block text-xs font-semibold text-black/75">
             Staff email
@@ -231,7 +230,6 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
         <SubmitButton loading={isLoading} color={STAFF_ACCENT} loadingText="Checking...">
           Continue
         </SubmitButton>
-        <p className="text-center text-[11px] text-black/50">We will email you a 6-digit code to finish signing in.</p>
       </form>
     </>
   );
@@ -239,9 +237,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
   const codePane = (
     <>
       <div className="flex items-center gap-3 border border-slate-200 bg-slate-50 px-3 py-2.5">
-        <span className="h-10 w-10 shrink-0 bg-ur-primary-dark/10 text-ur-primary-dark inline-flex items-center justify-center">
-          <MailCheck className="w-5 h-5" />
-        </span>
+        <MailCheck className="w-5 h-5 shrink-0 text-ur-primary-dark" />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] text-black/55">Code sent to</p>
           <p className="truncate text-sm font-bold">{maskedEmail || email}</p>
@@ -257,10 +253,9 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
         </button>
       </div>
 
-      <h1 className="mt-5 text-xl sm:text-2xl font-extrabold tracking-tight">Enter your code</h1>
-      <p className="mt-1 text-sm text-black/60">Type the 6-digit code from the email. It expires in a few minutes.</p>
+      <h1 className="mt-6 text-2xl font-extrabold tracking-tight">Enter the 6-digit code</h1>
 
-      <form onSubmit={handleOtpVerify} noValidate className="mt-4 space-y-3.5">
+      <form onSubmit={handleOtpVerify} noValidate className="mt-5 space-y-4">
         <fieldset>
           <legend className="sr-only">Verification code</legend>
           <div className="grid grid-cols-6 gap-2" onPaste={handleOtpPaste}>
@@ -292,7 +287,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
         )}
 
         <SubmitButton loading={isLoading} disabled={otpDigits.join('').length < CODE_LENGTH} color={STAFF_ACCENT} loadingText="Verifying...">
-          Verify and open dashboard
+          Verify
         </SubmitButton>
 
         <div className="flex items-center justify-center gap-1.5 text-xs">
@@ -318,7 +313,7 @@ export default function StaffSignInForm({ onStep }: { onStep?: (step: 1 | 2) => 
 
   return (
     <>
-      <div className="px-6 sm:px-10 pt-6">
+      <div className="px-6 sm:px-12 pt-6">
         <StepProgress step={step} total={2} label={step === 1 ? 'Email and password' : 'Verification code'} color={STAFF_ACCENT} />
         {notice && <NoticeBox notice={notice} />}
       </div>

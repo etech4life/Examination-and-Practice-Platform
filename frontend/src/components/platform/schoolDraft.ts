@@ -22,6 +22,7 @@ export interface SchoolDraft {
   primaryColor: string;
   studentIdHint: string;
   studentIdPattern: string;
+  selfSignup: boolean;
   labels: Required<InstitutionLabels>;
   levels: string; // "1, 2, 3, 4"
   periodsPerYear: number;
@@ -45,6 +46,7 @@ export function draftForType(type: SchoolType, base?: Partial<SchoolDraft>): Sch
     primaryColor: '#00618B',
     studentIdHint: '',
     studentIdPattern: '',
+    selfSignup: false,
     ...base,
     type,
     labels: { ...profile.labels },
@@ -117,6 +119,7 @@ export function draftToInput(draft: SchoolDraft) {
     primaryColor: draft.primaryColor,
     studentIdHint: draft.studentIdHint.trim(),
     studentIdPattern: draft.studentIdPattern.trim(),
+    selfSignup: draft.selfSignup,
     labels: draft.labels,
     levels: parseLevels(draft.levels) || [],
     periodsPerYear: draft.periodsPerYear,
@@ -141,6 +144,7 @@ export function draftFromSchool(school: {
   primaryColor: string;
   studentIdHint?: string;
   studentIdPattern?: string;
+  selfSignup?: boolean;
   labels: InstitutionLabels;
   levels: number[];
   periodsPerYear?: number;
@@ -163,6 +167,7 @@ export function draftFromSchool(school: {
     primaryColor: school.primaryColor || '#00618B',
     studentIdHint: school.studentIdHint || '',
     studentIdPattern: school.studentIdPattern || '',
+    selfSignup: Boolean(school.selfSignup),
     labels: { ...DEFAULT_LABELS_BY_TYPE[type], ...school.labels } as Required<InstitutionLabels>,
     levels: (school.levels || []).join(', '),
     periodsPerYear: school.periodsPerYear || SCHOOL_TYPE_PROFILES[type].periodsPerYear,

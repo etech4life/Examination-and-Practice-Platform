@@ -2,7 +2,8 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
-import { verifyRegistrationNumber } from '../services/registryService.js';
+import { assertFormat, normalizeRegistrationNumber, verifyRegistrationNumber } from '../services/registryService.js';
+import { Course } from '../models/Course.js';
 import { getInstitution, publicInstitution, resolveActiveInstitution } from '../services/institutionService.js';
 import { authenticate } from '../middleware/auth.js';
 import { ApiError, asyncHandler, requireFields } from '../utils/errors.js';
@@ -164,6 +165,99 @@ router.post(
         notice:
           'A registration number can only hold one active session. Signing in here locked any previous session.',
       },
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Self sign-up (schools with selfSignup on). The account is created as
+// "pending": the learner cannot sign in until a school admin approves it.
+// ---------------------------------------------------------------------------
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many sign-up attempts from this connection. Try again in an hour.' },
+});
+
+/** CODE + 2-digit year + 4-digit sequence, e.g. DTS260001. */
+async function nextStudentId(institution) {
+  const prefix = `${institution.code}${String(new Date().getFullYear()).slice(-2)}`;
+  const last = await Student.findOne({ institution: institution._id, registrationNumber: new RegExp(`^${prefix}\\d{4}$`) })
+    .sort({ registrationNumber: -1 })
+    .select('registrationNumber')
+    .lean();
+  let next = last ? Number(last.registrationNumber.slice(prefix.length)) + 1 : 1;
+  for (;;) {
+    const candidate = `${prefix}${String(next).padStart(4, '0')}`;
+    if (!(await Student.exists({ institution: institution._id, registrationNumber: candidate }))) return candidate;
+    next += 1;
+  }
+}
+
+router.post(
+  '/signup',
+  signupLimiter,
+  asyncHandler(async (req, res) => {
+    requireFields(req.body, ['institutionCode', 'fullName', 'email', 'program', 'yearOfStudy', 'password']);
+    const institution = await resolveActiveInstitution(req.body.institutionCode);
+    if (!institution.selfSignup) {
+      throw new ApiError(403, `${institution.name} does not accept new accounts online. Ask the school to register you.`);
+    }
+
+    const fullName = String(req.body.fullName).trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (fullName.length < 3 || !/\s/.test(fullName)) throw new ApiError(400, 'Enter your first and last name.');
+    const email = normalizeEmail(req.body.email);
+    const phone = String(req.body.phone || '').trim().slice(0, 30);
+    assertPasswordPolicy(req.body.password);
+
+    const program = String(req.body.program).trim();
+    const yearOfStudy = Number(req.body.yearOfStudy);
+    const offered = await Course.exists({ institution: institution._id, program, yearOfStudy });
+    if (!offered) throw new ApiError(400, 'Choose one of the programmes and levels offered.');
+
+    const taken = await Student.exists({
+      institution: institution._id,
+      email: new RegExp(`^${escapeRegex(email)}$`, 'i'),
+    });
+    if (taken) {
+      throw new ApiError(409, 'An account with this email already exists at this school. Sign in, or reset your PIN.', { code: 'EMAIL_TAKEN' });
+    }
+
+    // Schools with an ID format ask the learner for their own ID; others get one.
+    let registrationNumber;
+    if (institution.studentIdPattern) {
+      registrationNumber = normalizeRegistrationNumber(req.body.registrationNumber);
+      assertFormat(institution, registrationNumber);
+      if (await Student.exists({ institution: institution._id, registrationNumber })) {
+        throw new ApiError(409, 'This ID already has an account. Sign in, or reset your PIN.', { code: 'ID_TAKEN' });
+      }
+    } else {
+      registrationNumber = await nextStudentId(institution);
+    }
+
+    await Student.create({
+      institution: institution._id,
+      registrationNumber,
+      studentId: registrationNumber,
+      fullName,
+      email,
+      phone,
+      program,
+      department: program,
+      college: institution.name,
+      campus: institution.city || '',
+      yearOfStudy,
+      academicYear: String(new Date().getFullYear()),
+      role: 'student',
+      enrollmentStatus: 'pending',
+      passwordHash: String(req.body.password),
+    });
+
+    res.status(201).json({
+      registrationNumber,
+      message: `Account created. ${institution.shortName} will review it; you can sign in once it is approved.`,
     });
   })
 );

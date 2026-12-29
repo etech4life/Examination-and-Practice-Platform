@@ -22,6 +22,7 @@ const studentSchema = new mongoose.Schema(
     studentId: { type: String, required: true },
     fullName: { type: String, required: true },
     email: { type: String },
+    phone: { type: String, default: '' },
     program: { type: String, required: true },
     department: { type: String },
     college: { type: String, default: '' },
@@ -30,7 +31,8 @@ const studentSchema = new mongoose.Schema(
     academicYear: { type: String, required: true },
     enrollmentStatus: {
       type: String,
-      enum: ['active', 'inactive', 'suspended', 'graduated'],
+      // pending: created through self sign-up, waiting for a school admin.
+      enum: ['active', 'pending', 'inactive', 'suspended', 'graduated'],
       default: 'active',
     },
     role: {

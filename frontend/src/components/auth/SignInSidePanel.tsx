@@ -1,55 +1,32 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Timer,
-  CloudUpload,
-  ListChecks,
-  IdCard,
-  KeyRound,
-  Layers,
-  Lock,
-  ShieldCheck,
-  MonitorSmartphone,
-  Database,
-  Activity,
-  BarChart3,
-  MailCheck,
-  Globe,
-  GraduationCap,
-  Briefcase,
-} from 'lucide-react';
+import { Timer, CloudUpload, ListChecks, IdCard, KeyRound, ShieldCheck, Database, Activity, BarChart3, MailCheck, GraduationCap, Briefcase } from 'lucide-react';
 import image1 from '@/assets/image/image_1.jpg';
 import image2 from '@/assets/image/image_2.jpg';
 import image3 from '@/assets/image/image_3.jpg';
 import { SchoolLogo } from '@/components/brand/Brand';
+import { labelsOf, schoolTypeName, type Institution } from '@/services/platformService';
 
 const PHOTOS = [image1, image2, image3];
-import { labelsOf, schoolTypeName, type Institution } from '@/services/platformService';
 
 type Props =
   | { mode: 'student'; step: 1 | 2; school: Institution | null; schools: Institution[]; loading: boolean; accent: string }
   | { mode: 'staff'; step: 1 | 2; accent: string };
 
-function FeatureRow({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+function FeatureRow({ icon, title }: { icon: ReactNode; title: string }) {
   return (
-    <li className="flex gap-3.5">
-      <span className="shrink-0 mt-0.5 text-ur-primary-light">{icon}</span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-white">{title}</span>
-        <span className="block text-[13px] leading-snug text-white/70">{text}</span>
-      </span>
+    <li className="flex items-center gap-3 py-3 text-sm font-semibold text-white">
+      <span className="shrink-0 text-ur-primary-light">{icon}</span>
+      {title}
     </li>
   );
 }
 
-function DetailRow({ icon, label, value, note }: { icon: ReactNode; label: string; value: string; note?: string }) {
+function DetailRow({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <li className="flex items-start gap-3 py-2.5">
-      <span className="mt-0.5 shrink-0 text-ur-primary-light">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-white/55">{label}</span>
-        <span className="block text-sm font-semibold text-white break-words">{value}</span>
-        {note && <span className="block text-xs text-white/60 leading-snug">{note}</span>}
-      </span>
+    <li className="flex items-center gap-3 py-3">
+      <span className="shrink-0 text-ur-primary-light">{icon}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/55 w-14 shrink-0">{label}</span>
+      <span className="min-w-0 text-sm font-semibold text-white break-words">{value}</span>
     </li>
   );
 }
@@ -58,50 +35,38 @@ function DetailRow({ icon, label, value, note }: { icon: ReactNode; label: strin
 function SchoolAvatars({ schools, loading }: { schools: Institution[]; loading: boolean }) {
   if (loading) {
     return (
-      <div className="flex -space-x-2.5" aria-hidden="true">
+      <div className="flex -space-x-2" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="h-11 w-11 bg-white/15 ring-2 ring-ur-navy animate-pulse" />
+          <span key={i} className="h-10 w-10 bg-white/15 ring-2 ring-ur-navy animate-pulse" />
         ))}
       </div>
     );
   }
+  if (!schools.length) return null;
   const shown = schools.slice(0, 5);
   const extra = schools.length - shown.length;
   return (
-    <div className="flex items-center gap-4">
-      {shown.length > 0 && (
-        <div className="flex -space-x-2.5">
-          {shown.map((school) => (
-            <span key={school.code} title={school.name} className="h-11 w-11 bg-white p-0.5 ring-2 ring-white/30">
-              <SchoolLogo institution={school} className="h-full w-full text-[9px] tracking-tight" rounded="" />
-            </span>
-          ))}
-          {extra > 0 && (
-            <span className="h-11 w-11 bg-white/15 ring-2 ring-white/30 inline-flex items-center justify-center text-xs font-bold text-white">
-              +{extra}
-            </span>
-          )}
-        </div>
-      )}
-      <p className="text-sm leading-snug text-white/80">
-        {schools.length ? (
-          <>
-            <span className="block text-lg font-extrabold text-white tabular-nums">{schools.length}</span>
-            {schools.length === 1 ? 'partner school' : 'partner schools'}
-          </>
-        ) : (
-          'Partner schools are being onboarded.'
+    <div className="flex items-center gap-3">
+      <div className="flex -space-x-2">
+        {shown.map((school) => (
+          <span key={school.code} title={school.name} className="h-10 w-10 bg-white p-0.5 ring-2 ring-white/30">
+            <SchoolLogo institution={school} className="h-full w-full text-[9px] tracking-tight" rounded="" />
+          </span>
+        ))}
+        {extra > 0 && (
+          <span className="h-10 w-10 bg-white/15 ring-2 ring-white/30 inline-flex items-center justify-center text-xs font-bold text-white">
+            +{extra}
+          </span>
         )}
+      </div>
+      <p className="text-xs text-white/70">
+        <span className="font-extrabold text-white tabular-nums">{schools.length}</span> partner {schools.length === 1 ? 'school' : 'schools'}
       </p>
     </div>
   );
 }
 
-/**
- * Context panel beside the sign-in form (desktop/tablet). It follows the
- * form: partner schools while choosing, the chosen school's identity and
- * sign-in wording on step 2, and the staff console's safeguards for staff.
- */
+/** Context panel beside the sign-in form (desktop/tablet); follows the form's step. */
 export default function SignInSidePanel(props: Props) {
   const { mode, step, accent } = props;
 
@@ -114,97 +79,69 @@ export default function SignInSidePanel(props: Props) {
     badge = { icon: <GraduationCap className="w-3.5 h-3.5" />, text: 'Student portal' };
     body = (
       <>
-        <div className="flex items-center gap-4">
-          <SchoolLogo
-            institution={school}
-            className="h-[76px] w-[76px] text-lg"
-            rounded=""
-          />
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Signing in to</p>
-            <h2 className="text-xl xl:text-2xl font-extrabold leading-tight text-white">{school.name}</h2>
-            <p className="mt-0.5 text-[13px] text-white/65">
-              {schoolTypeName(school.type)}
-              {school.city ? ` · ${school.city}` : ''}
-              {school.country ? `, ${school.country}` : ''}
-            </p>
-          </div>
-        </div>
-        <ul className="mt-7 divide-y divide-white/10 bg-white/[0.08] ring-1 ring-white/15 px-4">
-          <DetailRow icon={<IdCard className="w-4 h-4" />} label="Your ID" value={labels.studentId} note={school.studentIdHint || undefined} />
-          <DetailRow icon={<KeyRound className="w-4 h-4" />} label="Password" value="Your student PIN" />
-          <DetailRow icon={<Layers className="w-4 h-4" />} label="Modules by" value={`${labels.group} and ${labels.level.toLowerCase()}`} />
-          {school.website && (
-            <DetailRow icon={<Globe className="w-4 h-4" />} label="Website" value={school.website.replace(/^https?:\/\//, '').replace(/\/$/, '')} />
-          )}
-        </ul>
-        <p className="mt-4 flex items-center gap-2 text-[12px] text-white/65">
-          <ShieldCheck className="w-3.5 h-3.5 text-ur-accent shrink-0" />
-          Only {school.shortName || school.name} sees your data.
+        <SchoolLogo institution={school} className="h-16 w-16 text-lg" rounded="" />
+        <h2 className="mt-5 text-2xl font-extrabold leading-tight text-white">{school.name}</h2>
+        <p className="mt-1 text-[13px] text-white/60">
+          {schoolTypeName(school.type)}
+          {school.city ? ` · ${school.city}` : ''}
         </p>
+        <ul className="mt-7 divide-y divide-white/10 border-y border-white/10">
+          <DetailRow icon={<IdCard className="w-4 h-4" />} label="ID" value={school.studentIdHint || labels.studentId} />
+          <DetailRow icon={<KeyRound className="w-4 h-4" />} label="PIN" value="Your student PIN" />
+        </ul>
       </>
     );
   } else if (mode === 'student') {
     badge = { icon: <GraduationCap className="w-3.5 h-3.5" />, text: 'Student portal' };
     body = (
       <>
-        <h2 className="text-2xl xl:text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
-          Practise your real exams, <span className="text-ur-primary-light">the way exam day feels.</span>
+        <h2 className="text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
+          Practise like <span className="text-ur-primary-light">exam day.</span>
         </h2>
-        <div className="mt-6">
+        <ul className="mt-7 divide-y divide-white/10 border-y border-white/10">
+          <FeatureRow icon={<Timer className="w-4 h-4" />} title="Server-timed exams" />
+          <FeatureRow icon={<CloudUpload className="w-4 h-4" />} title="Answers saved as you go" />
+          <FeatureRow icon={<ListChecks className="w-4 h-4" />} title="Clear review after each attempt" />
+        </ul>
+        <div className="mt-7">
           <SchoolAvatars schools={props.schools} loading={props.loading} />
         </div>
-        <ul className="mt-8 space-y-5">
-          <FeatureRow icon={<Timer className="w-5 h-5" />} title="Server-timed exams" text="Refreshes can’t change the clock." />
-          <FeatureRow icon={<CloudUpload className="w-5 h-5" />} title="Answers saved as you go" text="Resume after a dropped connection." />
-          <FeatureRow icon={<ListChecks className="w-5 h-5" />} title="Step-by-step review" text="See what to revise next." />
-        </ul>
       </>
     );
   } else if (step === 2) {
     badge = { icon: <Briefcase className="w-3.5 h-3.5" />, text: 'Staff console' };
     body = (
       <>
-        <MailCheck className="w-11 h-11 text-ur-primary-light" strokeWidth={1.5} />
-        <h2 className="mt-5 text-2xl xl:text-[1.75rem] font-extrabold leading-tight tracking-tight text-white">Two-step verification</h2>
-        <p className="mt-3 text-sm leading-relaxed text-white/70">
-          We emailed a one-time code to the staff address on your account. Each code works once and expires after a few
-          minutes.
-        </p>
-        <ul className="mt-7 space-y-3 text-[13px] text-white/70">
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />No email after a minute? Check your spam or junk folder.</li>
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />Paste the whole code into the first box to fill all six.</li>
-          <li className="flex gap-2.5"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-ur-accent" />Never share the code, even with the platform team.</li>
-        </ul>
+        <MailCheck className="w-10 h-10 text-ur-primary-light" strokeWidth={1.5} />
+        <h2 className="mt-5 text-[2rem] font-extrabold leading-tight tracking-tight text-white">Check your email</h2>
+        <p className="mt-3 text-sm text-white/65">The code works once and expires in a few minutes.</p>
       </>
     );
   } else {
     badge = { icon: <Briefcase className="w-3.5 h-3.5" />, text: 'Staff console' };
     body = (
       <>
-        <h2 className="text-2xl xl:text-[1.75rem] font-extrabold leading-tight tracking-tight text-white">
-          Run your school’s exams from one console.
+        <h2 className="text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
+          Run your school’s <span className="text-ur-primary-light">exams.</span>
         </h2>
-        <p className="mt-3 text-sm text-white/70">For administrators, lecturers and teachers.</p>
-        <ul className="mt-8 space-y-5">
-          <FeatureRow icon={<Database className="w-5 h-5" />} title="Question bank and import" text="Write or import in one step." />
-          <FeatureRow icon={<Activity className="w-5 h-5" />} title="Live integrity monitoring" text="Exams and tab switches, live." />
-          <FeatureRow icon={<BarChart3 className="w-5 h-5" />} title="Results and readiness" text="Scores, weak topics, certificates." />
+        <ul className="mt-7 divide-y divide-white/10 border-y border-white/10">
+          <FeatureRow icon={<Database className="w-4 h-4" />} title="Question bank and import" />
+          <FeatureRow icon={<Activity className="w-4 h-4" />} title="Live integrity monitoring" />
+          <FeatureRow icon={<BarChart3 className="w-4 h-4" />} title="Results and certificates" />
         </ul>
       </>
     );
   }
 
   return (
-    <aside className="relative hidden md:flex flex-col overflow-hidden p-8 lg:p-10 text-white bg-ur-navy-deep">
-      {/* Background: slow photo crossfade under a drifting wash in the school colour */}
+    <aside className="relative hidden md:flex flex-col overflow-hidden p-10 text-white bg-ur-navy-deep">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <PhotoSlideshow />
         <div className="absolute inset-0 bg-ur-navy-deep/85" />
         <div className="absolute inset-x-0 top-0 h-1 transition-colors duration-700" style={{ backgroundColor: accent }} />
       </div>
 
-      <span className="relative inline-flex w-fit items-center gap-1.5 bg-white/15 ring-1 ring-white/20 px-3 py-1 text-[11px] font-semibold text-white">
+      <span className="relative inline-flex w-fit items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">
         {badge.icon}
         {badge.text}
       </span>
@@ -213,26 +150,15 @@ export default function SignInSidePanel(props: Props) {
         {body}
       </div>
 
-      <ul className="relative grid grid-cols-3 gap-3 border-t border-white/15 pt-5 text-[11px] leading-snug text-white/75">
-        <li className="flex flex-col gap-1.5">
-          <Lock className="w-4 h-4 text-ur-primary-light" />
-          Encrypted connection
-        </li>
-        <li className="flex flex-col gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-ur-primary-light" />
-          Two-step for staff
-        </li>
-        <li className="flex flex-col gap-1.5">
-          <MonitorSmartphone className="w-4 h-4 text-ur-primary-light" />
-          One session per account
-        </li>
-      </ul>
+      <p className="relative flex items-center gap-2 text-[11px] text-white/55">
+        <ShieldCheck className="w-3.5 h-3.5 text-ur-primary-light" />
+        Encrypted · one session per account
+      </p>
     </aside>
   );
 }
-
 /** Crossfading background photos with a slow zoom (static for reduced motion). */
-function PhotoSlideshow() {
+export function PhotoSlideshow() {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;

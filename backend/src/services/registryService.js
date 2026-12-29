@@ -12,7 +12,7 @@ export function normalizeRegistrationNumber(value) {
   return String(value || '').trim().toUpperCase().replace(/\s+/g, '');
 }
 
-function assertFormat(institution, registrationNumber) {
+export function assertFormat(institution, registrationNumber) {
   const label = institution.labels?.studentId || 'Registration number';
   if (!registrationNumber) throw new ApiError(400, `${label} is required.`);
   if (institution.studentIdPattern) {
@@ -98,6 +98,11 @@ export async function verifyRegistrationNumber(institution, rawRegistrationNumbe
     : await Student.findOne({ institution: institution._id, registrationNumber });
   if (!student) {
     throw new ApiError(404, `This number is not recognised in the ${institution.shortName} student registry. Contact your school if you think this is wrong.`);
+  }
+  if (student.enrollmentStatus === 'pending') {
+    throw new ApiError(403, `Your account is waiting for approval by ${institution.shortName}. You can sign in once an administrator accepts it.`, {
+      code: 'PENDING_APPROVAL',
+    });
   }
   if (student.enrollmentStatus !== 'active') {
     throw new ApiError(403, 'Your enrollment is not active. Access to the examination platform has been blocked.');

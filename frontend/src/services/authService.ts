@@ -38,6 +38,21 @@ export const authService = {
     return { token, student: normalizeStudent(rawStudent), institution: (resData.institution as Institution) || null };
   },
 
+  /** Self sign-up: creates a pending account that a school admin approves. */
+  async signup(input: {
+    institutionCode: string;
+    fullName: string;
+    email: string;
+    phone?: string;
+    program: string;
+    yearOfStudy: number;
+    password: string;
+    registrationNumber?: string;
+  }): Promise<{ registrationNumber: string; message: string }> {
+    const response = await apiClient.post('/auth/signup', input);
+    return response.data;
+  },
+
   // Call backend API to register a new student account (the school registry verifies the profile)
   async register(credentials: RegisterCredentials): Promise<{ token: string; student: Student }> {
     const response = await apiClient.post('/auth/register', {

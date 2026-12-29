@@ -13,6 +13,7 @@ import {
 } from '@/services/platformService';
 import { SchoolLogo } from '@/components/brand/Brand';
 import SchoolPicker from '@/components/brand/SchoolPicker';
+import StudentSignupPane from './StudentSignupPane';
 import { FieldError, NoticeBox, StepProgress, StepSlider, SubmitButton, type Notice } from './SignInParts';
 import { SLIDE_MS, inputBase, inputState } from './signInStyles';
 
@@ -59,6 +60,9 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
   const [schoolsLoading, setSchoolsLoading] = useState(true);
   const [school, setSchool] = useState<Institution | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
+  // Step 2 shows sign-in, the sign-up form, or the "request sent" message.
+  const [view, setView] = useState<'signin' | 'signup' | 'sent'>('signin');
+  const [newId, setNewId] = useState('');
 
   const [registrationNumber, setRegistrationNumber] = useState(readRememberedId);
   const [pin, setPin] = useState('');
@@ -146,6 +150,7 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
 
   const chooseSchool = (next: Institution) => {
     setSchool(next);
+    setView('signin');
     setNotice(null);
     setFieldErrors({});
     platformService.setPreferredSchoolCode(next.code);
@@ -154,6 +159,7 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
   };
 
   const backToSchools = () => {
+    setView('signin');
     setNotice(null);
     setFieldErrors({});
     setStep(1);
@@ -216,6 +222,8 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
       } else if (status === 401) {
         setPin('');
         showFieldError('pin', serverMessage || `Incorrect ${idLabel.toLowerCase()} or PIN.`);
+      } else if (status === 403 && error.response?.data?.code === 'PENDING_APPROVAL') {
+        setNotice({ tone: 'info', title: 'Waiting for approval', message: serverMessage || 'Your account has not been approved yet.' });
       } else if (status === 403) {
         const isStaff = /staff/i.test(serverMessage || '');
         const suspended = error.response?.data?.code === 'INSTITUTION_SUSPENDED';
@@ -247,9 +255,8 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
 
   const schoolPane = (
     <>
-      <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">Find your school</h1>
-      <p className="mt-1 text-sm text-black/60">Search by name, short name or city.</p>
-      <div className="mt-4" aria-label="School or university">
+      <h1 className="text-2xl font-extrabold tracking-tight">Find your school</h1>
+      <div className="mt-5" aria-label="School or university">
         <SchoolPicker
           schools={schools}
           value={school}
@@ -275,7 +282,7 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
             setStep(2);
             focusAccountField();
           }}
-          className="mt-4 w-full py-2.5 text-white font-bold text-sm hover:brightness-110 transition-[filter] cursor-pointer"
+          className="mt-4 w-full h-12 text-white font-bold text-sm hover:brightness-110 transition-[filter] cursor-pointer"
           style={{ backgroundColor: accent }}
         >
           Continue with {school.shortName || school.code}
@@ -308,22 +315,22 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
         </button>
       </div>
 
-      <div className="mt-5 md:mt-1 flex items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">Welcome back</h1>
+      <div className="mt-5 md:mt-0 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight">Welcome back</h1>
         <button
           type="button"
           onClick={backToSchools}
           disabled={isLoading}
-          className="hidden md:inline-flex shrink-0 items-center gap-1 border border-slate-200 px-3 py-1.5 text-xs font-semibold text-black/70 hover:border-slate-300 hover:text-black transition-colors cursor-pointer disabled:opacity-50"
+          className="hidden md:inline-flex shrink-0 items-center gap-1 text-xs font-bold hover:underline cursor-pointer disabled:opacity-50"
+          style={{ color: accent }}
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Change school
         </button>
       </div>
-      <p className="mt-1 text-sm text-black/60">Sign in with your {idLabel.toLowerCase()} and PIN.</p>
 
       {/* noValidate: handleSubmit shows its own messages instead of browser tooltips */}
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
         <div className="space-y-1">
           <label htmlFor="regNumber" className="block text-xs font-semibold text-black/75">
             {idLabel}
@@ -362,11 +369,9 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
             ) : autofillTip ? (
               <>
                 <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
-                Your browser filled in a saved email, so we cleared it. Type your {idLabel.toLowerCase()}.
+                Saved email cleared. Type your {idLabel.toLowerCase()}.
               </>
-            ) : (
-              `As printed on your student card${school.studentIdHint ? `: ${school.studentIdHint}` : '.'}`
-            )}
+            ) : null}
           </p>
         </div>
 
@@ -416,7 +421,7 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
               {fieldErrors.pin ? (
                 <FieldError message={fieldErrors.pin} />
               ) : (
-                <span className="text-amber-700 font-medium">Caps Lock is on. PINs are case-sensitive.</span>
+                <span className="text-amber-700 font-medium">Caps Lock is on.</span>
               )}
             </p>
           )}
@@ -430,23 +435,80 @@ export default function StudentSignInForm({ onContext }: { onContext: (context: 
             className="w-4 h-4 border-slate-300 cursor-pointer"
             style={{ accentColor: accent }}
           />
-          Remember my {idLabel.toLowerCase()} on this device
+          Remember me on this device
         </label>
 
         <SubmitButton loading={isLoading} color={accent} loadingText="Signing in...">
-          Sign in to {school.shortName || school.code}
+          Sign in
         </SubmitButton>
       </form>
+
+      {school.selfSignup && (
+        <p className="mt-5 text-center text-sm text-black/60">
+          New to {school.shortName || school.code}?{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              setView('signup');
+            }}
+            className="font-bold hover:underline cursor-pointer"
+            style={{ color: accent }}
+          >
+            Create an account
+          </button>
+        </p>
+      )}
     </>
+  );
+
+  const signupPane = school && (
+    <StudentSignupPane
+      school={school}
+      accent={accent}
+      onBack={() => setView('signin')}
+      onDone={(id) => {
+        setNewId(id);
+        setRegistrationNumber(id);
+        setPin('');
+        setView('sent');
+      }}
+    />
+  );
+
+  const sentPane = school && (
+    <div>
+      <CheckCircle2 className="w-10 h-10 text-emerald-600" strokeWidth={1.6} />
+      <h1 className="mt-4 text-2xl font-extrabold tracking-tight">Request sent</h1>
+      <p className="mt-2 text-sm text-black/60">
+        {school.shortName || school.name} will review your account. You can sign in once it is approved.
+      </p>
+      <div className="mt-6 border border-slate-200 bg-slate-50 px-4 py-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-black/50">Your {idLabel.toLowerCase()}</p>
+        <p className="mt-0.5 font-mono text-2xl font-bold tracking-[0.12em]">{newId}</p>
+        <p className="mt-1 text-[11px] text-black/50">Write it down. You sign in with it and your PIN.</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setView('signin');
+          focusAccountField(50);
+        }}
+        className="mt-6 w-full h-12 text-white font-bold text-sm hover:brightness-110 cursor-pointer"
+        style={{ backgroundColor: accent }}
+      >
+        Back to sign in
+      </button>
+    </div>
   );
 
   return (
     <>
-      <div className="px-6 sm:px-10 pt-6">
+      <div className="px-6 sm:px-12 pt-6">
         <StepProgress step={step} total={2} label={step === 1 ? 'Your school' : 'Your account'} color={accent} />
         {notice && <NoticeBox notice={notice} />}
       </div>
-      <StepSlider step={step} panes={[schoolPane, accountPane]} />
+      <StepSlider step={step} panes={[schoolPane, view === 'signup' ? signupPane : view === 'sent' ? sentPane : accountPane]} />
     </>
   );
 }

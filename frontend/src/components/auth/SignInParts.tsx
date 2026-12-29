@@ -49,7 +49,7 @@ export function StepSlider({ step, panes }: { step: number; panes: ReactNode[] }
               refs.current[index] = el;
             }}
             style={{ width: `${100 / count}%` }}
-            className="px-6 sm:px-10 pt-5 pb-8"
+            className="px-6 sm:px-12 pt-6 pb-10"
             inert={step !== index + 1}
           >
             {pane}
@@ -62,18 +62,19 @@ export function StepSlider({ step, panes }: { step: number; panes: ReactNode[] }
 
 export function StepProgress({ step, total, label, color }: { step: number; total: number; label: string; color: string }) {
   return (
-    <div>
-      <div className="flex items-center gap-2" aria-hidden="true">
+    <div className="flex items-center gap-3">
+      <div className="flex flex-1 items-center gap-1.5" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => (
           <span
             key={i}
-            className="h-1.5 flex-1 transition-colors duration-300"
+            className="h-1 flex-1 transition-colors duration-300"
             style={{ backgroundColor: step > i ? color : '#e2e8f0' }}
           />
         ))}
       </div>
-      <p className="mt-2 text-[11px] font-semibold text-black/50" aria-live="polite">
-        Step {step} of {total} · {label}
+      <p className="text-[11px] font-bold tabular-nums text-black/40" aria-live="polite">
+        <span className="sr-only">Step {step} of {total}: {label}</span>
+        <span aria-hidden="true">{step}/{total}</span>
       </p>
     </div>
   );
@@ -135,7 +136,7 @@ export function SubmitButton({
       type="submit"
       disabled={off}
       style={off ? undefined : { backgroundColor: color }}
-      className="w-full py-3 hover:brightness-110 active:brightness-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm transition-[filter,background-color] cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-500"
+      className="w-full h-12 hover:brightness-110 active:brightness-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm transition-[filter,background-color] cursor-pointer flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-500"
     >
       {loading ? (
         <>

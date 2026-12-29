@@ -34,6 +34,35 @@ export const UR_INSTITUTION = {
   logoAsset: 'src/assets/university-of-rwanda-logo.png',
 };
 
+export const DTS_INSTITUTION = {
+  code: 'DTS',
+  name: 'Digital Technology Skills',
+  shortName: 'DTS',
+  // Student- and citizen-led digital skills training at UR-Huye Campus (est. 2022),
+  // closest to TVET among the platform's school types.
+  type: 'tvet',
+  ownership: 'private',
+  country: 'Rwanda',
+  district: 'Huye',
+  city: 'Huye',
+  address: 'UR-Huye Campus, Huye District, Southern Province',
+  phone: '+250 780 505 948',
+  contactEmail: 'digitaltechnologyskills1yahoo@gmail.com',
+  primaryColor: '#1A7BC0',
+  website: 'https://dts-rw.com',
+  emailDomain: '',
+  // Programs run in two tracks: Level 1 = Basic Skills, Level 2 = Advanced Skills.
+  labels: { studentId: 'Student ID', level: 'Level', group: 'Program', division: 'Track', period: 'Intake' },
+  levels: [1, 2],
+  periodsPerYear: 1,
+  studentIdPattern: '',
+  studentIdHint: '',
+  logoAsset: 'public/DTS Logo.png',
+};
+
+/** Schools shown to students; every other school is suspended by `npm run schools:partners`. */
+export const PARTNER_INSTITUTIONS = [UR_INSTITUTION, DTS_INSTITUTION];
+
 export const DEMO_INSTITUTIONS = [
   {
     code: 'DPU',

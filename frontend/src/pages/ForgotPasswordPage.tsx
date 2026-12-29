@@ -1,22 +1,17 @@
 import { useState, useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  AlertCircle,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  CheckCircle2,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowLeft, Mail, Lock, Eye, EyeOff, CheckCircle2, ShieldCheck, KeyRound, Check } from 'lucide-react';
 import { useBrand } from '@/hooks/useBrand';
 import { PlatformLogo } from '@/components/brand/Brand';
-import campusImage from '@/assets/image/image_1.jpg';
+import { PhotoSlideshow } from '@/components/auth/SignInSidePanel';
+import { NoticeBox, StepProgress, SubmitButton } from '@/components/auth/SignInParts';
+import { inputBase, inputState } from '@/components/auth/signInStyles';
 import { authService } from '@/services/authService';
 import PasswordChecklist from '@/components/auth/PasswordChecklist';
 import { getPasswordValidationError } from '@/utils/passwordValidation';
 
+const ACCENT = '#0E7FB5';
+const YEAR = new Date().getFullYear();
 type RecoveryStep = 'email' | 'otp' | 'newPassword' | 'done';
 
 const OTP_LENGTH = 6;
@@ -213,401 +208,297 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const stepNumber = step === 'email' ? 1 : step === 'otp' ? 2 : 3;
+  const stepNumber = step === 'email' ? 1 : step === 'otp' ? 2 : step === 'newPassword' ? 3 : 4;
+  const STEPS = [
+    { num: 1, label: 'Your email', note: 'The one on your student account' },
+    { num: 2, label: '6-digit code', note: 'Sent to your inbox' },
+    { num: 3, label: 'New PIN', note: 'Strong, and only yours' },
+  ];
+  const HEADINGS: Record<RecoveryStep, { title: string; text: React.ReactNode }> = {
+    email: { title: 'Reset your PIN', text: 'We will email you a 6-digit code.' },
+    otp: {
+      title: 'Enter the code',
+      text: (
+        <>
+          Sent to <strong className="text-black break-all">{email}</strong>
+        </>
+      ),
+    },
+    newPassword: { title: 'Choose a new PIN', text: 'Use it next time you sign in.' },
+    done: { title: 'PIN updated', text: 'Sign in with your student ID and new PIN.' },
+  };
 
   return (
-    <div className="min-h-screen lg:h-screen w-full max-w-full bg-white text-black font-sans flex flex-col lg:flex-row overflow-x-hidden lg:overflow-hidden">
-      {/* Left side: Institutional visual banner */}
-      <div className="relative lg:w-3/5 bg-ur-primary-dark text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between shrink-0 overflow-hidden">
-        <img
-          src={campusImage}
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-
-        <div className="absolute inset-0 bg-ur-navy-deep/88" />
-
-        {/* Top brand header */}
-        <div className="relative z-10 flex items-center gap-3">
-          <PlatformLogo name={brand.name} tagline="Online exam practice" tone="light" />
-        </div>
-
-        {/* Center narrative */}
-        <div className="relative z-10 my-auto py-4 space-y-3 max-w-xl">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight">
-            Recover Your
-            <br />
-            Student Account.
-          </h2>
-          <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-            Verify the email registered with your school with a 6-digit code to set a new
-            password and continue preparing with your module past papers.
-          </p>
-
-          <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-white/90">
-            <span>Email Verification</span>
-            <span>-</span>
-            <span>6-Digit Code</span>
-            <span>-</span>
-            <span>Secure Password Reset</span>
-          </div>
-        </div>
-
-        {/* Bottom helpdesk direct line */}
-        <div className="relative z-10 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
-          <span className="text-white/60">Email not recognised? Your school’s examinations office can update it.</span>
-          {brand.supportEmail && (
-            <a href={`mailto:${brand.supportEmail}`} className="flex items-center gap-1.5 hover:text-white">
-              <Mail className="w-3.5 h-3.5 text-white" />
-              <span>{brand.supportEmail}</span>
-            </a>
-          )}
-        </div>
-      </div>
-
-      {/* Right side: 3-screen password recovery panel */}
-      <div className="lg:w-2/5 h-full px-5 py-6 sm:px-8 sm:py-6 lg:px-8 lg:py-5 flex flex-col justify-between overflow-hidden bg-white">
-        {/* Top navigation */}
-        <div className="flex items-center justify-between pb-2 lg:pb-1.5 shrink-0">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-ur-bg text-black font-sans flex flex-col">
+      <header className="sticky top-0 z-20 w-full bg-white/90 border-b border-slate-200">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 min-h-[68px]">
+          <Link to="/" aria-label={`${brand.name} home`}>
+            <PlatformLogo name={brand.name} tagline="Online exam practice" />
+          </Link>
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-bold text-ur-ink hover:text-ur-primary-dark transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-ur-muted hover:text-ur-ink transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Sign In</span>
+            Back to sign in
           </Link>
-          <span className="text-[11px] text-black/60 font-semibold uppercase tracking-wider">
-            Password Reset
-          </span>
         </div>
+      </header>
 
-        {/* Form content */}
-        <div className="max-w-md lg:max-w-sm w-full mx-auto space-y-4 lg:space-y-3 my-auto">
-          {step !== 'done' && (
-            <div className="flex items-center gap-2 text-[11px] font-bold">
-              {[
-                { num: 1, label: 'Email' },
-                { num: 2, label: 'Code' },
-                { num: 3, label: 'New Password' },
-              ].map((item, idx) => {
-                const isActive = stepNumber === item.num;
-                const isCompleted = stepNumber > item.num;
-                return (
-                  <div key={item.num} className="flex items-center gap-1.5">
-                    <span
-                      className={`w-5 h-5  flex items-center justify-center text-[10px] font-extrabold ${
-                        isActive
-                          ? 'bg-ur-primary text-white'
-                          : isCompleted
-                          ? 'bg-ur-primary-dark text-white'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {item.num}
-                    </span>
-                    <span
-                      className={
-                        isActive
-                          ? 'text-ur-ink'
-                          : isCompleted
-                          ? 'text-ur-primary-dark'
-                          : 'text-black/45'
-                      }
-                    >
-                      {item.label}
-                    </span>
-                    {idx < 2 && <span className="text-slate-300 mx-0.5">/</span>}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Error banner */}
-          {errorMessage && (
-            <div className="p-3 lg:p-2.5 bg-red-50 border-l-4 border-red-600 text-xs text-red-900 space-y-0.5">
-              <div className="flex items-center gap-1.5 font-bold text-red-700">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-                <span>Error</span>
-              </div>
-              <p className="leading-relaxed text-red-700">{errorMessage}</p>
-            </div>
-          )}
-
-          {/* Status info banner */}
-          {statusMessage && !errorMessage && step !== 'done' && (
-            <div className="p-3 lg:p-2.5 bg-slate-50 border-l-4 border-ur-primary text-xs text-black space-y-0.5">
-              <p className="leading-relaxed text-ur-primary-dark font-medium">{statusMessage}</p>
-            </div>
-          )}
-
-          {/* SCREEN 1: Enter Email */}
-          {step === 'email' && (
-            <>
-              <div className="space-y-1">
-                <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
-                  Reset Your Password
-                </h1>
-                <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter the email registered on your student account and we will send a 6-digit verification code.
-                </p>
+      <main className="relative z-10 flex-1 flex items-start md:items-center justify-center px-4 sm:px-6 pb-8 pt-6 md:py-10">
+        <div className="w-full max-w-[1040px]">
+          <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] bg-white ring-1 ring-ur-border overflow-hidden md:min-h-[520px]">
+            {/* Context panel: where the learner is in the reset */}
+            <aside className="relative hidden md:flex flex-col overflow-hidden p-10 text-white bg-ur-navy-deep">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                <PhotoSlideshow />
+                <div className="absolute inset-0 bg-ur-navy-deep/85" />
+                <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: ACCENT }} />
               </div>
 
-              <form onSubmit={handleRequestOtp} className="space-y-4 lg:space-y-3">
-                <div className="space-y-1.5 lg:space-y-0.5">
-                  <label
-                    htmlFor="resetEmail"
-                    className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
-                  >
-                    Student Email Address
-                  </label>
-                  <div className="relative">
-                    <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Mail className="w-4 h-4" />
-                    </div>
-                    <input
-                      id="resetEmail"
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. your.name@school.ac.rw"
-                      required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
-                    />
-                  </div>
-                </div>
+              <span className="relative inline-flex w-fit items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">
+                <KeyRound className="w-3.5 h-3.5" />
+                PIN reset
+              </span>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
-                      <span>Sending Code...</span>
-                    </>
-                  ) : (
-                    <span>Send Verification Code</span>
+              <div className="relative my-auto py-8">
+                <h2 className="text-[2rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">
+                  Back in, in <span className="text-ur-primary-light">three steps.</span>
+                </h2>
+                <ol className="mt-7 divide-y divide-white/10 border-y border-white/10">
+                  {STEPS.map((item) => {
+                    const done = stepNumber > item.num;
+                    const current = stepNumber === item.num;
+                    return (
+                      <li key={item.num} className="flex items-center gap-4 py-3.5">
+                        <span
+                          className={`w-7 h-7 shrink-0 inline-flex items-center justify-center text-xs font-extrabold transition-colors ${
+                            done
+                              ? 'bg-ur-primary-light text-ur-navy-deep'
+                              : current
+                              ? 'bg-white text-ur-navy-deep'
+                              : 'border border-white/25 text-white/50'
+                          }`}
+                        >
+                          {done ? <Check className="w-4 h-4" strokeWidth={3} /> : item.num}
+                        </span>
+                        <span className="min-w-0">
+                          <span className={`block text-sm font-bold ${current || done ? 'text-white' : 'text-white/55'}`}>
+                            {item.label}
+                          </span>
+                          <span className="block text-xs text-white/50">{item.note}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              <p className="relative text-[11px] text-white/55">
+                Email not recognised? Your school’s exams office can update it.
+              </p>
+            </aside>
+
+            {/* Form column */}
+            <section className="flex flex-col min-w-0">
+              <div className="h-1 md:hidden" style={{ backgroundColor: ACCENT }} />
+
+              <div className="flex-1 flex flex-col justify-center px-6 sm:px-12 py-8 sm:py-10">
+                <div className="w-full max-w-sm mx-auto">
+                  {step !== 'done' && (
+                    <StepProgress step={stepNumber} total={3} label={STEPS[stepNumber - 1].label} color={ACCENT} />
                   )}
-                </button>
-              </form>
-            </>
-          )}
 
-          {/* SCREEN 2: Enter 6-Character OTP */}
-          {step === 'otp' && (
-            <>
-              <div className="space-y-1">
-                <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
-                  Enter Verification Code
-                </h1>
-                <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter the 6-digit code sent to{' '}
-                  <strong className="text-black break-all">{email}</strong>.
-                </p>
-              </div>
-
-              <form onSubmit={handleVerifyOtp} className="space-y-4 lg:space-y-3">
-                <div className="space-y-1.5">
-                  <label className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider">
-                    6-Digit Code
-                  </label>
-                  <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
-                    {otpDigits.map((digit, index) => (
-                      <input
-                        key={index}
-                        ref={(el) => {
-                          otpInputRefs.current[index] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                        maxLength={OTP_LENGTH}
-                        value={digit}
-                        onChange={(e) => handleOtpChange(index, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                        onPaste={handleOtpPaste}
-                        aria-label={`Verification code digit ${index + 1}`}
-                        className="w-full h-12 sm:h-11 text-center font-bold uppercase text-lg sm:text-base border border-slate-300 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-black transition-all"
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMessage(null);
-                      setStatusMessage(null);
-                      setStep('email');
-                    }}
-                    className="font-semibold text-black/70 hover:text-black hover:underline cursor-pointer"
-                  >
-                    Change email
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={resendCooldown > 0 || isLoading}
-                    className="font-bold text-ur-ink hover:text-ur-primary-dark disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading || otpDigits.join('').length !== OTP_LENGTH}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
-                      <span>Verifying Code...</span>
-                    </>
-                  ) : (
-                    <span>Verify Code</span>
+                  {step === 'done' && (
+                    <CheckCircle2 className="w-12 h-12 text-emerald-600" strokeWidth={1.75} />
                   )}
-                </button>
-              </form>
-            </>
-          )}
 
-          {/* SCREEN 3: Write New Password */}
-          {step === 'newPassword' && (
-            <>
-              <div className="space-y-1">
-                <h1 className="text-2xl lg:text-xl xl:text-2xl font-extrabold text-black tracking-tight">
-                  Create New Password
-                </h1>
-                <p className="text-xs sm:text-sm lg:text-xs text-black/70 leading-relaxed">
-                  Enter a new password for your {brand.name} exam account.
-                </p>
-              </div>
+                  <div key={step} className="mt-6 animate-[fadeIn_.3s_ease-out] motion-reduce:animate-none">
+                    <h1 className="text-2xl font-extrabold tracking-tight text-black">{HEADINGS[step].title}</h1>
+                    <p className="mt-1.5 text-sm text-black/60">{HEADINGS[step].text}</p>
 
-              <form onSubmit={handleResetPassword} className="space-y-4 lg:space-y-3">
-                <div className="space-y-1.5 lg:space-y-0.5">
-                  <label
-                    htmlFor="newResetPassword"
-                    className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
-                  >
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Lock className="w-4 h-4" />
-                    </div>
-                    <input
-                      id="newResetPassword"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Min 8 characters"
-                      required
-                      className="w-full pl-10 lg:pl-9 pr-11 lg:pr-10 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                    {errorMessage && (
+                      <NoticeBox notice={{ tone: 'error', title: 'Something went wrong', message: errorMessage }} />
+                    )}
+                    {statusMessage && !errorMessage && step === 'otp' && (
+                      <NoticeBox notice={{ tone: 'info', title: 'Code sent', message: statusMessage }} />
+                    )}
+
+                    {step === 'email' && (
+                      <form onSubmit={handleRequestOtp} className="mt-6 space-y-5">
+                        <label className="block">
+                          <span className="block mb-1.5 text-xs font-bold text-black/75">Email</span>
+                          <span className="relative block">
+                            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <input
+                              id="resetEmail"
+                              type="email"
+                              autoComplete="email"
+                              autoFocus
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              placeholder="your.name@school.ac.rw"
+                              required
+                              className={`${inputBase} ${inputState(false)} pl-10 pr-4`}
+                            />
+                          </span>
+                        </label>
+                        <SubmitButton loading={isLoading} color={ACCENT} loadingText="Sending…">
+                          Send code
+                        </SubmitButton>
+                      </form>
+                    )}
+
+                    {step === 'otp' && (
+                      <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
+                        <div className="grid grid-cols-6 gap-2">
+                          {otpDigits.map((digit, index) => (
+                            <input
+                              key={index}
+                              ref={(el) => {
+                                otpInputRefs.current[index] = el;
+                              }}
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                              autoFocus={index === 0}
+                              maxLength={OTP_LENGTH}
+                              value={digit}
+                              onChange={(e) => handleOtpChange(index, e.target.value)}
+                              onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                              onPaste={handleOtpPaste}
+                              aria-label={`Digit ${index + 1}`}
+                              className={`w-full h-14 text-center text-xl font-extrabold tabular-nums border bg-white focus:outline-none focus:ring-2 transition-all ${
+                                digit ? 'border-slate-500' : 'border-slate-300'
+                              } focus:border-ur-primary focus:ring-ur-primary/15`}
+                            />
+                          ))}
+                        </div>
+
+                        <SubmitButton
+                          loading={isLoading}
+                          disabled={otpDigits.join('').length !== OTP_LENGTH}
+                          color={ACCENT}
+                          loadingText="Checking…"
+                        >
+                          Verify
+                        </SubmitButton>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMessage(null);
+                              setStatusMessage(null);
+                              setStep('email');
+                            }}
+                            className="font-semibold text-black/60 hover:text-black cursor-pointer"
+                          >
+                            Change email
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleResendOtp}
+                            disabled={resendCooldown > 0 || isLoading}
+                            className="font-bold text-ur-ink hover:underline disabled:text-black/35 disabled:no-underline cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                          >
+                            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {step === 'newPassword' && (
+                      <form onSubmit={handleResetPassword} className="mt-6 space-y-4">
+                        <label className="block">
+                          <span className="block mb-1.5 text-xs font-bold text-black/75">New PIN</span>
+                          <span className="relative block">
+                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <input
+                              id="newResetPassword"
+                              type={showPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              autoFocus
+                              value={newPassword}
+                              onChange={(e) => setNewPassword(e.target.value)}
+                              required
+                              className={`${inputBase} ${inputState(false)} pl-10 pr-11`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-black cursor-pointer"
+                              aria-label={showPassword ? 'Hide PIN' : 'Show PIN'}
+                            >
+                              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </span>
+                        </label>
+
+                        <label className="block">
+                          <span className="block mb-1.5 text-xs font-bold text-black/75">Repeat PIN</span>
+                          <span className="relative block">
+                            <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <input
+                              id="confirmResetPassword"
+                              type={showPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              required
+                              className={`${inputBase} ${inputState(Boolean(confirmPassword) && confirmPassword !== newPassword)} pl-10 pr-4`}
+                            />
+                          </span>
+                        </label>
+
+                        <PasswordChecklist password={newPassword} />
+
+                        <SubmitButton loading={isLoading} color={ACCENT} loadingText="Saving…">
+                          Save new PIN
+                        </SubmitButton>
+                      </form>
+                    )}
+
+                    {step === 'done' && (
+                      <Link
+                        to="/login"
+                        className="mt-6 w-full h-12 text-white font-bold text-sm inline-flex items-center justify-center hover:brightness-110"
+                        style={{ backgroundColor: ACCENT }}
+                      >
+                        Sign in
+                      </Link>
+                    )}
                   </div>
-                </div>
 
-                <div className="space-y-1.5 lg:space-y-0.5">
-                  <label
-                    htmlFor="confirmResetPassword"
-                    className="block text-xs lg:text-[11px] font-bold text-black uppercase tracking-wider"
-                  >
-                    Confirm New Password
-                  </label>
-                  <div className="relative">
-                    <div className="absolute left-3.5 lg:left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <ShieldCheck className="w-4 h-4" />
-                    </div>
-                    <input
-                      id="confirmResetPassword"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      required
-                      className="w-full pl-10 lg:pl-9 pr-4 lg:pr-3.5 py-3 sm:py-2.5 lg:py-2 border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-ur-primary focus:ring-2 focus:ring-ur-primary/15 text-base sm:text-sm text-black placeholder:text-sm lg:placeholder:text-xs placeholder:text-slate-400 transition-all"
-                    />
-                  </div>
-                </div>
-
-                <PasswordChecklist password={newPassword} />
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full mt-2 lg:mt-1 py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark disabled:bg-slate-300 text-white font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent animate-spin" />
-                      <span>Updating Password...</span>
-                    </>
-                  ) : (
-                    <span>Reset Password</span>
+                  {step !== 'done' && (
+                    <p className="mt-8 pt-5 border-t border-slate-100 text-center text-xs text-black/55">
+                      Remembered it?{' '}
+                      <Link to="/login" className="font-bold text-ur-ink hover:underline">
+                        Sign in
+                      </Link>
+                    </p>
                   )}
-                </button>
-              </form>
-            </>
-          )}
+                </div>
+              </div>
+            </section>
+          </div>
 
-          {/* COMPLETION SCREEN */}
-          {step === 'done' && (
-            <div className="p-6 bg-slate-50 border border-slate-200 text-center space-y-4">
-              <div className="w-12 h-12 bg-ur-primary text-white flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h1 className="text-xl font-extrabold text-black tracking-tight">
-                  Password Updated Successfully
-                </h1>
-                <p className="text-xs text-black/70 leading-relaxed">
-                  Your password has been reset. You can now sign in with your registration number
-                  and new password.
-                </p>
-              </div>
-              <Link
-                to="/login"
-                className="w-full py-3 lg:py-2.5 bg-ur-primary hover:bg-ur-primary-dark text-white font-bold text-sm transition-colors inline-flex items-center justify-center"
+          <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-2 px-1 text-xs text-black/45">
+            <span>
+              &copy; {YEAR} {brand.name}
+            </span>
+            {brand.supportEmail && (
+              <a
+                href={`mailto:${brand.supportEmail}`}
+                className="inline-flex items-center gap-1.5 font-semibold text-black/65 hover:text-black hover:underline"
               >
-                Sign In Now
-              </Link>
-            </div>
-          )}
-
-          {/* Switch link */}
-          {step !== 'done' && (
-            <div className="pt-1 text-center text-xs text-black">
-              <span>Remembered your password? </span>
-              <Link
-                to="/login"
-                className="font-bold text-ur-ink hover:text-ur-primary-dark hover:underline"
-              >
-                Sign in here
-              </Link>
-            </div>
-          )}
+                <Mail className="w-3.5 h-3.5" />
+                {brand.supportEmail}
+              </a>
+            )}
+          </div>
         </div>
-
-        {/* Bottom institutional regulation footer */}
-        <div className="pt-1.5 text-center text-[10px] text-black/60 shrink-0">
-          {brand.name} · Each school’s examination regulations apply to its own learners.
-        </div>
-      </div>
+      </main>
     </div>
   );
 }

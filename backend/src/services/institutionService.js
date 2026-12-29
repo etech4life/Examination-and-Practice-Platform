@@ -68,6 +68,7 @@ export function publicInstitution(doc) {
     studentIdHint: doc.studentIdHint || '',
     // Public on purpose: lets the sign-in form check the format before sending.
     studentIdPattern: doc.studentIdPattern || '',
+    selfSignup: Boolean(doc.selfSignup),
   };
 }
 
